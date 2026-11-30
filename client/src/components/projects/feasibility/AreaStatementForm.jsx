@@ -787,7 +787,7 @@ export default function AreaStatementForm({
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum((areaMetrics.primaryFsiCommercialPct ?? 0) / 100, 3)}</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleCommercialAncillarySqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.table1ProposedCommAncSqm ?? areaMetrics.proposedCommercialAncillarySqm, unitDisplay, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.proposedCommercialAncillarySqm, unitDisplay, 3)}</td>
                 <td className="py-1.5 px-3 text-right">{formatNum((areaMetrics.primaryFsiCommercialPct ?? 0) / 100, 3)}</td>
               </tr>
               <tr>
@@ -798,7 +798,7 @@ export default function AreaStatementForm({
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum((areaMetrics.primaryFsiResidentialPct ?? 100) / 100, 3)}</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleResidentialAncillarySqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.table1ProposedResAncSqm ?? areaMetrics.proposedResidentialAncillarySqm, unitDisplay, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.proposedResidentialAncillarySqm, unitDisplay, 3)}</td>
                 <td className="py-1.5 px-3 text-right">{formatNum((areaMetrics.primaryFsiResidentialPct ?? 100) / 100, 3)}</td>
               </tr>
               <tr className="bg-emerald-50 font-bold border-t-2 border-slate-400">

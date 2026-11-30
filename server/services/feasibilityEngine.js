@@ -782,12 +782,12 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   const commRatio = primaryFsiCommercialPct / 100;
   const resRatio = primaryFsiResidentialPct / 100;
 
-  const permissibleCommercialFsiSqm = permissibleTotalBuiltupSqm * commRatio;
-  const permissibleResidentialFsiSqm = permissibleTotalBuiltupSqm * resRatio;
-  const permissibleCommercialAncillarySqm = permissibleCommercialFsiSqm * commAncillaryPct;
-  const permissibleResidentialAncillarySqm = permissibleResidentialFsiSqm * resAncillaryPct;
-  const permissibleTotalAncillarySqm = permissibleCommercialAncillarySqm + permissibleResidentialAncillarySqm;
-  const permissiblePlineTotalSqm = permissibleTotalBuiltupSqm + permissibleTotalAncillarySqm;
+  const permissibleCommercialFsiSqm = roundTo(permissibleTotalBuiltupSqm * commRatio, 2);
+  const permissibleResidentialFsiSqm = roundTo(permissibleTotalBuiltupSqm * resRatio, 2);
+  const permissibleCommercialAncillarySqm = roundTo(permissibleCommercialFsiSqm * commAncillaryPct, 2);
+  const permissibleResidentialAncillarySqm = roundTo(permissibleResidentialFsiSqm * resAncillaryPct, 2);
+  const permissibleTotalAncillarySqm = roundTo(permissibleCommercialAncillarySqm + permissibleResidentialAncillarySqm, 2);
+  const permissiblePlineTotalSqm = roundTo(permissibleTotalBuiltupSqm + permissibleTotalAncillarySqm, 2);
 
   // 6. Auto-Suggested vs Architect-Edited Proposed Paid FSI & TDR Consumption (FR-05, FR-09)
   // Never automatically consume 100% of permissible Paid FSI or TDR: default suggestion = 0 unless P-Line demand exceeds Basic FSI.
@@ -1102,21 +1102,35 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     };
   });
 
-  // Ensure Mixed-Use Table 1 & Floor totals reconcile cleanly when explicit % allocation is active
-  if (N_habitable === 0 || (isMixedUse && isPrimaryFsiSplitExplicit && (N_comm === 0 || N_res === 0))) {
-    proposedCommercialFsiSqm = roundTo(proposedTotalBuiltupSqm * commRatio, 2);
+  // Floor-level sums retained for diagnostic tracking
+  const floorSumResidentialFsiSqm = roundTo(proposedResidentialFsiSqm, 2);
+  const floorSumCommercialFsiSqm = roundTo(proposedCommercialFsiSqm, 2);
+  const floorSumResidentialAncillarySqm = roundTo(proposedResidentialAncillarySqm, 2);
+  const floorSumCommercialAncillarySqm = roundTo(proposedCommercialAncillarySqm, 2);
+
+  // Canonical Table 1 Primary FSI & Ancillary distribution applied strictly to Total Primary FSI
+  if (isMixedUse) {
     proposedResidentialFsiSqm = roundTo(proposedTotalBuiltupSqm * resRatio, 2);
-    proposedCommercialAncillarySqm = roundTo(proposedCommercialFsiSqm * commAncillaryPct, 2);
+    proposedCommercialFsiSqm = roundTo(proposedTotalBuiltupSqm * commRatio, 2);
     proposedResidentialAncillarySqm = roundTo(proposedResidentialFsiSqm * resAncillaryPct, 2);
+    proposedCommercialAncillarySqm = roundTo(proposedCommercialFsiSqm * commAncillaryPct, 2);
+  } else if (isCommercial) {
+    proposedResidentialFsiSqm = 0;
+    proposedCommercialFsiSqm = roundTo(proposedTotalBuiltupSqm, 2);
+    proposedResidentialAncillarySqm = 0;
+    proposedCommercialAncillarySqm = roundTo(proposedCommercialFsiSqm * commAncillaryPct, 2);
   } else {
-    proposedResidentialFsiSqm = roundTo(proposedResidentialFsiSqm, 2);
-    proposedCommercialFsiSqm = roundTo(proposedCommercialFsiSqm, 2);
-    proposedResidentialAncillarySqm = roundTo(proposedResidentialAncillarySqm, 2);
-    proposedCommercialAncillarySqm = roundTo(proposedCommercialAncillarySqm, 2);
+    proposedResidentialFsiSqm = roundTo(proposedTotalBuiltupSqm, 2);
+    proposedCommercialFsiSqm = 0;
+    proposedResidentialAncillarySqm = roundTo(proposedResidentialFsiSqm * resAncillaryPct, 2);
+    proposedCommercialAncillarySqm = 0;
   }
 
   const proposedTotalFsiSqm = roundTo(proposedResidentialFsiSqm + proposedCommercialFsiSqm, 2);
-  const totalProposedAncillarySqm = roundTo(proposedResidentialAncillarySqm + proposedCommercialAncillarySqm, 2);
+  const totalFloorAncillary = roundTo(floorSumResidentialAncillarySqm + floorSumCommercialAncillarySqm, 2);
+  const totalProposedAncillarySqm = (N_habitable > 0 && totalFloorAncillary > 0)
+    ? totalFloorAncillary
+    : roundTo(proposedResidentialAncillarySqm + proposedCommercialAncillarySqm, 2);
 
   totalProposedPlineSqm = roundTo(totalProposedPlineSqm, 2);
   totalLobbyAreaSqm = roundTo(totalLobbyAreaSqm, 2);
@@ -1274,6 +1288,10 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     proposedResidentialAncillarySqm,
     proposedCommercialAncillarySqm,
     totalProposedAncillarySqm,
+    floorSumResidentialFsiSqm,
+    floorSumCommercialFsiSqm,
+    floorSumResidentialAncillarySqm,
+    floorSumCommercialAncillarySqm,
 
     sourceUnallocatedResidentialAncillarySqm,
     sourceUnallocatedCommercialAncillarySqm,
