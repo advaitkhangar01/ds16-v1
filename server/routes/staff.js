@@ -283,7 +283,7 @@ router.get('/:id', async (req, res) => {
 
     // 6. Payroll History
     const { rows: payroll } = await pool.query(`
-      SELECT id, month, year, base_salary, bonus, incentives, deductions, net_paid, payment_date, status
+      SELECT id, month, year, base_salary, bonus, incentives, deductions, overtime_pay, net_paid, payment_date, status
       FROM payroll
       WHERE user_id = $1
       ORDER BY year DESC, month DESC
@@ -317,11 +317,29 @@ router.get('/:id', async (req, res) => {
     const payrollCount = parseInt(payrollStats[0]?.payroll_count || 0, 10);
     const currentMonthSuggested = currentMonthPayroll ? parseFloat(currentMonthPayroll.suggested_salary || 0) : 0;
     const currentMonthDeductions = currentMonthPayroll ? parseFloat(currentMonthPayroll.deductions || 0) : 0;
+    const currentMonthEarningsLost = currentMonthPayroll 
+      ? parseFloat(currentMonthPayroll.earnings_lost !== undefined 
+          ? currentMonthPayroll.earnings_lost 
+          : ((currentMonthPayroll.attendance_shortfall || 0) + (currentMonthPayroll.late_deduction_amount || 0))) 
+      : 0;
 
     let allTimeEarnings = 0;
     let allTimeDeductions = 0;
+    let allTimeEarningsLost = 0;
 
     if (payrollCount > 0) {
+      let paidPayrollLosses = 0;
+      payroll.forEach(p => {
+        const base = parseFloat(p.base_salary || 0);
+        const netPaid = parseFloat(p.net_paid || 0);
+        const bonus = parseFloat(p.bonus || 0);
+        const inc = parseFloat(p.incentives || 0);
+        const ot = parseFloat(p.overtime_pay || 0);
+        const regularBase = Math.max(0, netPaid - bonus - inc - ot);
+        const loss = Math.max(0, base - regularBase);
+        paidPayrollLosses += loss;
+      });
+
       const currentMonthInPayroll = payroll.some(p => p.month === currentMonth && p.year === currentYear);
       allTimeEarnings = currentMonthInPayroll
         ? paidPayrollEarnings
@@ -329,6 +347,9 @@ router.get('/:id', async (req, res) => {
       allTimeDeductions = currentMonthInPayroll
         ? paidPayrollDeductions
         : (paidPayrollDeductions + currentMonthDeductions);
+      allTimeEarningsLost = currentMonthInPayroll
+        ? paidPayrollLosses
+        : (paidPayrollLosses + currentMonthEarningsLost);
     } else {
       // Fallback: If payroll table has no closed records for this user, compute historical attendance earnings prior to current month
       const { rows: histAttRows } = await pool.query(
@@ -356,6 +377,7 @@ router.get('/:id', async (req, res) => {
 
       allTimeEarnings = histEarnings + currentMonthSuggested;
       allTimeDeductions = histDeductions + currentMonthDeductions;
+      allTimeEarningsLost = currentMonthEarningsLost;
     }
 
     // Compute period stats for filtered views
@@ -437,6 +459,7 @@ router.get('/:id', async (req, res) => {
         projected_month_end_net: netPayable,
         is_month_in_progress: false,
         attendance_shortfall: attendanceShortfall,
+        earnings_lost: Math.round((attendanceShortfall + latePenaltyAmount) * 100) / 100,
         total_attendance_deductions: 0
       };
     } else if (!isFiltered) {
@@ -450,7 +473,12 @@ router.get('/:id', async (req, res) => {
       period_net_payable: periodPayroll ? periodPayroll.current_net_payable : periodNetPayable,
       period_late_count: periodPayroll ? periodPayroll.late_count : periodLates,
       payable_days: periodPayroll ? periodPayroll.payable_days : 0,
-      attendance_shortfall: periodPayroll ? (periodPayroll.attendance_shortfall || 0) : 0
+      attendance_shortfall: periodPayroll ? (periodPayroll.attendance_shortfall || 0) : 0,
+      period_earnings_lost: periodPayroll 
+        ? (periodPayroll.earnings_lost !== undefined 
+            ? periodPayroll.earnings_lost 
+            : Math.round(((periodPayroll.attendance_shortfall || 0) + (periodPayroll.late_deduction_amount || 0)) * 100) / 100)
+        : Math.round(((attendanceShortfall || 0) + (periodLatePenalty || 0)) * 100) / 100
     };
 
     // Compute current month leave estimate
@@ -503,8 +531,10 @@ router.get('/:id', async (req, res) => {
       financialStats: {
         total_earnings: Math.round(allTimeEarnings),
         total_deductions: Math.round(allTimeDeductions),
+        total_earnings_lost: Math.round(allTimeEarningsLost * 100) / 100,
         this_month_earnings: Math.round(currentMonthPayroll ? (currentMonthPayroll.accrued_earnings_to_date || currentMonthPayroll.suggested_salary || 0) : 0),
         this_month_deductions: Math.round(currentMonthDeductions),
+        this_month_earnings_lost: Math.round(currentMonthEarningsLost * 100) / 100,
         current_net_payable: Math.round(currentMonthPayroll ? (currentMonthPayroll.current_net_payable || 0) : 0)
       },
       attendance: processedAttendance,

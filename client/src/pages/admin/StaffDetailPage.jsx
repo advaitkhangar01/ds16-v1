@@ -211,12 +211,25 @@ export default function StaffDetailPage() {
   const calculateAttendanceMetrics = () => {
     const isFiltered = Boolean(startDate || endDate);
 
+    // Calculate current calendar month earnings lost (always independent of filters, Asia/Kolkata boundary)
+    const currentMonthLoss = currentMonthPayroll 
+      ? Number(currentMonthPayroll.earnings_lost !== undefined 
+          ? currentMonthPayroll.earnings_lost 
+          : ((currentMonthPayroll.attendance_shortfall || 0) + (currentMonthPayroll.late_deduction_amount || 0)))
+      : (financialStats?.this_month_earnings_lost !== undefined ? Number(financialStats.this_month_earnings_lost) : 0);
+
     if (isFiltered) {
       const activePayroll = periodPayroll || periodStats;
       if (activePayroll) {
         const earnings = activePayroll.accrued_earnings_to_date !== undefined ? Number(activePayroll.accrued_earnings_to_date) : (Number(periodStats?.period_earnings) || 0);
         const latePenalty = activePayroll.late_deduction_amount !== undefined ? Number(activePayroll.late_deduction_amount) : (Number(periodStats?.period_late_penalty) || 0);
         const net = activePayroll.current_net_payable !== undefined ? Number(activePayroll.current_net_payable) : Math.max(0, earnings - latePenalty);
+        const shortfall = Number(activePayroll.attendance_shortfall || 0);
+        const periodLoss = activePayroll.earnings_lost !== undefined 
+          ? Number(activePayroll.earnings_lost) 
+          : (activePayroll.period_earnings_lost !== undefined 
+              ? Number(activePayroll.period_earnings_lost) 
+              : Math.round((shortfall + latePenalty) * 100) / 100);
 
         return {
           totalEarnings: earnings,
@@ -225,7 +238,9 @@ export default function StaffDetailPage() {
           periodLatePenalty: latePenalty,
           netPayable: net,
           earningsThisMonth: 0,
-          deductionsThisMonth: 0
+          deductionsThisMonth: 0,
+          totalEarningsLost: periodLoss,
+          earningsLostThisMonth: currentMonthLoss
         };
       }
       let periodEarnings = 0;
@@ -258,19 +273,26 @@ export default function StaffDetailPage() {
         periodLatePenalty: roundedDeductions,
         netPayable: periodNetPayable,
         earningsThisMonth: 0,
-        deductionsThisMonth: 0
+        deductionsThisMonth: 0,
+        totalEarningsLost: roundedDeductions,
+        earningsLostThisMonth: currentMonthLoss
       };
     }
 
     // Default view: use backend authoritative financialStats
     if (financialStats) {
       const net = Math.max(0, Math.round((Number(financialStats.this_month_earnings || 0) - Number(financialStats.this_month_deductions || 0)) * 100) / 100);
+      const allTimeLoss = financialStats.total_earnings_lost !== undefined 
+        ? Number(financialStats.total_earnings_lost) 
+        : currentMonthLoss;
       return {
         totalEarnings: Number(financialStats.total_earnings || 0),
         totalDeduction: Number(financialStats.total_deductions || 0),
         earningsThisMonth: Number(financialStats.this_month_earnings || 0),
         deductionsThisMonth: Number(financialStats.this_month_deductions || 0),
-        netPayable: financialStats.current_net_payable !== undefined ? Number(financialStats.current_net_payable) : net
+        netPayable: financialStats.current_net_payable !== undefined ? Number(financialStats.current_net_payable) : net,
+        totalEarningsLost: allTimeLoss,
+        earningsLostThisMonth: currentMonthLoss
       };
     }
 
@@ -283,10 +305,14 @@ export default function StaffDetailPage() {
 
     let allTimePayrollEarnings = 0;
     let allTimePayrollDeductions = 0;
+    let allTimePayrollLosses = 0;
     if (payroll && payroll.length > 0) {
       payroll.forEach(p => {
         allTimePayrollEarnings += Number(p.net_paid || p.base_salary || 0);
         allTimePayrollDeductions += Number(p.deductions || 0);
+        const base = Number(p.base_salary || 0);
+        const regularBase = Math.max(0, Number(p.net_paid || 0) - Number(p.bonus || 0) - Number(p.incentives || 0) - Number(p.overtime_pay || 0));
+        allTimePayrollLosses += Math.max(0, base - regularBase);
       });
     }
 
@@ -295,17 +321,22 @@ export default function StaffDetailPage() {
       : (earningsThisMonth || Number(employee?.base_salary || 0));
 
     const totalDeduction = allTimePayrollDeductions + deductionsThisMonth;
+    const totalEarningsLost = allTimePayrollLosses > 0 
+      ? allTimePayrollLosses + currentMonthLoss 
+      : currentMonthLoss;
 
     return {
       totalEarnings: Math.round(totalEarnings * 100) / 100,
       totalDeduction: Math.round(totalDeduction * 100) / 100,
       earningsThisMonth: Math.round(earningsThisMonth * 100) / 100,
       deductionsThisMonth: Math.round(deductionsThisMonth * 100) / 100,
-      netPayable
+      netPayable,
+      totalEarningsLost: Math.round(totalEarningsLost * 100) / 100,
+      earningsLostThisMonth: currentMonthLoss
     };
   };
 
-  const { totalEarnings, totalDeduction, earningsThisMonth, deductionsThisMonth, netPayable } = calculateAttendanceMetrics();
+  const { totalEarnings, totalDeduction, earningsThisMonth, deductionsThisMonth, netPayable, totalEarningsLost, earningsLostThisMonth } = calculateAttendanceMetrics();
 
   const isFiltered = Boolean(startDate || endDate);
   const activePayroll = isFiltered ? (periodPayroll || periodStats) : currentMonthPayroll;
@@ -846,7 +877,7 @@ export default function StaffDetailPage() {
               </div>
  
               {/* Financial Metrics Tiles */}
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 pb-4 border-b border-gray-100">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4 pb-4 border-b border-gray-100">
                 {startDate || endDate ? (
                   <>
                     <div className="bg-emerald-50/40 border border-emerald-100 p-4 rounded-2xl">
@@ -866,6 +897,14 @@ export default function StaffDetailPage() {
                       <span className={`text-lg font-black font-mono ${currentPeriodLateCount > 0 ? 'text-red-700' : 'text-slate-700'}`}>
                         {currentPeriodLateCount} times
                       </span>
+                    </div>
+                    <div className="bg-rose-50/40 border border-rose-200/70 p-4 rounded-2xl">
+                      <p className="text-[9px] font-black text-rose-600 uppercase tracking-widest mb-1">Total Earnings Lost</p>
+                      <span className="text-lg font-black text-rose-700 font-mono">₹{Math.round(Number(totalEarningsLost || 0)).toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="bg-red-50/50 border border-red-200/70 p-4 rounded-2xl">
+                      <p className="text-[9px] font-black text-red-600 uppercase tracking-widest mb-1">Earnings Lost This Month</p>
+                      <span className="text-lg font-black text-red-700 font-mono">₹{Math.round(Number(earningsLostThisMonth || 0)).toLocaleString('en-IN')}</span>
                     </div>
                     <div className="bg-primary/5 border border-primary/20 p-4 rounded-2xl">
                       <p className="text-[9px] font-black text-primary uppercase tracking-widest mb-1">Net Payable</p>
@@ -889,6 +928,14 @@ export default function StaffDetailPage() {
                     <div className="bg-red-50 border border-red-200/60 p-4 rounded-2xl">
                       <p className="text-[9px] font-black text-red-600 uppercase tracking-widest mb-1">Deductions This Month</p>
                       <span className="text-lg font-black text-red-700 font-mono">₹{deductionsThisMonth.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="bg-rose-50/40 border border-rose-200/70 p-4 rounded-2xl">
+                      <p className="text-[9px] font-black text-rose-600 uppercase tracking-widest mb-1">Total Earnings Lost</p>
+                      <span className="text-lg font-black text-rose-700 font-mono">₹{Math.round(Number(totalEarningsLost || 0)).toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="bg-red-50/50 border border-red-200/70 p-4 rounded-2xl">
+                      <p className="text-[9px] font-black text-red-600 uppercase tracking-widest mb-1">Earnings Lost This Month</p>
+                      <span className="text-lg font-black text-red-700 font-mono">₹{Math.round(Number(earningsLostThisMonth || 0)).toLocaleString('en-IN')}</span>
                     </div>
                     <div className="bg-primary/5 border border-primary/20 p-4 rounded-2xl">
                       <p className="text-[9px] font-black text-primary uppercase tracking-widest mb-1">Net Payable</p>

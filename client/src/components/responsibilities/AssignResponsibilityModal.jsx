@@ -1,10 +1,11 @@
 // client/src/components/responsibilities/AssignResponsibilityModal.jsx
-// Modal for Admin to assign a new responsibility to an employee
+// Modal for Admin to assign a new responsibility to an employee with createPortal
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../../api/client';
 import toast from 'react-hot-toast';
-import { PlusCircle, X, User } from 'lucide-react';
+import { PlusCircle, X, User, Info } from 'lucide-react';
 
 export default function AssignResponsibilityModal({ isOpen, onClose, onSuccess, defaultUserId }) {
   const [employees, setEmployees] = useState([]);
@@ -34,6 +35,18 @@ export default function AssignResponsibilityModal({ isOpen, onClose, onSuccess, 
       }
     }
     loadStaff();
+  }, [isOpen]);
+
+  // Lock background scroll when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -68,48 +81,55 @@ export default function AssignResponsibilityModal({ isOpen, onClose, onSuccess, 
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto">
-      <div className="w-full max-w-lg bg-white rounded-2xl border border-gray-200 shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col my-8">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-100 bg-white rounded-t-2xl">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-primary shrink-0">
-              <PlusCircle size={20} />
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-xl bg-white rounded-3xl border border-gray-100 shadow-2xl my-auto flex flex-col max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header - Fixed */}
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 bg-white shrink-0">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-100 flex items-center justify-center text-primary shrink-0 shadow-sm">
+              <PlusCircle size={22} />
             </div>
             <div>
-              <h3 className="text-sm font-black text-gray-900 uppercase tracking-tight">
+              <h3 className="text-base font-black text-gray-900 tracking-tight">
                 Assign Responsibility
               </h3>
-              <p className="text-[11px] text-gray-400 font-medium">
-                Create a formal deliverable or role assignment
+              <p className="text-xs text-gray-400 font-medium mt-0.5">
+                Assign a key deliverable or role obligation to a team member
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             disabled={submitting}
-            className="text-gray-400 hover:text-gray-800 transition-colors p-2 hover:bg-gray-50 rounded-full"
+            className="text-gray-400 hover:text-gray-700 transition-colors p-2 hover:bg-gray-100 rounded-full"
+            title="Close"
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        {/* Scrollable Form Body */}
+        <form onSubmit={handleSubmit} id="assign-resp-form" className="p-6 overflow-y-auto space-y-5 flex-1">
           {/* Employee Selector */}
           <div>
-            <label className="text-[10px] font-black text-gray-400 uppercase tracking-wider block mb-1.5">
-              Assigned Employee *
+            <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-2">
+              Assigned Employee <span className="text-red-500">*</span>
             </label>
             <div className="relative">
-              <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+              <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
               <select
                 value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
                 required
                 disabled={loadingEmployees || submitting}
-                className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-2.5 text-xs font-bold text-gray-800 focus:outline-none focus:border-primary disabled:opacity-50"
+                className="w-full bg-slate-50/80 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-xs font-bold text-gray-800 focus:outline-none focus:border-primary focus:bg-white transition-all disabled:opacity-50"
               >
                 <option value="">-- Select Employee --</option>
                 {employees.map((emp) => (
@@ -123,53 +143,63 @@ export default function AssignResponsibilityModal({ isOpen, onClose, onSuccess, 
 
           {/* Responsibility Description */}
           <div>
-            <div className="flex justify-between items-center mb-1.5">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-wider">
-                Responsibility Description *
+            <div className="flex justify-between items-center mb-2">
+              <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                Responsibility Description <span className="text-red-500">*</span>
               </label>
-              <span className="text-[10px] text-gray-400 font-medium font-mono">
+              <span className="text-[11px] text-gray-400 font-semibold font-mono">
                 {description.trim().length} chars
               </span>
             </div>
-            <textarea
-              required
-              rows={4}
-              placeholder="e.g. Prepare architectural drawings and submit them for internal review."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={submitting}
-              className="w-full bg-gray-50/50 border border-gray-200 rounded-xl p-3.5 text-xs text-gray-800 font-medium focus:outline-none focus:border-primary leading-relaxed resize-y min-h-[100px] disabled:opacity-50"
-            />
-            <p className="text-[10px] text-gray-400 mt-1 font-medium">
-              Enter a clear statement of what the employee is responsible for completing.
+            <div className="relative">
+              <textarea
+                required
+                rows={4}
+                placeholder="e.g. Prepare architectural drawings, coordinate municipal submissions, and resolve pending drawing queries for assigned projects."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                disabled={submitting}
+                className="w-full bg-slate-50/80 border border-gray-200 rounded-xl p-4 text-xs font-medium text-gray-900 focus:outline-none focus:border-primary focus:bg-white transition-all leading-relaxed resize-y min-h-[120px] max-h-[240px] disabled:opacity-50"
+              />
+            </div>
+            <p className="text-[11px] text-gray-400 mt-1.5 font-medium leading-normal">
+              State the specific obligation clearly. Multiple lines and paragraphs are fully supported.
             </p>
           </div>
 
-          {/* Initial State Notice */}
-          <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-3 text-[11px] text-slate-600 font-medium">
-            <span className="font-bold text-slate-800">Initial State:</span> Assigned responsibilities start in <span className="font-bold text-slate-700">Pending</span> status. The employee must complete and acknowledge it before Admin verification.
-          </div>
-
-          {/* Actions */}
-          <div className="pt-2 flex items-center justify-end gap-3 border-t border-gray-100">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={submitting}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100 transition-colors disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || !description.trim()}
-              className="btn-primary py-2.5 px-6 text-xs font-black uppercase tracking-wider disabled:opacity-50 flex items-center gap-2"
-            >
-              {submitting ? 'Assigning...' : 'Assign Responsibility'}
-            </button>
+          {/* Workflow Explanation Banner */}
+          <div className="bg-orange-50/60 border border-orange-100/80 rounded-2xl p-4 flex items-start gap-3 text-xs text-orange-950 font-medium">
+            <Info size={16} className="text-primary shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-bold text-orange-900">Workflow Lifecycle</p>
+              <p className="text-[11px] text-orange-800/90 leading-relaxed">
+                The responsibility is created in <strong className="text-orange-950">Pending</strong> status. The employee must complete the work and check their box to confirm completion, after which you will be notified to review and verify it.
+              </p>
+            </div>
           </div>
         </form>
+
+        {/* Footer - Fixed */}
+        <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/70 flex items-center justify-end gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            className="px-5 py-2.5 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-200/60 transition-colors disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="assign-resp-form"
+            disabled={submitting || !description.trim()}
+            className="btn-primary py-2.5 px-6 text-xs font-black uppercase tracking-wider disabled:opacity-50 flex items-center gap-2 shadow-sm"
+          >
+            {submitting ? 'Assigning...' : 'Assign Responsibility'}
+          </button>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

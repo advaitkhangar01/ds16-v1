@@ -140,7 +140,7 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
       const { rows: [newStmt] } = await client.query(
         `INSERT INTO project_area_statements
           (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, total_tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, road_width_m, created_by)
-         VALUES ($1, $2, $2, $2, 0, 0, 1.6, 1.1, 0.5, 0.65, NULL, NULL, 'Residential', NULL, NULL, false, null, $3)
+         VALUES ($1, $2, 0, 0, 0, 0, 1.6, 1.1, 0.5, 0.65, NULL, NULL, 'Residential', NULL, NULL, false, null, $3)
          RETURNING *`,
         [projectId, roundedPlot, req.user.id]
       );
@@ -372,13 +372,12 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
 
     const submittedPlotArea = pPlotArea;
     const { rows: [projRow] } = await client.query('SELECT area_sq_ft FROM projects WHERE id = $1', [projectId]);
-    if (pPlotArea !== null && pPlotArea > 0) {
-      // If plot area is explicitly provided, synchronize canonical projects.area_sq_ft
-      const backfilledSqft = (Math.round(pPlotArea * SQM_TO_SQFT * 100) / 100).toString();
-      await client.query('UPDATE projects SET area_sq_ft = $1 WHERE id = $2', [backfilledSqft, projectId]);
-    } else if (projRow && projRow.area_sq_ft && !isNaN(parseFloat(projRow.area_sq_ft))) {
-      // Inherit from canonical project area
+    if (projRow && projRow.area_sq_ft && !isNaN(parseFloat(projRow.area_sq_ft))) {
+      // Authoritative single source of truth: retrieve Plot Area strictly from Project Details
       pPlotArea = Math.round((parseFloat(projRow.area_sq_ft) / SQM_TO_SQFT) * 10000) / 10000;
+    } else {
+      // Case D: Project Plot Area is missing; do not fabricate artificial values or substitute other areas
+      pPlotArea = null;
     }
 
     const effectivePlotLimit = pPlotArea !== null ? pPlotArea : parseNum(existing.plot_area_sqm, 0);
@@ -791,7 +790,7 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
       const { rows: [newStmt] } = await pool.query(
         `INSERT INTO project_area_statements
           (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, road_width_m, created_by)
-         VALUES ($1, $2, $2, $2, 0, 0, 1.6, 1.1, 0.5, 0.65, NULL, 'Residential', NULL, NULL, false, null, $3)
+         VALUES ($1, $2, 0, 0, 0, 0, 1.6, 1.1, 0.5, 0.65, NULL, 'Residential', NULL, NULL, false, null, $3)
          RETURNING *`,
         [projectId, Math.round(defaultPlotArea * 10000) / 10000, req.user.id]
       );

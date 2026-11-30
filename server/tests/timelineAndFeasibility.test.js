@@ -816,16 +816,21 @@ describe('Project Timeline & Area & Financial Feasibility Module Tests', () => {
     });
 
     it('PUT /feasibility/area updates plot area and recalculates metrics', async () => {
+      // Under single source of truth architecture, project area_sq_ft is authoritative
+      await request(app)
+        .patch(`/api/projects/${testProject.id}`)
+        .set('Authorization', `Bearer ${testUsers.admin.token}`)
+        .send({ area_sq_ft: (350 * 10.7639104167).toFixed(2) });
+
       const res = await request(app)
         .put(`/api/projects/${testProject.id}/feasibility/area`)
         .set('Authorization', `Bearer ${testUsers.admin.token}`)
         .send({
-          plot_area_sqm: 350.00,
           dividing_factor: 1.6
         });
 
       expect(res.status).toBe(200);
-      expect(parseFloat(res.body.statement.plot_area_sqm)).toBe(350);
+      expect(parseFloat(res.body.statement.plot_area_sqm)).toBeCloseTo(350, 1);
     });
 
     it('POST /feasibility/area/floors adds dynamic floor row and DELETE removes it', async () => {

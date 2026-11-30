@@ -1,5 +1,5 @@
 // client/src/components/responsibilities/ResponsibilitiesTab.jsx
-// Tabular interface for My Profile -> Responsibilities sub-tab
+// Spacious, clean, and modern interface for My Profile -> Responsibilities sub-tab
 
 import React, { useState, useMemo } from 'react';
 import api from '../../api/client';
@@ -15,6 +15,10 @@ import {
   Trash2,
   ShieldCheck,
   UserCheck,
+  Search,
+  Filter,
+  Check,
+  Sparkles,
 } from 'lucide-react';
 import {
   AcknowledgeConfirmModal,
@@ -39,33 +43,11 @@ export default function ResponsibilitiesTab({
   const [reverseVerificationTarget, setReverseVerificationTarget] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Sorting:
-  // 1. Pending (employee_acknowledged = false, admin_verified = false)
-  // 2. Awaiting Admin Verification (employee_acknowledged = true, admin_verified = false)
-  // 3. Completed (employee_acknowledged = true, admin_verified = true)
-  // Within groups: oldest first (created_at ASC), stable by id ASC
-  const sortedResponsibilities = useMemo(() => {
-    return [...responsibilities].sort((a, b) => {
-      const getRank = (item) => {
-        if (!item.employee_acknowledged && !item.admin_verified) return 1;
-        if (item.employee_acknowledged && !item.admin_verified) return 2;
-        return 3;
-      };
+  // Search and filter state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'pending' | 'awaiting' | 'completed'
 
-      const rankA = getRank(a);
-      const rankB = getRank(b);
-
-      if (rankA !== rankB) return rankA - rankB;
-
-      const dateA = new Date(a.created_at || 0).getTime();
-      const dateB = new Date(b.created_at || 0).getTime();
-      if (dateA !== dateB) return dateA - dateB;
-
-      return a.id - b.id;
-    });
-  }, [responsibilities]);
-
-  // Counts
+  // Counts across all responsibilities
   const counts = useMemo(() => {
     let pending = 0;
     let awaiting = 0;
@@ -83,6 +65,51 @@ export default function ResponsibilitiesTab({
 
     return { total: responsibilities.length, pending, awaiting, completed };
   }, [responsibilities]);
+
+  // Sorting & Filtering:
+  // Order: 1. Pending -> 2. Awaiting Admin Verification -> 3. Completed
+  // Secondary: oldest first (created_at ASC), stable by id ASC
+  const filteredAndSortedResponsibilities = useMemo(() => {
+    return responsibilities
+      .filter((r) => {
+        // Status filter
+        if (filterStatus === 'pending') {
+          if (r.employee_acknowledged || r.admin_verified) return false;
+        } else if (filterStatus === 'awaiting') {
+          if (!r.employee_acknowledged || r.admin_verified) return false;
+        } else if (filterStatus === 'completed') {
+          if (!r.employee_acknowledged || !r.admin_verified) return false;
+        }
+
+        // Search query
+        if (searchQuery.trim()) {
+          const query = searchQuery.toLowerCase();
+          const matchesDesc = r.description.toLowerCase().includes(query);
+          const matchesCreator = r.creator_name && r.creator_name.toLowerCase().includes(query);
+          if (!matchesDesc && !matchesCreator) return false;
+        }
+
+        return true;
+      })
+      .sort((a, b) => {
+        const getRank = (item) => {
+          if (!item.employee_acknowledged && !item.admin_verified) return 1;
+          if (item.employee_acknowledged && !item.admin_verified) return 2;
+          return 3;
+        };
+
+        const rankA = getRank(a);
+        const rankB = getRank(b);
+
+        if (rankA !== rankB) return rankA - rankB;
+
+        const dateA = new Date(a.created_at || 0).getTime();
+        const dateB = new Date(b.created_at || 0).getTime();
+        if (dateA !== dateB) return dateA - dateB;
+
+        return a.id - b.id;
+      });
+  }, [responsibilities, filterStatus, searchQuery]);
 
   // Handlers
   async function handleConfirmAcknowledge() {
@@ -161,263 +188,444 @@ export default function ResponsibilitiesTab({
   }
 
   return (
-    <div className="card space-y-6">
-      {/* Header bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-gray-100 pb-4 gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-black text-gray-900 uppercase tracking-wide flex items-center gap-2">
-              <CheckSquare size={16} className="text-primary" />
-              Assigned Responsibilities
-            </h3>
-            <span className="text-[10px] font-bold text-gray-400 bg-gray-100 px-2.5 py-0.5 rounded-full">
-              {counts.total} Total
-            </span>
+    <div className="space-y-6">
+      {/* 1. Spacious Header & Action Bar */}
+      <div className="bg-white border border-gray-200/80 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5 relative overflow-hidden">
+        <div className="space-y-1.5 z-10">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-orange-100/70 border border-orange-200 flex items-center justify-center text-primary shadow-sm">
+              <CheckSquare size={20} />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-gray-900 tracking-tight">
+                Assigned Responsibilities
+              </h2>
+              <p className="text-xs text-gray-400 font-medium">
+                Individual work obligations, completion confirmations, and administrative verifications
+              </p>
+            </div>
           </div>
-          <p className="text-[11px] text-gray-400 font-medium mt-1">
-            Track individual work obligations, employee completion acknowledgements, and Admin verifications
+        </div>
+
+        {isAdmin && (
+          <div className="flex items-center gap-3 z-10 shrink-0 no-print">
+            <button
+              onClick={() => setShowAssignModal(true)}
+              className="btn-primary py-2.5 px-5 text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm shadow-orange-500/20"
+            >
+              <Plus size={16} />
+              Assign Responsibility
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 2. Spacious KPI Stat Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        {/* Total Assigned */}
+        <div className="bg-white border border-slate-200/90 p-5 sm:p-6 rounded-3xl shadow-sm relative overflow-hidden transition-all hover:border-slate-300">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+              Total Assigned
+            </p>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500">
+              <CheckSquare size={15} />
+            </div>
+          </div>
+          <span className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tracking-tight">
+            {counts.total}
+          </span>
+          <p className="text-[11px] text-slate-400 mt-1 font-medium">
+            Active obligation entries
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Status summary pills */}
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-full text-[10px] font-black uppercase tracking-wider">
-            Pending: {counts.pending}
+        {/* Pending */}
+        <div className="bg-white border border-slate-200/90 p-5 sm:p-6 rounded-3xl shadow-sm relative overflow-hidden transition-all hover:border-slate-300">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+              Pending
+            </p>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500">
+              <Clock size={15} />
+            </div>
+          </div>
+          <span className="text-2xl sm:text-3xl font-black text-slate-700 font-mono tracking-tight">
+            {counts.pending}
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-[10px] font-black uppercase tracking-wider">
-            Awaiting Verification: {counts.awaiting}
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[10px] font-black uppercase tracking-wider">
-            Completed: {counts.completed}
-          </span>
+          <p className="text-[11px] text-slate-400 mt-1 font-medium">
+            Awaiting employee action
+          </p>
+        </div>
 
-          {/* Admin Assign Button */}
-          {isAdmin && (
+        {/* Awaiting Admin Verification */}
+        <div className="bg-amber-50/40 border border-amber-200/80 p-5 sm:p-6 rounded-3xl shadow-sm relative overflow-hidden transition-all hover:border-amber-300">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[10px] font-black text-amber-800 uppercase tracking-widest">
+              Awaiting Review
+            </p>
+            <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700">
+              <AlertCircle size={15} />
+            </div>
+          </div>
+          <span className="text-2xl sm:text-3xl font-black text-amber-800 font-mono tracking-tight">
+            {counts.awaiting}
+          </span>
+          <p className="text-[11px] text-amber-700/80 mt-1 font-medium">
+            Acknowledged by employee
+          </p>
+        </div>
+
+        {/* Completed */}
+        <div className="bg-emerald-50/40 border border-emerald-200/80 p-5 sm:p-6 rounded-3xl shadow-sm relative overflow-hidden transition-all hover:border-emerald-300">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[10px] font-black text-emerald-800 uppercase tracking-widest">
+              Completed
+            </p>
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700">
+              <CheckCircle2 size={15} />
+            </div>
+          </div>
+          <span className="text-2xl sm:text-3xl font-black text-emerald-700 font-mono tracking-tight">
+            {counts.completed}
+          </span>
+          <p className="text-[11px] text-emerald-700/80 mt-1 font-medium">
+            Formally closed by Admin
+          </p>
+        </div>
+      </div>
+
+      {/* 3. Filter Bar & Search */}
+      <div className="bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        {/* Status Filter Segment */}
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 hide-scrollbar">
+          {[
+            { id: 'all', label: 'All', count: counts.total },
+            { id: 'pending', label: 'Pending', count: counts.pending },
+            { id: 'awaiting', label: 'Awaiting Verification', count: counts.awaiting },
+            { id: 'completed', label: 'Completed', count: counts.completed },
+          ].map((tab) => {
+            const isActive = filterStatus === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setFilterStatus(tab.id)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 border ${
+                  isActive
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                    : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Search Input */}
+        <div className="relative w-full sm:w-64">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search responsibilities..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary focus:bg-white transition-all"
+          />
+          {searchQuery && (
             <button
-              onClick={() => setShowAssignModal(true)}
-              className="btn-primary py-2 px-4 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm no-print"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
             >
-              <Plus size={14} />
-              Assign Responsibility
+              ×
             </button>
           )}
         </div>
       </div>
 
-      {/* Responsibilities Table */}
-      {sortedResponsibilities.length === 0 ? (
-        <div className="py-16 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-gray-50 border border-gray-200 flex items-center justify-center text-gray-400 mx-auto">
-            <CheckSquare size={22} />
+      {/* 4. Spacious 4-Column Table */}
+      {filteredAndSortedResponsibilities.length === 0 ? (
+        <div className="bg-white border border-gray-200/80 rounded-3xl p-12 text-center space-y-4 shadow-sm">
+          <div className="w-14 h-14 rounded-2xl bg-orange-50 border border-orange-100 flex items-center justify-center text-primary mx-auto shadow-sm">
+            <CheckSquare size={24} />
           </div>
-          <p className="text-xs font-semibold text-gray-500">
-            {isAdmin
-              ? 'No responsibilities assigned yet. Use Assign Responsibility to create one.'
-              : 'No responsibilities have been assigned to you yet.'}
-          </p>
-          {isAdmin && (
+          <div className="space-y-1">
+            <h4 className="text-sm font-black text-gray-900">
+              {searchQuery || filterStatus !== 'all'
+                ? 'No matching responsibilities found'
+                : 'No responsibilities assigned yet'}
+            </h4>
+            <p className="text-xs text-gray-400 max-w-md mx-auto">
+              {searchQuery || filterStatus !== 'all'
+                ? 'Try adjusting your search query or switching filters to see other records.'
+                : isAdmin
+                ? 'Assign key obligations to this team member using the Assign Responsibility button above.'
+                : 'Your assigned work responsibilities will appear here once configured by the Administrator.'}
+            </p>
+          </div>
+          {isAdmin && !searchQuery && filterStatus === 'all' && (
             <button
               onClick={() => setShowAssignModal(true)}
-              className="btn-secondary py-2 px-4 text-xs font-bold inline-flex items-center gap-1.5 mx-auto"
+              className="btn-primary py-2.5 px-5 text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 mx-auto shadow-sm"
             >
-              <Plus size={14} />
-              + Assign Responsibility
+              <Plus size={15} />
+              Assign Responsibility
             </button>
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-soft-sm">
-          <table className="w-full text-left text-xs table-fixed">
-            <thead>
-              <tr className="bg-gray-50/80 border-b border-gray-200 text-[10px] font-black uppercase tracking-widest text-gray-400 select-none">
-                <th className="w-16 px-4 py-3.5 text-center">S.No.</th>
-                <th className="px-6 py-3.5">Responsibility Description</th>
-                <th className="w-32 px-4 py-3.5 text-center">Employee</th>
-                <th className="w-32 px-4 py-3.5 text-center">Admin</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 font-medium text-gray-700">
-              {sortedResponsibilities.map((resp, idx) => {
-                const isAcknowledged = resp.employee_acknowledged === true;
-                const isVerified = resp.admin_verified === true;
+        <div className="bg-white border border-gray-200/80 rounded-3xl shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs table-fixed">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-gray-200/90 text-[10px] font-black uppercase tracking-widest text-slate-400 select-none">
+                  <th className="w-20 px-6 py-4 text-center">S.No.</th>
+                  <th className="px-6 py-4">Responsibility Description</th>
+                  <th className="w-48 px-6 py-4 text-center">Employee</th>
+                  <th className="w-48 px-6 py-4 text-center">Admin</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 font-medium text-gray-700">
+                {filteredAndSortedResponsibilities.map((resp, idx) => {
+                  const isAcknowledged = resp.employee_acknowledged === true;
+                  const isVerified = resp.admin_verified === true;
 
-                // Status classification
-                let statusLabel = 'Pending';
-                let statusBadgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
-                let rowBgClass = 'hover:bg-gray-50/60';
+                  // Status classification
+                  let statusBadgeClass = 'bg-slate-100 text-slate-700 border-slate-200/80';
+                  let statusLabel = 'Pending';
+                  let rowHighlight = 'hover:bg-slate-50/60';
 
-                if (isAcknowledged && isVerified) {
-                  statusLabel = 'Completed';
-                  statusBadgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                  rowBgClass = 'bg-emerald-50/20 hover:bg-emerald-50/40';
-                } else if (isAcknowledged && !isVerified) {
-                  statusLabel = 'Awaiting Admin Verification';
-                  statusBadgeClass = 'bg-amber-50 text-amber-800 border-amber-200';
-                  rowBgClass = 'bg-amber-50/20 hover:bg-amber-50/40';
-                }
-
-                // Checkbox controls logic
-                // Column 3: Employee
-                let canClickEmployeeCheckbox = false;
-                let employeeCheckboxTitle = '';
-
-                if (!isAcknowledged) {
-                  if (isEmployeeSelf) {
-                    canClickEmployeeCheckbox = true;
-                    employeeCheckboxTitle = 'Click to acknowledge completion';
-                  } else {
-                    employeeCheckboxTitle = 'Awaiting employee acknowledgement';
+                  if (isAcknowledged && isVerified) {
+                    statusLabel = 'Completed';
+                    statusBadgeClass = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                    rowHighlight = 'bg-emerald-50/15 hover:bg-emerald-50/30';
+                  } else if (isAcknowledged && !isVerified) {
+                    statusLabel = 'Awaiting Admin Verification';
+                    statusBadgeClass = 'bg-amber-50 text-amber-800 border-amber-200';
+                    rowHighlight = 'bg-amber-50/15 hover:bg-amber-50/30';
                   }
-                } else {
-                  if (isAdmin) {
-                    canClickEmployeeCheckbox = true;
-                    employeeCheckboxTitle = 'Admin: Click to reset acknowledgement to Pending';
-                  } else {
-                    employeeCheckboxTitle = 'Acknowledged (Cannot be unchecked by employee)';
-                  }
-                }
 
-                // Column 4: Admin
-                let canClickAdminCheckbox = false;
-                let adminCheckboxTitle = '';
+                  // Employee control states
+                  let canClickEmployee = false;
+                  let employeeButtonTooltip = '';
 
-                if (isAdmin) {
-                  if (!isVerified) {
-                    if (isAcknowledged) {
-                      canClickAdminCheckbox = true;
-                      adminCheckboxTitle = 'Click to verify and complete responsibility';
+                  if (!isAcknowledged) {
+                    if (isEmployeeSelf) {
+                      canClickEmployee = true;
+                      employeeButtonTooltip = 'Click to acknowledge that you have completed this responsibility';
                     } else {
-                      adminCheckboxTitle = 'Requires employee acknowledgement first';
+                      employeeButtonTooltip = 'Awaiting employee acknowledgement';
                     }
                   } else {
-                    canClickAdminCheckbox = true;
-                    adminCheckboxTitle = 'Click to reverse Admin verification';
+                    if (isAdmin) {
+                      canClickEmployee = true;
+                      employeeButtonTooltip = 'Admin: Click to reset this employee acknowledgement back to Pending';
+                    } else {
+                      employeeButtonTooltip = 'Acknowledged (Cannot be modified by employee)';
+                    }
                   }
-                } else {
-                  adminCheckboxTitle = isVerified ? 'Verified by Admin' : 'Awaiting Admin verification';
-                }
 
-                return (
-                  <tr key={resp.id} className={`transition-colors ${rowBgClass}`}>
-                    {/* S.No. (Formatted 01, 02...) */}
-                    <td className="px-4 py-4 text-center font-mono text-xs font-black text-gray-400 select-none align-top pt-5">
-                      {String(idx + 1).padStart(2, '0')}
-                    </td>
+                  // Admin control states
+                  let canClickAdmin = false;
+                  let adminButtonTooltip = '';
 
-                    {/* Responsibility Description (Multi-line, Wrapping, Full statement) */}
-                    <td className="px-6 py-4 align-top">
-                      <div className="space-y-2">
-                        <p className="text-xs font-bold text-gray-900 leading-relaxed break-words whitespace-pre-wrap">
-                          {resp.description}
-                        </p>
+                  if (isAdmin) {
+                    if (!isVerified) {
+                      if (isAcknowledged) {
+                        canClickAdmin = true;
+                        adminButtonTooltip = 'Click to formally verify and complete this responsibility';
+                      } else {
+                        adminButtonTooltip = 'Requires employee acknowledgement first';
+                      }
+                    } else {
+                      canClickAdmin = true;
+                      adminButtonTooltip = 'Admin: Click to reverse verification back to Awaiting Verification';
+                    }
+                  } else {
+                    adminButtonTooltip = isVerified ? 'Verified and closed by Admin' : 'Awaiting Admin verification';
+                  }
 
-                        <div className="flex items-center gap-2.5 flex-wrap pt-1">
-                          {/* Visual Status Badge */}
-                          <span className={`inline-flex px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border ${statusBadgeClass}`}>
-                            {statusLabel}
-                          </span>
+                  return (
+                    <tr key={resp.id} className={`transition-colors ${rowHighlight}`}>
+                      {/* Column 1: S.No. (01, 02...) */}
+                      <td className="px-6 py-6 text-center align-top select-none">
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-slate-100 font-mono text-xs font-black text-slate-600 border border-slate-200/60 shadow-2xs">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                      </td>
 
-                          {/* Timestamps */}
-                          {resp.employee_acknowledged_at && (
-                            <span className="text-[10px] text-gray-400 font-semibold flex items-center gap-1">
-                              <UserCheck size={11} className="text-primary" />
-                              Ack: {formatDateIST(resp.employee_acknowledged_at)}
-                            </span>
-                          )}
+                      {/* Column 2: Responsibility Description */}
+                      <td className="px-6 py-6 align-top">
+                        <div className="space-y-3">
+                          {/* Full statement / paragraph with spacious line height */}
+                          <p className="text-sm font-semibold text-slate-900 leading-relaxed break-words whitespace-pre-wrap">
+                            {resp.description}
+                          </p>
 
-                          {resp.admin_verified_at && (
-                            <span className="text-[10px] text-gray-400 font-semibold flex items-center gap-1">
-                              <ShieldCheck size={11} className="text-emerald-600" />
-                              Verified: {formatDateIST(resp.admin_verified_at)}
-                            </span>
-                          )}
-
-                          {/* Admin Delete Action */}
-                          {isAdmin && (
-                            <button
-                              onClick={() => handleDeleteResponsibility(resp.id)}
-                              className="text-gray-300 hover:text-red-500 transition-colors p-1 rounded hover:bg-red-50 ml-auto no-print"
-                              title="Delete responsibility"
+                          {/* Metadata & Status tags */}
+                          <div className="flex items-center gap-3 flex-wrap pt-1 text-[11px] text-slate-400 font-medium">
+                            {/* Visual Status Badge */}
+                            <span
+                              className={`inline-flex px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider border ${statusBadgeClass}`}
                             >
-                              <Trash2 size={13} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </td>
+                              {statusLabel}
+                            </span>
 
-                    {/* Column 3: Employee Checkbox */}
-                    <td className="px-4 py-4 text-center align-middle">
-                      <div className="flex flex-col items-center justify-center gap-1">
-                        <label
-                          className={`inline-flex items-center justify-center p-1.5 rounded-lg transition-all ${
-                            canClickEmployeeCheckbox
-                              ? 'cursor-pointer hover:bg-orange-50 active:scale-95'
-                              : 'cursor-not-allowed opacity-75'
-                          }`}
-                          title={employeeCheckboxTitle}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isAcknowledged}
-                            disabled={!canClickEmployeeCheckbox}
-                            onChange={() => {
-                              if (!canClickEmployeeCheckbox) return;
+                            {/* Creator info */}
+                            {resp.creator_name && (
+                              <span className="flex items-center gap-1 text-slate-400">
+                                <span>Assigned by</span>
+                                <strong className="text-slate-700 font-semibold">{resp.creator_name}</strong>
+                              </span>
+                            )}
+
+                            {/* Timestamps */}
+                            {resp.employee_acknowledged_at && (
+                              <span className="flex items-center gap-1.5 text-slate-500 font-medium">
+                                <UserCheck size={13} className="text-primary shrink-0" />
+                                <span>Ack: {formatDateIST(resp.employee_acknowledged_at)}</span>
+                              </span>
+                            )}
+
+                            {resp.admin_verified_at && (
+                              <span className="flex items-center gap-1.5 text-emerald-700 font-medium">
+                                <ShieldCheck size={13} className="text-emerald-600 shrink-0" />
+                                <span>Verified: {formatDateIST(resp.admin_verified_at)}</span>
+                              </span>
+                            )}
+
+                            {/* Admin Delete Action */}
+                            {isAdmin && (
+                              <button
+                                onClick={() => handleDeleteResponsibility(resp.id)}
+                                className="text-slate-300 hover:text-red-600 transition-colors p-1 rounded-lg hover:bg-red-50 ml-auto no-print"
+                                title="Delete responsibility record"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Column 3: Employee Checkbox & Status */}
+                      <td className="px-6 py-6 text-center align-middle">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            disabled={!canClickEmployee}
+                            onClick={() => {
+                              if (!canClickEmployee) return;
                               if (!isAcknowledged) {
                                 setAcknowledgeTarget(resp);
                               } else if (isAdmin) {
                                 setResetAckTarget(resp);
                               }
                             }}
-                            className="w-5 h-5 rounded-md border-gray-300 text-primary focus:ring-primary focus:ring-offset-0 transition-colors cursor-pointer disabled:cursor-not-allowed"
-                          />
-                        </label>
-                        <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
-                          {isAcknowledged ? 'Acked' : 'Pending'}
-                        </span>
-                      </div>
-                    </td>
+                            title={employeeButtonTooltip}
+                            className={`group relative flex items-center justify-center w-10 h-10 rounded-2xl border-2 transition-all ${
+                              isAcknowledged
+                                ? 'bg-orange-500 border-orange-500 text-white shadow-sm'
+                                : canClickEmployee
+                                ? 'bg-white border-slate-300 hover:border-primary hover:bg-orange-50/40 text-transparent hover:text-primary cursor-pointer active:scale-95'
+                                : 'bg-slate-100 border-slate-200 text-slate-300 cursor-not-allowed opacity-70'
+                            }`}
+                          >
+                            {isAcknowledged ? (
+                              <Check size={20} strokeWidth={3} />
+                            ) : canClickEmployee ? (
+                              <Check size={18} strokeWidth={2.5} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                            ) : (
+                              <span className="w-2 h-2 rounded-full bg-slate-300" />
+                            )}
+                          </button>
 
-                    {/* Column 4: Admin Checkbox */}
-                    <td className="px-4 py-4 text-center align-middle">
-                      <div className="flex flex-col items-center justify-center gap-1">
-                        <label
-                          className={`inline-flex items-center justify-center p-1.5 rounded-lg transition-all ${
-                            canClickAdminCheckbox
-                              ? 'cursor-pointer hover:bg-emerald-50 active:scale-95'
-                              : 'cursor-not-allowed opacity-75'
-                          }`}
-                          title={adminCheckboxTitle}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isVerified}
-                            disabled={!canClickAdminCheckbox}
-                            onChange={() => {
-                              if (!canClickAdminCheckbox) return;
+                          <div className="text-center">
+                            <span
+                              className={`text-[10px] font-black uppercase tracking-wider block ${
+                                isAcknowledged ? 'text-orange-600 font-bold' : 'text-slate-400'
+                              }`}
+                            >
+                              {isAcknowledged ? 'Acknowledged' : 'Pending'}
+                            </span>
+                            {isAdmin && isAcknowledged && (
+                              <span className="text-[9px] text-red-500 font-semibold block cursor-pointer hover:underline mt-0.5">
+                                Click to reset
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Column 4: Admin Checkbox & Status */}
+                      <td className="px-6 py-6 text-center align-middle">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            disabled={!canClickAdmin}
+                            onClick={() => {
+                              if (!canClickAdmin) return;
                               if (!isVerified) {
                                 handleAdminVerify(resp);
                               } else {
                                 setReverseVerificationTarget(resp);
                               }
                             }}
-                            className="w-5 h-5 rounded-md border-gray-300 text-emerald-600 focus:ring-emerald-500 focus:ring-offset-0 transition-colors cursor-pointer disabled:cursor-not-allowed"
-                          />
-                        </label>
-                        <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
-                          {isVerified ? 'Verified' : 'Pending'}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                            title={adminButtonTooltip}
+                            className={`group relative flex items-center justify-center w-10 h-10 rounded-2xl border-2 transition-all ${
+                              isVerified
+                                ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                                : canClickAdmin
+                                ? 'bg-white border-amber-300 hover:border-emerald-500 hover:bg-emerald-50/40 text-transparent hover:text-emerald-600 cursor-pointer active:scale-95 shadow-sm'
+                                : 'bg-slate-100 border-slate-200 text-slate-300 cursor-not-allowed opacity-70'
+                            }`}
+                          >
+                            {isVerified ? (
+                              <ShieldCheck size={20} strokeWidth={2.5} />
+                            ) : canClickAdmin ? (
+                              <Check size={18} strokeWidth={2.5} className="opacity-0 group-hover:opacity-100 transition-opacity text-emerald-600" />
+                            ) : (
+                              <span className="w-2 h-2 rounded-full bg-slate-300" />
+                            )}
+                          </button>
+
+                          <div className="text-center">
+                            <span
+                              className={`text-[10px] font-black uppercase tracking-wider block ${
+                                isVerified
+                                  ? 'text-emerald-700 font-bold'
+                                  : isAcknowledged
+                                  ? 'text-amber-700 font-bold'
+                                  : 'text-slate-400'
+                              }`}
+                            >
+                              {isVerified ? 'Verified' : isAcknowledged ? 'Needs Review' : 'Pending'}
+                            </span>
+                            {isAdmin && isVerified && (
+                              <span className="text-[9px] text-amber-600 font-semibold block cursor-pointer hover:underline mt-0.5">
+                                Click to reverse
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* Confirmation Modals */}
+      {/* Confirmation Modals - Portaled to document.body */}
       <AcknowledgeConfirmModal
         responsibility={acknowledgeTarget}
         isOpen={Boolean(acknowledgeTarget)}
@@ -442,7 +650,7 @@ export default function ResponsibilitiesTab({
         loading={actionLoading}
       />
 
-      {/* Admin Assign Modal */}
+      {/* Admin Assign Modal - Portaled to document.body */}
       {isAdmin && (
         <AssignResponsibilityModal
           isOpen={showAssignModal}
