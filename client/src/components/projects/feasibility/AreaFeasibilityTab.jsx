@@ -13,7 +13,8 @@ import {
   Coins,
   AlertTriangle,
   RefreshCw,
-  CheckCircle2
+  CheckCircle2,
+  X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../api/client';
@@ -177,6 +178,11 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
   const [overrideModal, setOverrideModal] = useState(null);
   const [overrideInput, setOverrideInput] = useState('');
   const [overrideReason, setOverrideReason] = useState('');
+
+  // Project Plot Area Edit Modal State
+  const [showEditPlotModal, setShowEditPlotModal] = useState(false);
+  const [editPlotAreaSqft, setEditPlotAreaSqft] = useState('');
+  const [savingPlotArea, setSavingPlotArea] = useState(false);
 
   const canEdit = Boolean(
     isPrivileged ||
@@ -647,6 +653,40 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     }
   };
 
+  const submitEditPlotAreaModal = async (e) => {
+    e.preventDefault();
+    const val = parseFloat(editPlotAreaSqft);
+    if (isNaN(val) || val <= 0) {
+      toast.error('Plot Area must be a positive number');
+      return;
+    }
+    setSavingPlotArea(true);
+    try {
+      const res = await api.patch(`/projects/${projectId}`, { area_sq_ft: editPlotAreaSqft.trim() });
+      const updatedProject = res.data?.project || { ...project, area_sq_ft: editPlotAreaSqft.trim() };
+      setProject(updatedProject);
+
+      const SQM_TO_SQFT = 10.7639104167;
+      const newSqm = Math.round((val / SQM_TO_SQFT) * 10000) / 10000;
+      const nextStatement = { ...statement, plot_area_sqm: newSqm };
+      setStatement(nextStatement);
+
+      setShowEditPlotModal(false);
+      toast.success('Project Plot Area updated successfully');
+
+      const nextDraft = {
+        ...draftRef.current,
+        statement: nextStatement
+      };
+      draftRef.current = nextDraft;
+      schedulePreview(nextDraft, true);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to update project plot area');
+    } finally {
+      setSavingPlotArea(false);
+    }
+  };
+
   const handleResetOverride = async (key) => {
     try {
       const res = await api.post(`/projects/${projectId}/feasibility/financial/overrides/reset`, { key });
@@ -851,6 +891,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       {/* Strictly Two Tab Views */}
       {activeSubtab === 'area-statement' ? (
         <AreaStatementForm
+          project={project}
           statement={statement}
           floors={floors}
           areaMetrics={areaMetrics}
@@ -859,6 +900,10 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
           onUpdateStatement={handleUpdateStatement}
           onUpdateFloor={handleUpdateFloor}
           onReconcileFloors={handleReconcileFloors}
+          onEditProjectArea={() => {
+            setEditPlotAreaSqft(project?.area_sq_ft || '');
+            setShowEditPlotModal(true);
+          }}
         />
       ) : (
         <FinancialViabilityForm
@@ -938,6 +983,75 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
                 className="px-4 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800"
               >
                 Save Override
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Canonical Project Plot Area Modal */}
+      {showEditPlotModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={submitEditPlotAreaModal}
+            className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-4"
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">Edit Project Plot Area</h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Authoritative single source of truth for Project & Feasibility
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowEditPlotModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-1">
+              <div className="text-slate-500">Project: <span className="font-semibold text-slate-800">{project?.name}</span></div>
+              <div className="text-slate-500">Current Plot Area: <span className="font-medium text-slate-800">{project?.area_sq_ft ? `${project.area_sq_ft} Sq. Ft. (${(parseFloat(project.area_sq_ft) / 10.7639104167).toFixed(2)} m²)` : 'Not set'}</span></div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Plot Area (Sq. Ft.) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                value={editPlotAreaSqft}
+                onChange={(e) => setEditPlotAreaSqft(e.target.value)}
+                placeholder="e.g. 10000"
+                className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 font-mono focus:ring-1 focus:ring-blue-500 focus:outline-none"
+              />
+              {parseFloat(editPlotAreaSqft) > 0 && (
+                <p className="text-[11px] text-blue-600 mt-1 font-mono">
+                  ≈ {(parseFloat(editPlotAreaSqft) / 10.7639104167).toFixed(4)} Sq. Mtr.
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowEditPlotModal(false)}
+                className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg border border-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingPlotArea}
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg shadow-sm"
+              >
+                {savingPlotArea ? 'Updating...' : 'Save & Update Feasibility'}
               </button>
             </div>
           </form>

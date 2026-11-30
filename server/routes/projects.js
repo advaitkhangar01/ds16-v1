@@ -221,6 +221,21 @@ router.patch('/:id', authenticate, async (req, res) => {
       return res.status(404).json({ error: 'Project not found' });
     }
 
+    if (area_sq_ft !== undefined) {
+      const SQM_TO_SQFT = 10.7639104167;
+      const numericArea = parseFloat(area_sq_ft);
+      const convertedPlotAreaSqm = (!isNaN(numericArea) && numericArea > 0)
+        ? Math.round((numericArea / SQM_TO_SQFT) * 10000) / 10000
+        : null;
+
+      await db_client.query(
+        `UPDATE project_area_statements 
+         SET plot_area_sqm = $1, updated_at = NOW() 
+         WHERE project_id = $2`,
+        [convertedPlotAreaSqm, req.params.id]
+      );
+    }
+
     await db_client.query('COMMIT');
     res.json({ project: rows[0] });
   } catch (err) {

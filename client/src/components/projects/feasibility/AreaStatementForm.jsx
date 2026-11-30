@@ -156,6 +156,7 @@ function PlainDecimalInput({
 }
 
 export default function AreaStatementForm({
+  project = null,
   statement = {},
   floors = [],
   areaMetrics = {},
@@ -163,7 +164,8 @@ export default function AreaStatementForm({
   canEdit = false,
   onUpdateStatement,
   onUpdateFloor,
-  onReconcileFloors
+  onReconcileFloors,
+  onEditProjectArea
 }) {
   const unitShort = unitDisplay === 'sq_ft' ? 'Sq. Ft.' : 'Sq. Mtr.';
   const isGunthewari = Boolean(statement.is_gunthewari);
@@ -294,14 +296,32 @@ export default function AreaStatementForm({
         {/* Plot Area & Independent Records (FR-02 & Section 4) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">1. Area Of Plot ({unitShort})</label>
-            <AreaUnitInput
-              valueSqm={statement.plot_area_sqm}
-              unitDisplay={unitDisplay}
-              disabled={!canEdit}
-              className={inputCls}
-              onChangeSqm={(sqm) => onUpdateStatement({ plot_area_sqm: sqm })}
-            />
+            <div className="flex items-center justify-between gap-1 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-700">1. Area Of Plot ({unitShort})</label>
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                Inherited from Project
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="flex-1">
+                <AreaUnitInput
+                  valueSqm={statement.plot_area_sqm}
+                  unitDisplay={unitDisplay}
+                  disabled={true}
+                  className={`${inputCls} bg-slate-50 text-slate-700 cursor-not-allowed`}
+                />
+              </div>
+              {canEdit && onEditProjectArea && (
+                <button
+                  type="button"
+                  onClick={onEditProjectArea}
+                  className="px-2 py-1.5 text-[11px] font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded transition-colors whitespace-nowrap"
+                  title="Edit canonical Plot Area in Project Details"
+                >
+                  Edit in Project
+                </button>
+              )}
+            </div>
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-700 mb-1">2. As Per City Survey Record ({unitShort})</label>
@@ -661,7 +681,14 @@ export default function AreaStatementForm({
             <tbody className="divide-y divide-slate-200 font-mono">
               <tr>
                 <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">1</td>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Area Of Plot</td>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">
+                  <div className="flex items-center gap-1.5">
+                    <span>Area Of Plot</span>
+                    <span className="text-[9px] px-1 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                      Inherited from Project
+                    </span>
+                  </div>
+                </td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Gross Plot Area</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.plotAreaSqm, unitDisplay, 3)}</td>

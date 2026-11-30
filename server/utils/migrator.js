@@ -32,7 +32,7 @@ async function runMigrations() {
     }
 
     const files = fs.readdirSync(migrationsDir)
-      .filter(f => f.endsWith('.sql'))
+      .filter(f => f.endsWith('.sql') && !f.endsWith('.down.sql'))
       .sort();
 
     let appliedCount = 0;

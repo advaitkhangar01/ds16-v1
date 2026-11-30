@@ -68,6 +68,17 @@ async function getRecalculatedFeasibility(clientOrPool, projectId) {
   );
   if (!statement) return null;
 
+  if (project.area_sq_ft && !isNaN(parseFloat(project.area_sq_ft))) {
+    const canonicalPlotAreaSqm = Math.round((parseFloat(project.area_sq_ft) / SQM_TO_SQFT) * 10000) / 10000;
+    if (Math.abs(parseFloat(statement.plot_area_sqm || 0) - canonicalPlotAreaSqm) > 0.0001) {
+      await clientOrPool.query(
+        'UPDATE project_area_statements SET plot_area_sqm = $1, updated_at = NOW() WHERE id = $2',
+        [canonicalPlotAreaSqm, statement.id]
+      );
+      statement.plot_area_sqm = canonicalPlotAreaSqm;
+    }
+  }
+
   const { rows: floors } = await clientOrPool.query(
     'SELECT * FROM project_area_floors WHERE area_statement_id = $1 AND is_active = TRUE ORDER BY floor_order ASC, id ASC',
     [statement.id]
@@ -125,7 +136,7 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
 
     if (!statement) {
       const defaultPlotArea = parseFloat(projRows[0].area_sq_ft) ? (parseFloat(projRows[0].area_sq_ft) / SQM_TO_SQFT) : 0;
-      const roundedPlot = Math.round(defaultPlotArea * 100) / 100;
+      const roundedPlot = Math.round(defaultPlotArea * 10000) / 10000;
       const { rows: [newStmt] } = await client.query(
         `INSERT INTO project_area_statements
           (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, total_tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, road_width_m, created_by)
@@ -134,6 +145,15 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
         [projectId, roundedPlot, req.user.id]
       );
       statement = newStmt;
+    } else if (projRows[0].area_sq_ft && !isNaN(parseFloat(projRows[0].area_sq_ft))) {
+      const canonicalPlotAreaSqm = Math.round((parseFloat(projRows[0].area_sq_ft) / SQM_TO_SQFT) * 10000) / 10000;
+      if (Math.abs(parseFloat(statement.plot_area_sqm || 0) - canonicalPlotAreaSqm) > 0.0001) {
+        await client.query(
+          'UPDATE project_area_statements SET plot_area_sqm = $1, updated_at = NOW() WHERE id = $2',
+          [canonicalPlotAreaSqm, statement.id]
+        );
+        statement.plot_area_sqm = canonicalPlotAreaSqm;
+      }
     }
 
     let { rows: floors } = await client.query(
@@ -214,7 +234,12 @@ router.post('/preview', authenticate, checkProjectAccess(), requireFeasibilityAc
   const projectId = parseInt(req.params.projectId, 10);
   try {
     const saved = await getRecalculatedFeasibility(pool, projectId);
-    const draftStatement = req.body.statement !== undefined ? req.body.statement : (saved?.statement || {});
+    const draftStatement = req.body.statement !== undefined ? { ...req.body.statement } : { ...(saved?.statement || {}) };
+    if (draftStatement.plot_area_sqm === undefined || draftStatement.plot_area_sqm === null) {
+      if (saved?.project?.area_sq_ft && !isNaN(parseFloat(saved.project.area_sq_ft))) {
+        draftStatement.plot_area_sqm = Math.round((parseFloat(saved.project.area_sq_ft) / SQM_TO_SQFT) * 10000) / 10000;
+      }
+    }
     const draftFloors = Array.isArray(req.body.floors) ? req.body.floors : (saved?.floors || []);
     const draftFinancial = req.body.financial !== undefined ? req.body.financial : (saved?.financial || {});
     const draftStatutory = Array.isArray(req.body.statutoryCharges) ? req.body.statutoryCharges : (saved?.statutoryCharges || []);
@@ -345,12 +370,24 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
       return res.status(409).json({ error: 'Area statement was modified by another session. Please reload before saving.' });
     }
 
+    const submittedPlotArea = pPlotArea;
+    const { rows: [projRow] } = await client.query('SELECT area_sq_ft FROM projects WHERE id = $1', [projectId]);
+    if (pPlotArea !== null && pPlotArea > 0) {
+      // If plot area is explicitly provided, synchronize canonical projects.area_sq_ft
+      const backfilledSqft = (Math.round(pPlotArea * SQM_TO_SQFT * 100) / 100).toString();
+      await client.query('UPDATE projects SET area_sq_ft = $1 WHERE id = $2', [backfilledSqft, projectId]);
+    } else if (projRow && projRow.area_sq_ft && !isNaN(parseFloat(projRow.area_sq_ft))) {
+      // Inherit from canonical project area
+      pPlotArea = Math.round((parseFloat(projRow.area_sq_ft) / SQM_TO_SQFT) * 10000) / 10000;
+    }
+
     const effectivePlotLimit = pPlotArea !== null ? pPlotArea : parseNum(existing.plot_area_sqm, 0);
     const effectiveDpVal = pDp !== null ? pDp : parseNum(existing.dp_deductions_sqm, 0);
-    if (effectiveDpVal > effectivePlotLimit + 0.0001) {
+    const validationPlotLimit = submittedPlotArea !== null ? Math.min(submittedPlotArea, effectivePlotLimit) : effectivePlotLimit;
+    if (effectiveDpVal > validationPlotLimit + 0.0001) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        error: `Deductions For Proposed D.P. (${effectiveDpVal}) cannot exceed Area Of Plot (${effectivePlotLimit}). Net Plotable Area cannot be negative.`
+        error: `Deductions For Proposed D.P. (${effectiveDpVal}) cannot exceed Area Of Plot (${validationPlotLimit}). Net Plotable Area cannot be negative.`
       });
     }
 
@@ -756,7 +793,7 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
           (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, road_width_m, created_by)
          VALUES ($1, $2, $2, $2, 0, 0, 1.6, 1.1, 0.5, 0.65, NULL, 'Residential', NULL, NULL, false, null, $3)
          RETURNING *`,
-        [projectId, Math.round(defaultPlotArea * 100) / 100, req.user.id]
+        [projectId, Math.round(defaultPlotArea * 10000) / 10000, req.user.id]
       );
       stmt = newStmt;
     }
