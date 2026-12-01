@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../api/client';
-import { ROAD_WIDTH_TOTAL_TDR_MAP, ROAD_WIDTH_TDR_MAP } from '../../../utils/feasibilityCalculations';
+import ModalPortal from '../../ui/ModalPortal';
+import { ROAD_WIDTH_TOTAL_TDR_MAP, ROAD_WIDTH_TDR_MAP, isParkingOnlyFloor } from '../../../utils/feasibilityCalculations';
 
 import AreaStatementForm from './AreaStatementForm';
 import FinancialViabilityForm from './FinancialViabilityForm';
@@ -113,6 +114,15 @@ function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFlo
     for (const fl of candidateFloors) {
       if (fl.is_active === false) continue;
       const fname = fl.floor_name || `Floor #${fl.id}`;
+      const isParking = isParkingOnlyFloor(fl);
+      if (isParking) {
+        if (fl.is_pline_overridden && (numOrNull(fl.pline_area_sqm) ?? 0) > 0) {
+          return `${fname}: Parking-only floors cannot have a non-zero P-Line Area.`;
+        }
+        if (fl.is_pline_overridden) {
+          return `${fname}: P-Line overrides cannot be assigned to parking-only floors.`;
+        }
+      }
       const h = numOrNull(fl.height_meters);
       if (h !== null && h < 0) return `${fname}: Height cannot be negative.`;
       const units = fl.no_of_units;
@@ -191,10 +201,12 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     ['admin', 'back_office', 'accounts', 'design_head', 'project_head'].includes(user?.role)
   );
 
-  // Refs for race-free debounced /preview calls
+  // Refs for race-free debounced /preview calls and duplicate-export protection
   const draftRef = useRef({ statement: {}, floors: [], financial: {}, statutoryCharges: [], salableUnits: [] });
   const previewTimerRef = useRef(null);
   const previewSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+  const exportLockRef = useRef(false);
 
   useEffect(() => {
     draftRef.current = { statement, floors, financial, statutoryCharges, salableUnits };
@@ -220,12 +232,15 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     setSearchParams(next, { replace: true });
   };
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async ({ background = false } = {}) => {
     if (!projectId) return;
-    setLoading(true);
+    if (!background) {
+      setLoading(true);
+    }
     setValidationError(null);
     try {
       const res = await api.get(`/projects/${projectId}/feasibility`);
+      if (!isMountedRef.current) return;
       const data = res.data || {};
       setProject(data.project || null);
       setStatement(data.statement || {});
@@ -239,16 +254,21 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       setIsDirty(false);
       setDirtyModules({ area: false, floors: false, financial: false, statutoryIds: new Set() });
     } catch (err) {
+      if (!isMountedRef.current) return;
       console.error('Failed to load feasibility data:', err);
       toast.error(err.response?.data?.error || 'Failed to load feasibility module');
     } finally {
-      setLoading(false);
+      if (!background && isMountedRef.current) {
+        setLoading(false);
+      }
     }
   }, [projectId]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchData();
     return () => {
+      isMountedRef.current = false;
       if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
     };
   }, [fetchData]);
@@ -259,17 +279,17 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     setPreviewing(true);
     try {
       const res = await api.post(`/projects/${projectId}/feasibility/preview`, payload);
-      if (seq !== previewSeqRef.current) return; // Discard stale response
+      if (!isMountedRef.current || seq !== previewSeqRef.current) return; // Discard stale response
       const data = res.data || {};
       if (data.areaMetrics) setAreaMetrics(data.areaMetrics);
       if (data.financialMetrics) setFinancialMetrics(data.financialMetrics);
       setValidationError(null);
     } catch (err) {
-      if (seq !== previewSeqRef.current) return;
+      if (!isMountedRef.current || seq !== previewSeqRef.current) return;
       const msg = err.response?.data?.error || 'Calculation preview failed';
       setValidationError(msg);
     } finally {
-      if (seq === previewSeqRef.current) setPreviewing(false);
+      if (isMountedRef.current && seq === previewSeqRef.current) setPreviewing(false);
     }
   }, [projectId]);
 
@@ -495,10 +515,11 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
         });
       }
 
-      if (nextStmtVersion) {
+      if (nextStmtVersion && isMountedRef.current) {
         setStatement((prev) => ({ ...prev, version: nextStmtVersion }));
       }
-      await fetchData();
+      await fetchData({ background: true });
+      if (!isMountedRef.current) return true;
       if (!silent) toast.success('Feasibility data saved and synchronized');
       return true;
     } catch (err) {
@@ -711,18 +732,23 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
   // Authoritative Backend Excel / PDF Download
   const handleDownloadExport = async (type) => {
-    if (isDirty && canEdit) {
-      const savedOk = await handleSaveAll({ silent: true });
-      if (!savedOk) {
-        toast.error('Resolve validation errors and save before exporting');
-        return;
-      }
-    }
+    if (exportLockRef.current) return;
+    exportLockRef.current = true;
     setExportingType(type);
     try {
+      if (isDirty && canEdit) {
+        const savedOk = await handleSaveAll({ silent: true });
+        if (!savedOk) {
+          if (isMountedRef.current) {
+            toast.error('Resolve validation errors and save before exporting');
+          }
+          return;
+        }
+      }
       const response = await api.get(`/projects/${projectId}/feasibility/export/${type}`, {
         responseType: 'blob'
       });
+      if (!isMountedRef.current) return;
       const disposition = response.headers?.['content-disposition'] || '';
       const match = disposition.match(/filename="?([^"]+)"?/i);
       const fallbackName = `DS16_Feasibility_${project?.name || projectId}.${type === 'excel' ? 'xlsx' : 'pdf'}`;
@@ -740,13 +766,17 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1500);
       toast.success(`${type === 'excel' ? 'Excel (.xlsx)' : 'PDF'} downloaded`);
     } catch (err) {
+      if (!isMountedRef.current) return;
       console.error(`Failed to export ${type}:`, err);
       toast.error(`Failed to export ${type === 'excel' ? 'Excel' : 'PDF'}`);
     } finally {
-      setExportingType(null);
+      exportLockRef.current = false;
+      if (isMountedRef.current) {
+        setExportingType(null);
+      }
     }
   };
 
@@ -927,19 +957,33 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       )}
 
       {/* Admin Override Modal */}
-      {overrideModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <ModalPortal
+        isOpen={Boolean(overrideModal)}
+        onClose={() => setOverrideModal(null)}
+        ariaLabel={overrideModal ? `Override: ${overrideModal.title}` : 'Override Modal'}
+        backdropClassName="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto"
+      >
+        {overrideModal && (
           <form
             onSubmit={submitOverrideModal}
+            onClick={(e) => e.stopPropagation()}
             className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-4"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div>
                 <h4 className="text-sm font-bold text-slate-900">Override: {overrideModal.title}</h4>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Formula Basis Value: ₹{Number(overrideModal.calculatedBasisVal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setOverrideModal(null)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+                aria-label="Close Override Modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <div>
@@ -986,27 +1030,36 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </ModalPortal>
 
       {/* Edit Canonical Project Plot Area Modal */}
-      {showEditPlotModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <ModalPortal
+        isOpen={showEditPlotModal}
+        onClose={() => setShowEditPlotModal(false)}
+        disableClose={savingPlotArea}
+        ariaLabel="Edit Project Plot Area"
+        backdropClassName="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto"
+      >
+        {showEditPlotModal && (
           <form
             onSubmit={submitEditPlotAreaModal}
+            onClick={(e) => e.stopPropagation()}
             className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-4"
           >
             <div className="flex items-start justify-between">
               <div>
                 <h4 className="text-sm font-bold text-slate-900">Edit Project Plot Area</h4>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Authoritative single source of truth for Project & Feasibility
+                  Authoritative single source of truth for Project &amp; Feasibility
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowEditPlotModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                disabled={savingPlotArea}
+                className="text-slate-400 hover:text-slate-600 p-1 disabled:opacity-50"
+                aria-label="Close Edit Project Plot Area Modal"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1042,7 +1095,8 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
               <button
                 type="button"
                 onClick={() => setShowEditPlotModal(false)}
-                className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg border border-slate-200"
+                disabled={savingPlotArea}
+                className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg border border-slate-200 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -1055,8 +1109,8 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </ModalPortal>
     </div>
   );
 }

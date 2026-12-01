@@ -91,8 +91,54 @@ describe('Payroll Earnings Lost Authoritative Calculation Tests', () => {
     expect(res.attendance_shortfall).toBeGreaterThan(0);
     expect(res.earnings_lost).toBe(Math.round((res.attendance_shortfall + res.late_deduction_amount) * 100) / 100);
 
+    // Verify present days count = regular (full days) + irregular (half days)
+    expect(res.full_days_worked).toBe(3); // 1, 2, 3 June
+    expect(res.half_days_worked).toBe(1); // 4 June
+    expect(res.total_present).toBe(4); // 3 regular + 1 irregular = 4 present days
+    expect(res.present_days).toBe(4);
+
     // Ensure overtime is not treated as a loss
     expect(res.earnings_lost).toBe(res.attendance_shortfall + res.late_deduction_amount);
+  });
+
+  test('verifies Present Days = Regular Days + Irregular Days and excludes absent, leave, sunday, holiday', async () => {
+    // 2 regular days (June 1, 2)
+    for (const d of ['2026-06-01', '2026-06-02']) {
+      await pool.query(
+        `INSERT INTO attendance (user_id, date, check_in, check_out, status, is_late, late_minutes, hours_worked)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [testUserId, d, `${d}T10:00:00+05:30`, `${d}T19:00:00+05:30`, 'completed', false, 0, 9.00]
+      );
+    }
+    // 2 irregular days (June 3 check-in after cutoff, June 4 hours < 9)
+    await pool.query(
+      `INSERT INTO attendance (user_id, date, check_in, check_out, status, is_late, late_minutes, hours_worked)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [testUserId, '2026-06-03', '2026-06-03T13:30:00+05:30', '2026-06-03T19:00:00+05:30', 'half_day', false, 0, 5.50]
+    );
+    await pool.query(
+      `INSERT INTO attendance (user_id, date, check_in, check_out, status, is_late, late_minutes, hours_worked)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [testUserId, '2026-06-04', '2026-06-04T10:00:00+05:30', '2026-06-04T14:00:00+05:30', 'half_day', false, 0, 4.00]
+    );
+    // 1 approved leave (June 5)
+    await pool.query(
+      `INSERT INTO leave_requests (user_id, start_date, end_date, type, status, reason)
+       VALUES ($1, '2026-06-05', '2026-06-05', 'full_day', 'approved', 'Sick leave')`,
+      [testUserId]
+    );
+    // Evaluate as of June 8 (June 7 Sunday, June 6 Saturday absent)
+    const res = await calculatePayrollForEmployee(testUserId, 6, 2026, defaultSettings, pool, '2026-06-08');
+
+    expect(res.full_days_worked).toBe(2);
+    expect(res.half_days_worked).toBe(2);
+    // Present Days MUST be 2 regular + 2 irregular = 4
+    expect(res.total_present).toBe(4);
+    expect(res.present_days).toBe(4);
+    // Unmarked absent (June 6 Saturday) = 1, Leaves count (June 5) = 1, Sundays count (June 7) = 1
+    expect(res.unmarked_absent_count).toBe(1);
+    expect(res.leaves_count).toBe(1);
+    expect(res.sundays_count).toBe(1);
   });
 
   test('hourly employee has 0 earnings_lost', async () => {

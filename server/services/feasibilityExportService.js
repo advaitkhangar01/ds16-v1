@@ -6,7 +6,7 @@
 
 const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
-const { SQM_TO_SQFT, parseNum } = require('./feasibilityEngine');
+const { SQM_TO_SQFT, parseNum, isParkingOnlyFloor } = require('./feasibilityEngine');
 
 const BORDER_THIN = {
   top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
@@ -294,12 +294,12 @@ function buildAreaSheets(wb, data) {
   floors.forEach((fl, idx) => {
     const r = startFloorRow + idx;
     if (fl.id !== undefined && fl.id !== null) floorRowById[Number(fl.id)] = r;
-    const isHabitable = fl.floor_type !== 'parking' && fl.floor_type !== 'terrace' && fl.floor_type !== 'service';
+    const isHabitable = !isParkingOnlyFloor(fl) && fl.floor_type !== 'terrace' && fl.floor_type !== 'service';
     const contributesToHeight = fl.contributes_to_height !== false;
     if (contributesToHeight) heightContributingRows.push(r);
 
     const height = parseNum(fl.height_meters, 0);
-    const pline = parseNum(fl.pline_area_sqm, 0);
+    const pline = isHabitable ? parseNum(fl.pline_area_sqm, 0) : 0;
     const lobby = isHabitable ? parseNum(fl.lobby_area_sqm, 0) : 0;
     const units = isHabitable ? parseInt(parseNum(fl.no_of_units, 0), 10) : 0;
     const sale = isHabitable ? (pline - lobby) : 0;
@@ -1066,15 +1066,17 @@ async function generateFeasibilityPdfBuffer(data) {
     });
 
     const floorPdfRows = floors.map((fl) => {
-      const isHab = fl.floor_type !== 'parking' && fl.floor_type !== 'terrace' && fl.floor_type !== 'service';
+      const isHab = !isParkingOnlyFloor(fl) && fl.floor_type !== 'terrace' && fl.floor_type !== 'service';
       const units = isHab ? parseInt(parseNum(fl.no_of_units, 0), 10) : 0;
-      const area1Sqm = fl.area_for_1_unit_raw ?? (units > 0 ? parseNum(fl.area_for_1_unit, 0) : null);
+      const area1Sqm = isHab && units > 0 ? (fl.area_for_1_unit_raw ?? parseNum(fl.area_for_1_unit, 0)) : null;
       const heightDisplay = fl.contributes_to_height === false ? '0.00 (Excl.)' : fmtNumPdf(fl.height_meters, 2);
+      const plineDisplay = isHab ? parseNum(fl.pline_area_sqm, 0) : 0;
+      const lobbyDisplay = isHab ? parseNum(fl.lobby_area_sqm, 0) : 0;
       return [
         fl.floor_name,
         heightDisplay,
-        fmtNumPdf(fl.pline_area_sqm, 2),
-        fmtNumPdf(fl.lobby_area_sqm, 2),
+        fmtNumPdf(plineDisplay, 2),
+        fmtNumPdf(lobbyDisplay, 2),
         String(units),
         isHab && units > 0 && area1Sqm !== null ? fmtNumPdf(area1Sqm, 3) : '—'
       ];

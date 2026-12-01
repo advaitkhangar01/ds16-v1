@@ -9,6 +9,7 @@ const {
   SQM_TO_SQFT,
   parseNum,
   parseOptNum,
+  isParkingOnlyFloor,
   validateAreaStatementInputs,
   calculateAreaMetrics,
   calculateFinancialMetrics,
@@ -810,12 +811,27 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
     else if (nextOrder === 4) defaultFloorName = '3rd Floor';
     else defaultFloorName = `${nextOrder - 1}th Floor`;
 
-    const pline = parseFloat(pline_area_sqm) || 0;
-    const isOverride = Boolean(is_lobby_overridden);
-    const isPlineOv = Boolean(is_pline_overridden);
-    const plineOvReason = pline_override_reason || null;
-    const lobby = isOverride ? (parseFloat(lobby_area_sqm) || 0) : Math.round(pline * 0.15 * 100) / 100;
-    if (isOverride && lobby > pline + 0.0001) {
+    const resolvedFloorName = floor_name ? floor_name.trim() : defaultFloorName;
+    const resolvedFloorType = floor_type || 'habitable';
+    const resolvedUsageType = usage_type || 'Residential';
+    const isParking = isParkingOnlyFloor({ floor_name: resolvedFloorName, floor_type: resolvedFloorType, usage_type: resolvedUsageType });
+
+    if (isParking) {
+      if (pline_area_sqm !== undefined && parseFloat(pline_area_sqm) > 0) {
+        return res.status(400).json({ error: `${resolvedFloorName}: Parking-only floors cannot have a non-zero P-Line Area.` });
+      }
+      if (Boolean(is_pline_overridden)) {
+        return res.status(400).json({ error: `${resolvedFloorName}: P-Line overrides cannot be assigned to parking-only floors.` });
+      }
+    }
+
+    const isHabitable = !isParking && resolvedFloorType !== 'terrace' && resolvedFloorType !== 'service';
+    let pline = isHabitable ? (parseFloat(pline_area_sqm) || 0) : 0;
+    const isOverride = isHabitable ? Boolean(is_lobby_overridden) : false;
+    const isPlineOv = isHabitable ? Boolean(is_pline_overridden) : false;
+    const plineOvReason = isHabitable ? (pline_override_reason || null) : null;
+    let lobby = !isHabitable ? 0 : (isOverride ? (parseFloat(lobby_area_sqm) || 0) : Math.round(pline * 0.15 * 100) / 100);
+    if (isHabitable && isOverride && lobby > pline + 0.0001) {
       return res.status(400).json({ error: `Lobby Area (${lobby} sq m) cannot exceed P-Line Area (${pline} sq m).` });
     }
     if (no_of_units !== undefined && no_of_units !== null && no_of_units !== '') {
@@ -824,8 +840,8 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
         return res.status(400).json({ error: 'No. of Units must be a non-negative integer.' });
       }
     }
-    const units = no_of_units !== undefined && no_of_units !== null && no_of_units !== '' ? parseInt(no_of_units, 10) : 1;
-    const sale = builtup_for_sale_sqm !== undefined && builtup_for_sale_sqm !== null ? (parseFloat(builtup_for_sale_sqm) || 0) : Math.round((pline - lobby) * 10000) / 10000;
+    const units = isHabitable ? (no_of_units !== undefined && no_of_units !== null && no_of_units !== '' ? parseInt(no_of_units, 10) : 1) : 0;
+    const sale = isHabitable ? (builtup_for_sale_sqm !== undefined && builtup_for_sale_sqm !== null ? (parseFloat(builtup_for_sale_sqm) || 0) : Math.round((pline - lobby) * 10000) / 10000) : 0;
     const areaFor1Unit = units > 0 ? Math.round((sale / units) * 10000) / 10000 : 0;
     const rate = parseFloat(rate_per_sqm) || 0;
     const computedCost1Unit = units > 0 && rate > 0 ? Math.round(areaFor1Unit * rate * 100) / 100 : (parseFloat(cost_for_1_unit) || 0);
@@ -837,7 +853,7 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
        RETURNING *`,
       [
         stmt.id,
-        floor_name ? floor_name.trim() : defaultFloorName,
+        resolvedFloorName,
         floor_order || nextOrder,
         parseNum(height_meters, 2.85),
         pline,
@@ -847,8 +863,8 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
         plineOvReason,
         builtup_for_owners_sqm !== undefined ? parseFloat(builtup_for_owners_sqm) : null,
         sale,
-        usage_type || 'Residential',
-        floor_type || 'habitable',
+        resolvedUsageType,
+        resolvedFloorType,
         units,
         areaFor1Unit,
         rate,
@@ -888,40 +904,63 @@ router.put('/area/floors/batch', authenticate, checkProjectAccess(), requireFeas
       return res.status(404).json({ error: 'Area statement not found' });
     }
 
+    const { rows: existingFloors } = await client.query('SELECT * FROM project_area_floors WHERE area_statement_id = $1', [stmt.id]);
+    const existingMap = new Map(existingFloors.map(ef => [ef.id, ef]));
+
     for (const f of floorUpdates) {
       if (!f || !f.id) continue;
-      const pline = parseNum(f.pline_area_sqm, 0);
+      const existing = existingMap.get(parseInt(f.id, 10));
+      const floorRecord = { ...existing, ...f };
+      const isParking = isParkingOnlyFloor(floorRecord);
+
+      let pline = parseNum(f.pline_area_sqm, existing ? parseNum(existing.pline_area_sqm, 0) : 0);
       if (pline < 0) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: `${f.floor_name || 'Floor'}: P-Line Area cannot be negative.` });
+        return res.status(400).json({ error: `${f.floor_name || existing?.floor_name || 'Floor'}: P-Line Area cannot be negative.` });
       }
-      const height = parseNum(f.height_meters, 0);
+
+      if (isParking) {
+        if (f.pline_area_sqm !== undefined && parseNum(f.pline_area_sqm, 0) > 0) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: `${f.floor_name || existing?.floor_name || 'Floor'}: Parking-only floors cannot have a non-zero P-Line Area.` });
+        }
+        if (f.is_pline_overridden === true) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: `${f.floor_name || existing?.floor_name || 'Floor'}: P-Line overrides cannot be assigned to parking-only floors.` });
+        }
+      }
+
+      const height = parseNum(f.height_meters, existing ? parseNum(existing.height_meters, 0) : 0);
       if (height < 0) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: `${f.floor_name || 'Floor'}: Height cannot be negative.` });
+        return res.status(400).json({ error: `${f.floor_name || existing?.floor_name || 'Floor'}: Height cannot be negative.` });
       }
-      const isLobbyOv = Boolean(f.is_lobby_overridden);
-      const isHabitable = f.floor_type !== 'parking' && f.floor_type !== 'terrace' && f.floor_type !== 'service';
+
+      const isHabitable = !isParking && floorRecord.floor_type !== 'terrace' && floorRecord.floor_type !== 'service';
+      if (!isHabitable) {
+        pline = 0;
+      }
+      const isLobbyOv = isHabitable ? Boolean(f.is_lobby_overridden) : false;
       const lobby = !isHabitable ? 0 : (isLobbyOv ? parseNum(f.lobby_area_sqm, 0) : Math.round(pline * 0.15 * 100) / 100);
       if (lobby < 0) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: `${f.floor_name || 'Floor'}: Lobby Area cannot be negative.` });
+        return res.status(400).json({ error: `${f.floor_name || existing?.floor_name || 'Floor'}: Lobby Area cannot be negative.` });
       }
       if (isHabitable && isLobbyOv && lobby > pline + 0.0001) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: `${f.floor_name || 'Floor'}: Lobby Area (${lobby} sq m) cannot exceed P-Line Area (${pline} sq m).` });
+        return res.status(400).json({ error: `${f.floor_name || existing?.floor_name || 'Floor'}: Lobby Area (${lobby} sq m) cannot exceed P-Line Area (${pline} sq m).` });
       }
       if (f.no_of_units !== undefined && f.no_of_units !== null && f.no_of_units !== '') {
         const uNum = Number(f.no_of_units);
         if (!Number.isFinite(uNum) || !Number.isInteger(uNum) || uNum < 0) {
           await client.query('ROLLBACK');
-          return res.status(400).json({ error: `${f.floor_name || 'Floor'}: No. of Units must be a non-negative integer.` });
+          return res.status(400).json({ error: `${f.floor_name || existing?.floor_name || 'Floor'}: No. of Units must be a non-negative integer.` });
         }
       }
       const sale = isHabitable ? Math.round((pline - lobby) * 10000) / 10000 : 0;
       const units = isHabitable ? parseInt(parseNum(f.no_of_units, 1), 10) : 0;
       const areaFor1Unit = units > 0 ? Math.round((sale / units) * 10000) / 10000 : 0;
-      const isPlineOv = Boolean(f.is_pline_overridden);
+      const isPlineOv = isHabitable ? Boolean(f.is_pline_overridden) : false;
 
       await client.query(
         `UPDATE project_area_floors SET
@@ -1003,19 +1042,37 @@ router.put('/area/floors/:floorId', authenticate, checkProjectAccess(), requireF
     );
     if (!existing) return res.status(404).json({ error: 'Floor record not found' });
 
-    const pline = pline_area_sqm !== undefined ? parseNum(pline_area_sqm, 0) : parseNum(existing.pline_area_sqm, 0);
-    if (pline < 0) return res.status(400).json({ error: 'P-Line Area cannot be negative.' });
-    const isOverride = is_lobby_overridden !== undefined ? Boolean(is_lobby_overridden) : Boolean(existing.is_lobby_overridden);
+    const targetFloorName = floor_name !== undefined ? (floor_name ? floor_name.trim() : existing.floor_name) : existing.floor_name;
+    const targetFloorType = floor_type !== undefined ? floor_type : existing.floor_type;
+    const targetUsageType = usage_type !== undefined ? usage_type : existing.usage_type;
+    const floorRecord = { ...existing, floor_name: targetFloorName, floor_type: targetFloorType, usage_type: targetUsageType };
+    const isParking = isParkingOnlyFloor(floorRecord);
 
-    let lobby = existing.lobby_area_sqm;
-    if (isOverride) {
-      if (lobby_area_sqm !== undefined) lobby = parseNum(lobby_area_sqm, 0);
-      if (lobby < 0) return res.status(400).json({ error: 'Lobby Area cannot be negative.' });
-      if (lobby > pline + 0.0001) {
-        return res.status(400).json({ error: `Lobby Area (${lobby} sq m) cannot exceed P-Line Area (${pline} sq m).` });
+    if (isParking) {
+      if (pline_area_sqm !== undefined && parseNum(pline_area_sqm, 0) > 0) {
+        return res.status(400).json({ error: `${targetFloorName}: Parking-only floors cannot have a non-zero P-Line Area.` });
       }
-    } else {
-      lobby = Math.round(pline * 0.15 * 100) / 100;
+      if (is_pline_overridden === true) {
+        return res.status(400).json({ error: `${targetFloorName}: P-Line overrides cannot be assigned to parking-only floors.` });
+      }
+    }
+
+    const isHabitable = !isParking && targetFloorType !== 'terrace' && targetFloorType !== 'service';
+    let pline = isHabitable ? (pline_area_sqm !== undefined ? parseNum(pline_area_sqm, 0) : parseNum(existing.pline_area_sqm, 0)) : 0;
+    if (pline < 0) return res.status(400).json({ error: 'P-Line Area cannot be negative.' });
+    const isOverride = isHabitable ? (is_lobby_overridden !== undefined ? Boolean(is_lobby_overridden) : Boolean(existing.is_lobby_overridden)) : false;
+
+    let lobby = !isHabitable ? 0 : existing.lobby_area_sqm;
+    if (isHabitable) {
+      if (isOverride) {
+        if (lobby_area_sqm !== undefined) lobby = parseNum(lobby_area_sqm, 0);
+        if (lobby < 0) return res.status(400).json({ error: 'Lobby Area cannot be negative.' });
+        if (lobby > pline + 0.0001) {
+          return res.status(400).json({ error: `Lobby Area (${lobby} sq m) cannot exceed P-Line Area (${pline} sq m).` });
+        }
+      } else {
+        lobby = Math.round(pline * 0.15 * 100) / 100;
+      }
     }
 
     if (no_of_units !== undefined && no_of_units !== null && no_of_units !== '') {
@@ -1024,14 +1081,14 @@ router.put('/area/floors/:floorId', authenticate, checkProjectAccess(), requireF
         return res.status(400).json({ error: 'No. of Units must be a non-negative integer.' });
       }
     }
-    const sale = builtup_for_sale_sqm !== undefined ? parseNum(builtup_for_sale_sqm, 0) : Math.round((pline - lobby) * 10000) / 10000;
-    const units = no_of_units !== undefined && no_of_units !== null && no_of_units !== '' ? parseInt(no_of_units, 10) : (existing.no_of_units !== null && existing.no_of_units !== undefined ? parseInt(existing.no_of_units, 10) : 1);
+    const sale = isHabitable ? (builtup_for_sale_sqm !== undefined ? parseNum(builtup_for_sale_sqm, 0) : Math.round((pline - lobby) * 10000) / 10000) : 0;
+    const units = isHabitable ? (no_of_units !== undefined && no_of_units !== null && no_of_units !== '' ? parseInt(no_of_units, 10) : (existing.no_of_units !== null && existing.no_of_units !== undefined ? parseInt(existing.no_of_units, 10) : 1)) : 0;
     const areaFor1Unit = units > 0 ? Math.round((sale / units) * 10000) / 10000 : 0;
     const rate = rate_per_sqm !== undefined ? parseNum(rate_per_sqm, 0) : parseNum(existing.rate_per_sqm, 0);
     const computedCost1Unit = units > 0 && rate > 0
       ? Math.round(areaFor1Unit * rate * 100) / 100
       : (cost_for_1_unit !== undefined ? parseNum(cost_for_1_unit, 0) : parseNum(existing.cost_for_1_unit, 0));
-    const isPlineOverridden = is_pline_overridden !== undefined ? Boolean(is_pline_overridden) : Boolean(existing.is_pline_overridden);
+    const isPlineOverridden = isHabitable ? (is_pline_overridden !== undefined ? Boolean(is_pline_overridden) : Boolean(existing.is_pline_overridden)) : false;
 
     const { rows: [updatedFloor] } = await pool.query(
       `UPDATE project_area_floors SET

@@ -671,6 +671,7 @@ router.get('/salary-breakdown', authenticate, async (req, res) => {
         unpaid_leave_deduction_amount: Math.round((payrollData.unpaid_leave_deduction_amount || 0) * 100) / 100,
         full_days:             payrollData.full_days_worked,
         half_days:             payrollData.half_days_worked,
+        total_present:         payrollData.total_present ?? ((payrollData.full_days_worked || 0) + (payrollData.half_days_worked || 0)),
         late_count:            payrollData.late_count,
         leaves_count:          payrollData.leaves_count,
         unmarked_absent_count: payrollData.unmarked_absent_count,

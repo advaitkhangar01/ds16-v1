@@ -189,7 +189,7 @@ export default function SalaryBreakdownModal({ isOpen, onClose, defaultTab = 'ea
                 { 
                   label: 'Days In', 
                   sublabel: summary.half_days > 0 ? `${summary.full_days} Regular · ${summary.half_days} Irregular` : 'Regular days',
-                  value: summary.full_days ?? 0, 
+                  value: summary.total_present !== undefined ? summary.total_present : ((summary.full_days || 0) + (summary.half_days || 0)), 
                   color: 'text-slate-800'   
                 },
                 { 

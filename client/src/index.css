@@ -226,5 +226,63 @@
   .print-only {
     display: inline-block !important;
   }
+
+  body.ds16-print-modal-only #root {
+    display: none !important;
+  }
+
+  body.ds16-print-modal-only .ds16-modal-print-backdrop {
+    position: static !important;
+    inset: auto !important;
+    background: white !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  body.ds16-print-modal-only .ds16-modal-print-dialog {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    display: block !important;
+    background: white !important;
+  }
+
+  body.ds16-print-modal-only .ds16-modal-print-body,
+  body.ds16-print-modal-only .ds16-modal-print-viewer {
+    overflow: visible !important;
+    height: auto !important;
+    display: block !important;
+    background: white !important;
+  }
+
+  body.ds16-print-modal-only .ds16-print-sheet-wrapper {
+    padding: 0 !important;
+    background: white !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  body.ds16-print-modal-only .ds16-print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  body.ds16-print-modal-only .ds16-print-sheet .flex {
+    display: flex !important;
+  }
+
+  body.ds16-print-modal-only .ds16-print-sheet .grid {
+    display: grid !important;
+  }
 }
 

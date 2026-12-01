@@ -24,6 +24,34 @@ export const ROAD_WIDTH_TDR_MAP = {
   24: { regular: 0.55, slum: 0.55, gunthewari: 0.55 }
 };
 
+/**
+ * Determine whether a floor is configured exclusively for parking.
+ * Sourced directly from centralised building configuration.
+ */
+export function isParkingOnlyFloor(floor = {}) {
+  const ftype = String(floor.floor_type || '').toLowerCase().trim();
+  const utype = String(floor.usage_type || '').toLowerCase().trim();
+  const fname = String(floor.floor_name || '').toLowerCase().trim();
+  const fkey = String(floor.floor_key || '').toLowerCase().trim();
+
+  if (ftype === 'parking' || utype === 'parking') {
+    return true;
+  }
+  if (ftype === 'habitable' || utype === 'commercial' || utype === 'residential' || utype === 'mixed') {
+    return false;
+  }
+  if (ftype === 'terrace' || ftype === 'service' || utype === 'services' || utype === 'terrace' || fkey === 'terrace') {
+    return false;
+  }
+  if (fname.includes('parking') && !fname.includes('room') && !fname.includes('flat') && !fname.includes('comm') && !fname.includes('shop')) {
+    return true;
+  }
+  if (fkey.startsWith('upper_parking') || fkey.startsWith('basement') || fname.includes('basement')) {
+    return true;
+  }
+  return false;
+}
+
 export function toDisplayArea(sqmValue, unitDisplay = 'sq_m') {
   const num = Number(sqmValue);
   if (!Number.isFinite(num)) return 0;

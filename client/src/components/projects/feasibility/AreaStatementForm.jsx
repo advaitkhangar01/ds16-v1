@@ -21,7 +21,8 @@ import {
   formatNum,
   toDisplayArea,
   fromDisplayArea,
-  deriveTdrSplit
+  deriveTdrSplit,
+  isParkingOnlyFloor
 } from '../../../utils/feasibilityCalculations';
 
 /**
@@ -955,7 +956,8 @@ export default function AreaStatementForm({
               ) : (
                 floors.map((fl) => {
                   const ev = evalById.get(fl.id) || fl;
-                  const isHabitable = fl.floor_type !== 'parking' && fl.floor_type !== 'terrace';
+                  const isParking = isParkingOnlyFloor(fl) || Boolean(ev.is_parking);
+                  const isHabitable = !isParking && (ev.is_habitable !== undefined ? ev.is_habitable : (fl.floor_type !== 'parking' && fl.floor_type !== 'terrace' && fl.floor_type !== 'service'));
                   const isHeightContrib =
                     ev.contributes_to_height !== undefined
                       ? Boolean(ev.contributes_to_height)
@@ -965,7 +967,14 @@ export default function AreaStatementForm({
                   return (
                     <tr key={fl.id} className={isHabitable ? 'bg-white' : 'bg-slate-50/70 text-slate-500'}>
                       <td className="py-1.5 px-3 font-sans font-medium text-slate-800 border-r border-slate-200 whitespace-nowrap">
-                        {fl.floor_name}
+                        <div className="flex items-center gap-1.5">
+                          <span>{fl.floor_name}</span>
+                          {isParking && (
+                            <span className="text-[10px] font-sans px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-normal" title="Parking-only floor: 0.00 m² P-Line">
+                              Parking
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-1.5 px-3 text-center border-r border-slate-200">
                         <div className="inline-flex items-center gap-1 justify-center">
@@ -1006,7 +1015,7 @@ export default function AreaStatementForm({
                           ) : (
                             <span className="text-slate-400">0.00</span>
                           )}
-                          {fl.is_pline_overridden && canEdit && (
+                          {isHabitable && fl.is_pline_overridden && canEdit && (
                             <button
                               type="button"
                               title="Reset manual P-Line override to equal distribution"
@@ -1038,7 +1047,7 @@ export default function AreaStatementForm({
                           ) : (
                             <span className="text-slate-400">0.00</span>
                           )}
-                          {fl.is_lobby_overridden && canEdit && (
+                          {isHabitable && fl.is_lobby_overridden && canEdit && (
                             <button
                               type="button"
                               title="Reset manual Lobby override to 15%"

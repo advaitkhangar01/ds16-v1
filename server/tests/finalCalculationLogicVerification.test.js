@@ -457,14 +457,16 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
       expect(fl2.area_for_1_unit_raw).toBe(63.75);
       expect(fl2.no_of_units).toBe(4);
 
-      // Floor 3: Basement Parking: 0 units -> null raw
+      // Floor 3: Basement Parking: parking-only -> strictly 0.00 P-Line, 0 units, null per-unit raw
       const fl3 = m.evaluatedFloors[2];
+      expect(fl3.pline_area_sqm).toBe(0);
+      expect(fl3.lobby_area_sqm).toBe(0);
       expect(fl3.area_for_1_unit_raw).toBeNull();
       expect(fl3.no_of_units).toBe(0);
 
       // Totals:
-      // Total P-Line = 219.63 + 300.00 + 400.00 = 919.63
-      expect(m.totalProposedPlineSqm).toBeCloseTo(919.63, 2);
+      // Total P-Line = 219.63 + 300.00 = 519.63 (Basement Parking strictly excluded)
+      expect(m.totalProposedPlineSqm).toBeCloseTo(519.63, 2);
       // Total Lobby = 32.94 + 45.00 + 0 = 77.94
       expect(m.totalLobbyAreaSqm).toBeCloseTo(77.94, 2);
       // Total Habitable Units = 2 + 4 = 6

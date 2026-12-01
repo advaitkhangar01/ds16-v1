@@ -1,5 +1,5 @@
 // client/src/components/projects/timeline/ProjectTimelineTab.jsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Settings, BarChart3, ListTodo, History, Plus, Send, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../api/client';
@@ -8,6 +8,9 @@ import TimelineGanttChart from './TimelineGanttChart';
 import TimelineTaskList from './TimelineTaskList';
 import TimelineTaskDrawer from './TimelineTaskDrawer';
 import TimelineActivityHistory from './TimelineActivityHistory';
+
+const EMPTY_PROJECT = {};
+const EMPTY_CONFIG = {};
 
 export default function ProjectTimelineTab({ projectId, project: propProject, user, isAdmin, isManagement }) {
   const [activeSubTab, setActiveSubTab] = useState('gantt'); // 'setup', 'gantt', 'tasks', 'history'
@@ -20,16 +23,22 @@ export default function ProjectTimelineTab({ projectId, project: propProject, us
   const [selectedTask, setSelectedTask] = useState(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const propProjectRef = useRef(propProject);
+
+  useEffect(() => {
+    propProjectRef.current = propProject;
+  }, [propProject]);
 
   // Fetch timeline data
   const fetchData = useCallback(async () => {
     try {
+      const currentPropProject = propProjectRef.current;
       const [confRes, tasksRes, draftsRes, usersRes, projRes] = await Promise.all([
         api.get(`/projects/${projectId}/timeline/config`),
         api.get(`/projects/${projectId}/timeline/tasks`),
         api.get(`/projects/${projectId}/timeline/tasks?show_draft=true`),
         api.get('/auth/users'),
-        !propProject ? api.get(`/projects/${projectId}`).catch(() => ({ data: {} })) : Promise.resolve({ data: { project: propProject } })
+        !currentPropProject ? api.get(`/projects/${projectId}`).catch(() => ({ data: {} })) : Promise.resolve({ data: { project: currentPropProject } })
       ]);
 
       setConfig(confRes.data.config);
@@ -216,8 +225,8 @@ export default function ProjectTimelineTab({ projectId, project: propProject, us
         <TimelineGanttChart
           tasks={tasks.length > 0 ? tasks : draftTasks}
           onSelectTask={handleSelectTask}
-          project={project || propProject || {}}
-          config={config || {}}
+          project={project || propProject || EMPTY_PROJECT}
+          config={config || EMPTY_CONFIG}
         />
       )}
 

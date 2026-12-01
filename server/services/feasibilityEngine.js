@@ -270,6 +270,52 @@ function isHeightContributingFloor(floor = {}) {
 }
 
 /**
+ * Determine whether a floor is configured exclusively for parking.
+ * Applies to:
+ * - Basement floors used exclusively for parking.
+ * - Ground floors used exclusively for parking (e.g. Stilt parking).
+ * - Upper parking floors used exclusively for parking (e.g. podium/upper parking).
+ *
+ * Rules:
+ * 1. A floor is considered parking-only only when its configured use explicitly identifies it as exclusively parking.
+ * 2. Ground floors with residential, commercial, or mixed use are NOT parking-only.
+ * 3. Non-habitable terrace or service levels are NOT parking-only (they are terrace/services).
+ */
+function isParkingOnlyFloor(floor = {}) {
+  const ftype = String(floor.floor_type || '').toLowerCase().trim();
+  const utype = String(floor.usage_type || '').toLowerCase().trim();
+  const fname = String(floor.floor_name || '').toLowerCase().trim();
+  const fkey = String(floor.floor_key || '').toLowerCase().trim();
+
+  // 1. Explicit parking in floor_type or usage_type
+  if (ftype === 'parking' || utype === 'parking') {
+    return true;
+  }
+
+  // 2. Explicit habitable or commercial/residential/mixed override
+  if (ftype === 'habitable' || utype === 'commercial' || utype === 'residential' || utype === 'mixed') {
+    return false;
+  }
+
+  // 3. Terrace or service floor types are separate non-habitable categories
+  if (ftype === 'terrace' || ftype === 'service' || utype === 'services' || utype === 'terrace' || fkey === 'terrace') {
+    return false;
+  }
+
+  // 4. Stilt / Upper parking / Basement designations where not explicitly configured as habitable
+  if (fname.includes('parking') && !fname.includes('room') && !fname.includes('flat') && !fname.includes('comm') && !fname.includes('shop')) {
+    return true;
+  }
+
+  if (fkey.startsWith('upper_parking') || fkey.startsWith('basement') || fname.includes('basement')) {
+    // If not flagged as habitable, basements default to parking
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Authoritative validation of Area Statement and optional Floor inputs (never silently clamps invalid values).
  */
 function validateAreaStatementInputs(statement = {}, floors = []) {
@@ -487,7 +533,9 @@ function distributePlineEqually(targetTotalPline, floors = []) {
   const targetPline = Math.max(0, parseFloat(targetTotalPline) || 0);
   const assignedMap = new Map();
 
-  if (!floors || floors.length === 0) {
+  const eligibleFloors = (floors || []).filter(f => !isParkingOnlyFloor(f) && f.floor_type !== 'terrace' && f.floor_type !== 'service');
+
+  if (!eligibleFloors || eligibleFloors.length === 0) {
     return { assignedMap, isPlineInconsistent: false, plineInconsistencyMessage: null };
   }
 
@@ -497,8 +545,8 @@ function distributePlineEqually(targetTotalPline, floors = []) {
     return !f.floor_key && parseFloat(f.pline_area_sqm) > 0;
   };
 
-  const overriddenFloors = floors.filter(isFloorOverridden);
-  const unoverriddenFloors = floors.filter(f => !isFloorOverridden(f));
+  const overriddenFloors = eligibleFloors.filter(isFloorOverridden);
+  const unoverriddenFloors = eligibleFloors.filter(f => !isFloorOverridden(f));
 
   let sumOverriddenPline = 0;
   for (const f of overriddenFloors) {
@@ -557,7 +605,9 @@ function distributeFsiAndAncillary(targetTotalFsi, applicableFloors = [], option
   const resAncillaryPct = options.resAncillaryPct !== undefined ? options.resAncillaryPct : 0.60;
   const commAncillaryPct = options.commAncillaryPct !== undefined ? options.commAncillaryPct : 0.80;
 
-  if (!applicableFloors || applicableFloors.length === 0) {
+  const eligibleFloors = (applicableFloors || []).filter(f => !isParkingOnlyFloor(f) && f.floor_type !== 'terrace' && f.floor_type !== 'service');
+
+  if (!eligibleFloors || eligibleFloors.length === 0) {
     return { assignedMap, isPlineInconsistent: false, plineInconsistencyMessage: null };
   }
 
@@ -577,8 +627,8 @@ function distributeFsiAndAncillary(targetTotalFsi, applicableFloors = [], option
     return u.includes('comm') ? commAncillaryPct : resAncillaryPct;
   };
 
-  const overriddenFloors = applicableFloors.filter(isFloorOverridden);
-  const unoverriddenFloors = applicableFloors.filter(f => !isFloorOverridden(f));
+  const overriddenFloors = eligibleFloors.filter(isFloorOverridden);
+  const unoverriddenFloors = eligibleFloors.filter(f => !isFloorOverridden(f));
 
   let sumOverriddenFsi = 0;
 
@@ -696,26 +746,32 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   const activeFloors = (floors || []).filter(f => f.is_active !== false);
 
   const getFloorUsage = (f) => {
+    if (isParkingOnlyFloor(f)) return 'Parking';
+
     const ft = (f.floor_type || '').toLowerCase();
-    if (ft === 'parking') return 'Parking';
     if (ft === 'terrace') return 'Terrace';
     if (ft === 'service') return 'Services';
 
     const fname = (f.floor_name || '').toLowerCase();
-    if (fname.includes('basement') || fname.includes('parking')) return 'Parking';
     if (fname.includes('terrace')) return 'Terrace';
-
-    if (isCommercial) return 'Commercial';
-    if (isResidential) return 'Residential';
+    if (fname.includes('service')) return 'Services';
 
     const u = (f.usage_type || '').toLowerCase();
     if (u.includes('comm') || fname.includes('shop') || fname.includes('office') || fname.includes('commercial')) {
       return 'Commercial';
     }
+    if (u.includes('res') || fname.includes('residential') || fname.includes('flat')) {
+      return 'Residential';
+    }
+
+    if (isCommercial) return 'Commercial';
+    if (isResidential) return 'Residential';
+
     return 'Residential';
   };
 
   const applicableHabitableFloors = activeFloors.filter(f => {
+    if (isParkingOnlyFloor(f)) return false;
     const u = getFloorUsage(f);
     return u === 'Commercial' || u === 'Residential';
   });
@@ -990,34 +1046,39 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   let totalUnitsCount = 0;
 
   const evaluatedFloors = activeFloors.map((floor) => {
-    const usage = getFloorUsage(floor);
-    const isParking = usage === 'Parking';
-    const isTerrace = usage === 'Terrace' || usage === 'Services';
+    const isParking = isParkingOnlyFloor(floor);
+    const usage = isParking ? 'Parking' : getFloorUsage(floor);
+    const isTerrace = usage === 'Terrace' || usage === 'Services' || floor.floor_type === 'terrace' || floor.floor_type === 'service';
     const isHabitable = !isParking && !isTerrace;
     const contributesToHeight = isHeightContributingFloor(floor);
 
     const key = floor.id || floor.floor_key || floor.floor_name;
-    const distributionInfo = assignedMap.get(key);
+    const distributionInfo = isHabitable ? assignedMap.get(key) : null;
 
     let fsi = 0;
     let ancillary = 0;
     let pline = 0;
-    let isPlineOverridden = Boolean(floor.is_pline_overridden);
+    let isPlineOverridden = false;
     let ancPct = usage === 'Commercial' ? commAncillaryPct : resAncillaryPct;
 
-    if (distributionInfo) {
-      fsi = distributionInfo.fsi;
-      ancillary = distributionInfo.ancillary;
-      pline = distributionInfo.pline;
-      isPlineOverridden = distributionInfo.is_overridden;
-      ancPct = distributionInfo.ancillary_pct;
-    } else {
-      pline = parseFloat(floor.pline_area_sqm) || 0;
-      fsi = 0;
-      ancillary = 0;
-    }
+    const rawPline = parseFloat(floor.pline_area_sqm);
+    const hadPlineOverride = Boolean(floor.is_pline_overridden);
+    const historicalPlineOverride = hadPlineOverride ? (Number.isFinite(rawPline) ? rawPline : null) : null;
 
     if (isHabitable) {
+      if (distributionInfo) {
+        fsi = distributionInfo.fsi;
+        ancillary = distributionInfo.ancillary;
+        pline = distributionInfo.pline;
+        isPlineOverridden = distributionInfo.is_overridden;
+        ancPct = distributionInfo.ancillary_pct;
+      } else {
+        pline = parseFloat(floor.pline_area_sqm) || 0;
+        fsi = 0;
+        ancillary = 0;
+        isPlineOverridden = hadPlineOverride;
+      }
+
       if (usage === 'Commercial') {
         proposedCommercialFsiSqm += fsi;
         proposedCommercialAncillarySqm += ancillary;
@@ -1025,6 +1086,12 @@ function calculateAreaMetrics(statement = {}, floors = []) {
         proposedResidentialFsiSqm += fsi;
         proposedResidentialAncillarySqm += ancillary;
       }
+    } else {
+      // Parking-only and non-habitable floors strictly have 0.00 P-Line, FSI, and Ancillary
+      pline = 0;
+      fsi = 0;
+      ancillary = 0;
+      isPlineOverridden = false;
     }
 
     const defaultZeroHeight = !contributesToHeight ? 0 : 3.00;
@@ -1035,17 +1102,21 @@ function calculateAreaMetrics(statement = {}, floors = []) {
       excludedHeightFloorsCount += 1;
     }
 
-    // Lobby Area = P-Line * 15% default unless manually overridden; never re-applied iteratively
-    const isLobbyOverridden = Boolean(floor.is_lobby_overridden);
-    let lobby = parseFloat(floor.lobby_area_sqm);
+    // Lobby Area = strictly 0 for non-habitable / parking floors.
+    // For habitable floors: P-Line * 15% default unless manually overridden; never re-applied iteratively
+    const isLobbyOverridden = isHabitable ? Boolean(floor.is_lobby_overridden) : false;
+    let lobby = 0;
     const calculatedLobby = isHabitable ? roundTo(pline * 0.15, 2) : 0;
-    if (!isHabitable) {
-      lobby = 0;
-    } else if (!isLobbyOverridden || isNaN(lobby)) {
-      lobby = calculatedLobby;
+    if (isHabitable) {
+      const rawLobby = parseFloat(floor.lobby_area_sqm);
+      if (!isLobbyOverridden || isNaN(rawLobby)) {
+        lobby = calculatedLobby;
+      } else {
+        lobby = rawLobby;
+      }
     }
 
-    // Section 8.3: Total Saleable Area = P-Line Area - Lobby Area (never silently clamped)
+    // Section 8.3: Total Saleable Area = P-Line Area - Lobby Area (strictly 0 for non-habitable)
     let saleRaw = 0;
     if (isHabitable) {
       if (floor.pline_area_sqm === undefined && floor.builtup_for_sale_sqm !== undefined && floor.builtup_for_sale_sqm !== null) {
@@ -1063,13 +1134,14 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     if (!isHabitable || noOfUnits < 0) noOfUnits = 0;
 
     // Section 8.4: Built-up for Sale (1 Unit) = (P-Line - Lobby) / No. of Units in full precision
+    // For parking-only / non-habitable: strictly null (rendered as '—')
     const areaFor1UnitRaw = (isHabitable && noOfUnits > 0) ? (saleRaw / noOfUnits) : null;
     const areaFor1Unit = areaFor1UnitRaw !== null ? roundTo(areaFor1UnitRaw, 4) : 0;
     const areaFor1UnitSqft = areaFor1UnitRaw !== null ? areaFor1UnitRaw * SQM_TO_SQFT : null;
 
-    totalProposedPlineSqm += pline;
-    totalLobbyAreaSqm += lobby;
     if (isHabitable) {
+      totalProposedPlineSqm += pline;
+      totalLobbyAreaSqm += lobby;
       totalSaleableRaw += saleRaw;
       totalUnitsCount += noOfUnits;
     }
@@ -1077,6 +1149,10 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     return {
       ...floor,
       usage_type: usage,
+      is_parking: isParking,
+      is_habitable: isHabitable,
+      historical_pline_override_sqm: historicalPlineOverride,
+      is_historical_override_deactivated: isParking && hadPlineOverride,
       height_meters: height,
       contributes_to_height: contributesToHeight,
       fsi_area_sqm: roundTo(fsi, 2),
@@ -1779,6 +1855,7 @@ module.exports = {
   parseNum,
   parseOptNum,
   isHeightContributingFloor,
+  isParkingOnlyFloor,
   validateAreaStatementInputs,
   deriveTdrSplit,
   resolvePermissibleTdr,

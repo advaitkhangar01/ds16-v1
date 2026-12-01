@@ -2,10 +2,12 @@
 // High-fidelity vector-accurate single-page preview for DS16 Construction Schedule.
 // Shows the complete continuous Gantt chart composition on exactly ONE canvas sheet.
 
-import React from 'react';
+import React, { useState } from 'react';
 import { STATUS_COLORS, formatShortDate, formatDateDisplay } from '../../../utils/a3GanttPdfEngine';
 
-export default function GanttPrintPreview({ pageData, options = {}, zoom = 1.0 }) {
+const GanttPrintPreview = React.memo(function GanttPrintPreview({ pageData, options = {}, zoom = 1.0 }) {
+  const [fallbackNowMs] = useState(() => Date.now());
+
   if (!pageData) {
     return (
       <div className="flex items-center justify-center h-96 text-slate-400 text-sm">
@@ -16,6 +18,7 @@ export default function GanttPrintPreview({ pageData, options = {}, zoom = 1.0 }
 
   const { layout, project, slice, rows, dims } = pageData;
   const { sidebarCols, sidebarWidth, timelineWidth, headerHeight, tableHeaderHeight } = layout;
+  const referenceNowMs = project?.exportDate ? new Date(project.exportDate).getTime() : fallbackNowMs;
 
   // Scale in millimeters to pixels for crisp screen preview (1mm approx 3.78px at standard 96dpi screen)
   const mmToPx = 3.78 * zoom;
@@ -25,9 +28,9 @@ export default function GanttPrintPreview({ pageData, options = {}, zoom = 1.0 }
   const taskCount = rows.filter(r => r.type === 'task').length;
 
   return (
-    <div className="flex justify-center items-start overflow-auto p-4 bg-slate-200/70 min-h-full">
+    <div className="ds16-print-sheet-wrapper flex justify-center items-start overflow-auto p-4 bg-slate-200/70 min-h-full">
       <div
-        className="bg-white shadow-2xl border border-slate-300 relative select-none font-sans text-slate-800 transition-all flex flex-col justify-between"
+        className="ds16-print-sheet bg-white shadow-2xl border border-slate-300 relative select-none font-sans text-slate-800 flex flex-col justify-between"
         style={{
           width: `${sheetWidthPx}px`,
           height: `${sheetHeightPx}px`,
@@ -222,7 +225,7 @@ export default function GanttPrintPreview({ pageData, options = {}, zoom = 1.0 }
                     const barLeftPx = (startOffsetDays * slice.dayWidthMm) * mmToPx;
                     const barWidthPx = Math.max(3, (durationDays * slice.dayWidthMm) * mmToPx);
 
-                    const isOverdue = t.is_overdue || (t.status !== 'Completed' && finishDate.getTime() < Date.now());
+                    const isOverdue = t.is_overdue || (t.status !== 'Completed' && finishDate.getTime() < referenceNowMs);
                     const statusKey = isOverdue ? 'Overdue' : (t.status || 'Not Started');
                     const statusCfg = STATUS_COLORS[statusKey] || STATUS_COLORS['Not Started'];
                     const isMilestone = Boolean(t.is_milestone || t.metadata?.is_trigger_milestone);
@@ -248,7 +251,7 @@ export default function GanttPrintPreview({ pageData, options = {}, zoom = 1.0 }
 
                   let actualEl = null;
                   const actualStart = t.actual_start_date ? new Date(t.actual_start_date) : null;
-                  const actualFinish = t.actual_finish_date ? new Date(t.actual_finish_date) : new Date();
+                  const actualFinish = t.actual_finish_date ? new Date(t.actual_finish_date) : new Date(referenceNowMs);
                   const isOngoing = Boolean(t.actual_start_date && !t.actual_finish_date);
 
                   if (actualStart) {
@@ -293,7 +296,7 @@ export default function GanttPrintPreview({ pageData, options = {}, zoom = 1.0 }
                     const barLeftPx = (startOffsetDays * slice.dayWidthMm) * mmToPx;
                     const barWidthPx = Math.max(3, (durationDays * slice.dayWidthMm) * mmToPx);
 
-                    const isOverdue = t.is_overdue || (t.status !== 'Completed' && finishDate.getTime() < Date.now());
+                    const isOverdue = t.is_overdue || (t.status !== 'Completed' && finishDate.getTime() < referenceNowMs);
                     const statusKey = isOverdue ? 'Overdue' : (t.status || 'Not Started');
                     const statusCfg = STATUS_COLORS[statusKey] || STATUS_COLORS['Not Started'];
                     const isMilestone = Boolean(t.is_milestone || t.metadata?.is_trigger_milestone);
@@ -450,4 +453,6 @@ export default function GanttPrintPreview({ pageData, options = {}, zoom = 1.0 }
       </div>
     </div>
   );
-}
+});
+
+export default GanttPrintPreview;

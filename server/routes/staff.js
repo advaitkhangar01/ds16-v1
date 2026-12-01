@@ -443,6 +443,8 @@ router.get('/:id', async (req, res) => {
         hourly_rate: hourlyRate,
         full_days_worked: fullDaysWorked,
         half_days_worked: halfDaysWorked,
+        total_present: fullDaysWorked + halfDaysWorked,
+        present_days: fullDaysWorked + halfDaysWorked,
         late_count: periodLates,
         late_penalty_days: latePenaltyDays,
         late_deduction_amount: latePenaltyAmount,
@@ -473,6 +475,8 @@ router.get('/:id', async (req, res) => {
       period_net_payable: periodPayroll ? periodPayroll.current_net_payable : periodNetPayable,
       period_late_count: periodPayroll ? periodPayroll.late_count : periodLates,
       payable_days: periodPayroll ? periodPayroll.payable_days : 0,
+      total_present: periodPayroll ? (periodPayroll.total_present ?? ((periodPayroll.full_days_worked || 0) + (periodPayroll.half_days_worked || 0))) : (fullDaysWorked + halfDaysWorked),
+      present_days: periodPayroll ? (periodPayroll.present_days ?? ((periodPayroll.full_days_worked || 0) + (periodPayroll.half_days_worked || 0))) : (fullDaysWorked + halfDaysWorked),
       attendance_shortfall: periodPayroll ? (periodPayroll.attendance_shortfall || 0) : 0,
       period_earnings_lost: periodPayroll 
         ? (periodPayroll.earnings_lost !== undefined 
@@ -514,18 +518,27 @@ router.get('/:id', async (req, res) => {
     const effectiveThisMonthLate = currentMonthPayroll ? currentMonthPayroll.late_count : parseInt(thisMonthLateStats[0]?.this_month_late || 0);
     const effectiveTotalLate = isFiltered ? effectivePeriodLate : effectiveThisMonthLate;
 
+    const periodPresentDays = isFiltered
+      ? (periodPayroll ? (periodPayroll.total_present ?? ((periodPayroll.full_days_worked || 0) + (periodPayroll.half_days_worked || 0))) : processedAttendance.filter(r => ['present', 'working', 'completed', 'half_day'].includes(r.status)).length)
+      : (currentMonthPayroll ? (currentMonthPayroll.total_present ?? ((currentMonthPayroll.full_days_worked || 0) + (currentMonthPayroll.half_days_worked || 0))) : parseInt(attStats[0]?.total_present || 0));
+
+    const thisMonthPresentDays = currentMonthPayroll 
+      ? (currentMonthPayroll.total_present ?? ((currentMonthPayroll.full_days_worked || 0) + (currentMonthPayroll.half_days_worked || 0))) 
+      : parseInt(thisMonthStats[0]?.this_month_checkins || 0);
+
     res.json({
       employee,
       projects,
       tasks,
       attendanceStats: {
-        total_present: parseInt(attStats[0]?.total_present || 0),
+        total_present: periodPresentDays,
+        present_days: periodPresentDays,
         total_late: effectiveTotalLate,
         period_late: effectivePeriodLate,
         all_time_late: parseInt(allTimeStats[0]?.all_time_late || 0),
         avg_hours: parseFloat(attStats[0]?.avg_hours || 0).toFixed(1),
         all_time_checkins: parseInt(allTimeStats[0]?.all_time_checkins || 0),
-        this_month_checkins: parseInt(thisMonthStats[0]?.this_month_checkins || 0),
+        this_month_checkins: thisMonthPresentDays,
         this_month_late: effectiveThisMonthLate
       },
       financialStats: {

@@ -346,6 +346,42 @@ export default function StaffDetailPage() {
         ? periodStats.period_late_count 
         : (attendanceStats?.period_late ?? attendanceStats?.total_late ?? 0));
 
+  // Present Days count: Regular Days + Irregular Days
+  // Regular (Full Day: 'present', 'working', 'completed') = 1 day
+  // Irregular (Half Day: 'half_day') = 1 day
+  // Absent = 0, Leave = 0, Sunday = 0, Holiday = 0
+  const calculatePresentDays = () => {
+    if (isFiltered) {
+      if (activePayroll?.total_present !== undefined) {
+        return Number(activePayroll.total_present);
+      }
+      if (activePayroll?.full_days_worked !== undefined || activePayroll?.half_days_worked !== undefined) {
+        return Number(activePayroll.full_days_worked || 0) + Number(activePayroll.half_days_worked || 0);
+      }
+      if (attendance && attendance.length > 0) {
+        const regular = attendance.filter(r => ['present', 'working', 'completed'].includes(r.status)).length;
+        const irregular = attendance.filter(r => r.status === 'half_day').length;
+        return regular + irregular;
+      }
+      return Number(attendanceStats?.total_present || 0);
+    }
+
+    if (currentMonthPayroll?.total_present !== undefined) {
+      return Number(currentMonthPayroll.total_present);
+    }
+    if (currentMonthPayroll?.full_days_worked !== undefined || currentMonthPayroll?.half_days_worked !== undefined) {
+      return Number(currentMonthPayroll.full_days_worked || 0) + Number(currentMonthPayroll.half_days_worked || 0);
+    }
+    return Number(attendanceStats?.this_month_checkins ?? attendanceStats?.total_present ?? 0);
+  };
+
+  const presentDays = calculatePresentDays();
+  const thisMonthPresentDays = currentMonthPayroll?.total_present !== undefined
+    ? Number(currentMonthPayroll.total_present)
+    : (currentMonthPayroll?.full_days_worked !== undefined || currentMonthPayroll?.half_days_worked !== undefined
+        ? Number(currentMonthPayroll.full_days_worked || 0) + Number(currentMonthPayroll.half_days_worked || 0)
+        : Number(attendanceStats?.this_month_checkins ?? 0));
+
   const calculateCurrentMonthLeavesTaken = () => {
     const today = new Date();
     const currentMonth = today.getMonth() + 1;
@@ -540,7 +576,7 @@ export default function StaffDetailPage() {
 
     const payableDays = activePayroll.payable_days !== undefined 
       ? activePayroll.payable_days 
-      : (attendanceStats.total_present || 0);
+      : (presentDays || 0);
 
     // Append Salary Justification Section below existing attendance table
     rows.push([]);
@@ -757,7 +793,7 @@ export default function StaffDetailPage() {
                   </div>
                   <div className="bg-slate-50 border border-slate-100 p-5 rounded-2xl">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">This Month Check-Ins</p>
-                    <span className="text-xl font-black text-primary font-mono">{attendanceStats.this_month_checkins} days</span>
+                    <span className="text-xl font-black text-primary font-mono">{thisMonthPresentDays} days</span>
                   </div>
                   <div className="bg-slate-50 border border-slate-100 p-5 rounded-2xl">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Avg. Daily Hours</p>
@@ -854,7 +890,7 @@ export default function StaffDetailPage() {
                 </div>
                  <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-full text-[10px] font-black uppercase tracking-wider">
-                    Present: {attendanceStats.total_present}
+                    Present: {presentDays}
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-50 text-red-700 border border-red-100 rounded-full text-[10px] font-black uppercase tracking-wider">
                     Lates: {currentPeriodLateCount}
@@ -886,7 +922,7 @@ export default function StaffDetailPage() {
                     </div>
                     <div className="bg-emerald-50 border border-emerald-200/60 p-4 rounded-2xl">
                       <p className="text-[9px] font-black text-emerald-700 uppercase tracking-widest mb-1">Days Present (Period)</p>
-                      <span className="text-lg font-black text-emerald-800 font-mono">{attendanceStats.total_present} days</span>
+                      <span className="text-lg font-black text-emerald-800 font-mono">{presentDays} days</span>
                     </div>
                     <div className="bg-red-50/30 border border-red-100/60 p-4 rounded-2xl">
                       <p className="text-[9px] font-black text-red-500 uppercase tracking-widest mb-1">Period Deductions</p>
@@ -1240,7 +1276,7 @@ export default function StaffDetailPage() {
                   : (baseSalary > 0 && accruedEarnings ? Math.max(0, Math.round((baseSalary - (accruedEarnings - overtimeEarnings)) * 100) / 100) : 0);
                 const totalDeductions = activePayroll.total_deductions !== undefined ? activePayroll.total_deductions : (attendanceShortfall + lateDeductionAmount);
                 const netSalaryPayable = activePayroll.current_net_payable !== undefined ? activePayroll.current_net_payable : Math.max(0, accruedEarnings - lateDeductionAmount);
-                const payableDays = activePayroll.payable_days !== undefined ? activePayroll.payable_days : (attendanceStats.total_present || 0);
+                const payableDays = activePayroll.payable_days !== undefined ? activePayroll.payable_days : (presentDays || 0);
 
                 let periodLabel = 'All Time (Recent 50 Check-ins)';
                 if (startDate || endDate) {

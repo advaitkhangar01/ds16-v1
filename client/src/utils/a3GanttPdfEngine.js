@@ -422,7 +422,7 @@ export function buildSinglePageScheduleMatrix(tasks = [], options = {}, project 
     location: project.location || project.city || 'Site Location',
     startDate: project.start_date || (tasks[0] ? tasks[0].planned_start_date : null),
     version: project.published_version ? `Schedule v${project.published_version}` : 'Schedule v1.0',
-    exportDate: new Date()
+    exportDate: project.exportDate ? new Date(project.exportDate) : new Date()
   };
 
   // Build the SINGLE complete page object

@@ -1,5 +1,5 @@
 // client/src/components/projects/timeline/TimelineGanttChart.jsx
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { Calendar, ChevronDown, ChevronRight, Search, AlertCircle, Clock, CheckCircle2, Maximize2, Minimize2, Layers, ChevronsDown, ChevronsUp, Printer, Camera } from 'lucide-react';
 import GanttExportModal from './GanttExportModal';
 
@@ -21,6 +21,14 @@ export default function TimelineGanttChart({ tasks = [], onSelectTask, project =
   const [collapsedSections, setCollapsedSections] = useState(new Set());
   const [collapsedSubgroups, setCollapsedSubgroups] = useState(new Set());
   const scrollContainerRef = useRef(null);
+
+  const handleOpenExportModal = useCallback(() => {
+    setIsExportModalOpen(true);
+  }, []);
+
+  const handleCloseExportModal = useCallback(() => {
+    setIsExportModalOpen(false);
+  }, []);
 
   // Toggle section collapse
   const toggleSection = (secName) => {
@@ -261,6 +269,11 @@ export default function TimelineGanttChart({ tasks = [], onSelectTask, project =
     }
   };
 
+  const exportTasks = useMemo(
+    () => (filteredTasks.length > 0 ? filteredTasks : tasks),
+    [filteredTasks, tasks]
+  );
+
   return (
     <div className={`card space-y-4 p-4 transition-all ${isExpanded ? 'fixed inset-4 z-50 overflow-auto bg-white shadow-2xl border-2 border-[#E05A1E]/30 rounded-2xl' : ''}`}>
       {/* Controls Bar */}
@@ -349,7 +362,8 @@ export default function TimelineGanttChart({ tasks = [], onSelectTask, project =
           </button>
 
           <button
-            onClick={() => setIsExportModalOpen(true)}
+            type="button"
+            onClick={handleOpenExportModal}
             className="text-xs font-semibold px-2.5 py-1.5 bg-[#E05A1E] text-white hover:bg-[#C94E16] rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs"
             title="Export Construction Gantt Chart (A3 / A4 PDF)"
           >
@@ -358,6 +372,7 @@ export default function TimelineGanttChart({ tasks = [], onSelectTask, project =
           </button>
 
           <button
+            type="button"
             onClick={() => setIsExpanded(!isExpanded)}
             title={isExpanded ? "Exit Expanded View" : "Maximize Gantt Chart"}
             className="text-xs font-semibold px-2.5 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-900 hover:text-white rounded-lg transition-colors flex items-center gap-1.5"
@@ -652,8 +667,8 @@ export default function TimelineGanttChart({ tasks = [], onSelectTask, project =
       {/* A3 Construction Schedule Export Modal */}
       <GanttExportModal
         isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        tasks={filteredTasks.length > 0 ? filteredTasks : tasks}
+        onClose={handleCloseExportModal}
+        tasks={exportTasks}
         project={project}
         config={config}
       />
