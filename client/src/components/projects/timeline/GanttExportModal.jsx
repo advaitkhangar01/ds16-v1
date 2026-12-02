@@ -138,7 +138,7 @@ function GanttExportModalBody({ onClose, tasks = [], project = {}, config = {} }
         return;
       }
 
-      const doc = generateA3GanttPdf(scheduleMatrix, exportOptions);
+      const doc = await generateA3GanttPdf(scheduleMatrix, exportOptions);
       const cleanProjectName = (projectMetadata.name || 'Project').replace(/[^a-zA-Z0-9_-]/g, '_');
       const filename = `${cleanProjectName}_Complete_Schedule_${layoutDimensions.width}x${layoutDimensions.height}mm.pdf`;
 

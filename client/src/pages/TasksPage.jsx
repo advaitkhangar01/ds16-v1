@@ -7,7 +7,6 @@ import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import TaskModal from '../components/projects/TaskModal';
 import { formatIST, formatDateIST, getISODateIST, isTaskOverdue, getTaskOverdueDays } from '../utils/time';
-import { exportTasksToPDF } from '../utils/taskPdfExport';
 
 export default function TasksPage() {
   const { user } = useAuth();
@@ -57,6 +56,7 @@ export default function TasksPage() {
         return toast.error('No tasks found matching the selected filter & date range');
       }
 
+      const { exportTasksToPDF } = await import('../utils/taskPdfExport');
       exportTasksToPDF({
         tasks: tasksToExport,
         filters: {

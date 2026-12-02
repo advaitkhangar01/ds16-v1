@@ -83,21 +83,24 @@ const EMPTY_UNIT_FORM = {
   rate_per_sqft: '0'
 };
 
-function OverrideControl({ overKey, title, currVal, calcVal, hasOverride, canEdit, onOpenOverride, onResetOverride }) {
+function OverrideControl({ overKey, title, currVal, calcVal, hasOverride, hasBasisDrift = false, canEdit, onOpenOverride, onResetOverride }) {
   if (!canEdit) return <span className="text-[10px] text-slate-400">—</span>;
   return (
     <div className="inline-flex items-center gap-1.5">
       <button
         type="button"
         onClick={() => onOpenOverride(overKey, title, currVal, calcVal)}
+        title={hasBasisDrift ? 'Underlying formula basis changed after this override was saved' : undefined}
         className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition flex items-center gap-1 ${
-          hasOverride
-            ? 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200'
-            : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+          hasBasisDrift
+            ? 'bg-rose-100 text-rose-900 border-rose-300 hover:bg-rose-200'
+            : hasOverride
+              ? 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200'
+              : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
         }`}
       >
         <Sliders className="w-2.5 h-2.5" />
-        <span>{hasOverride ? 'Overridden' : 'Override'}</span>
+        <span>{hasBasisDrift ? 'Basis Drift' : (hasOverride ? 'Overridden' : 'Override')}</span>
       </button>
       {hasOverride && (
         <button
@@ -467,6 +470,7 @@ export default function FinancialViabilityForm({
                           currVal={sc.effective_amount}
                           calcVal={sc.calculated_amount ?? sc.amount ?? 0}
                           hasOverride={sc.has_override}
+                          hasBasisDrift={Boolean(sc.has_basis_drift)}
                           canEdit={canEdit}
                           onOpenOverride={onOpenOverride}
                           onResetOverride={onResetOverride}
@@ -546,6 +550,7 @@ export default function FinancialViabilityForm({
                 currVal={financialMetrics.costOfTdrB}
                 calcVal={tdrDet.calculated}
                 hasOverride={tdrDet.has_override}
+                hasBasisDrift={Boolean(tdrDet.has_basis_drift)}
                 canEdit={canEdit}
                 onOpenOverride={onOpenOverride}
                 onResetOverride={onResetOverride}
@@ -686,6 +691,7 @@ export default function FinancialViabilityForm({
                     currVal={financialMetrics.costOfConstructionD}
                     calcVal={constDet.calculated}
                     hasOverride={constDet.has_override}
+                    hasBasisDrift={Boolean(constDet.has_basis_drift)}
                     canEdit={canEdit}
                     onOpenOverride={onOpenOverride}
                     onResetOverride={onResetOverride}
@@ -771,6 +777,7 @@ export default function FinancialViabilityForm({
                     currVal={financialMetrics.costOfBasementE}
                     calcVal={baseDet.calculated}
                     hasOverride={baseDet.has_override}
+                    hasBasisDrift={Boolean(baseDet.has_basis_drift)}
                     canEdit={canEdit}
                     onOpenOverride={onOpenOverride}
                     onResetOverride={onResetOverride}
@@ -819,6 +826,7 @@ export default function FinancialViabilityForm({
                     currVal={financialMetrics.rentCostF}
                     calcVal={rentDet.calculated}
                     hasOverride={rentDet.has_override}
+                    hasBasisDrift={Boolean(rentDet.has_basis_drift)}
                     canEdit={canEdit}
                     onOpenOverride={onOpenOverride}
                     onResetOverride={onResetOverride}
@@ -858,6 +866,7 @@ export default function FinancialViabilityForm({
                     currVal={financialMetrics.stackedParkingCostG}
                     calcVal={stackDet.calculated}
                     hasOverride={stackDet.has_override}
+                    hasBasisDrift={Boolean(stackDet.has_basis_drift)}
                     canEdit={canEdit}
                     onOpenOverride={onOpenOverride}
                     onResetOverride={onResetOverride}
@@ -1234,13 +1243,6 @@ export default function FinancialViabilityForm({
               <td className="py-2.5 px-4 font-bold text-slate-900 border-r border-slate-200">Profit (Receipts − Cost)</td>
               <td className={`py-2.5 px-4 text-right font-mono text-sm font-bold ${(financialMetrics.netProfit || 0) >= 0 ? 'text-emerald-900' : 'text-rose-800'}`}>
                 {formatINR(financialMetrics.netProfit)}
-              </td>
-            </tr>
-            <tr className="bg-slate-50">
-              <td className="py-2 px-3 text-center font-mono font-bold border-r border-slate-200">4</td>
-              <td className="py-2 px-4 font-bold text-slate-900 border-r border-slate-200">ROI (%)</td>
-              <td className="py-2 px-4 text-right font-mono font-bold text-slate-900">
-                {formatNum(financialMetrics.roiPct, 2)}%
               </td>
             </tr>
           </tbody>

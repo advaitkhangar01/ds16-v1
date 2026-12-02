@@ -9,7 +9,6 @@ import UserModal from '../../components/staff/UserModal';
 import ResetPasswordModal from '../../components/staff/ResetPasswordModal';
 import ResponsibilitiesTab from '../../components/responsibilities/ResponsibilitiesTab';
 import { useAuth } from '../../context/AuthContext';
-import * as XLSX from 'xlsx';
 import { 
   ArrowLeft, 
   User, 
@@ -437,11 +436,12 @@ export default function StaffDetailPage() {
   const totalUnpaidLeaves = ledgerRows.reduce((sum, r) => sum + parseFloat(r.unpaid_leaves || 0), 0);
   const monthOptions = generateMonthOptions();
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!attendance || attendance.length === 0) {
       toast.error('No attendance records to export');
       return;
     }
+    const XLSX = await import('xlsx');
 
     let filterText = 'All Time (Last 50 Check-ins)';
     if (startDate || endDate) {

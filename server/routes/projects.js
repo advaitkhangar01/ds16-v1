@@ -4,6 +4,7 @@
 const router = require('express').Router();
 const pool = require('../db');
 const { authenticate, requireAdmin, requireAccounting } = require('../middleware/auth');
+const { privateETag } = require('../utils/responseCache');
 const { checkProjectAccess } = require('../middleware/accessControl');
 const { createNotification } = require('../utils/notifier');
 const timelineRoutes = require('./timeline');
@@ -77,7 +78,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // GET /api/projects
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, privateETag({ maxAge: 0 }), async (req, res) => {
   try {
     const { page, limit } = req.query;
 

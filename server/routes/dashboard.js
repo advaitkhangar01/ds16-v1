@@ -2,6 +2,7 @@
 const router = require('express').Router();
 const pool = require('../db');
 const { authenticate, requireAdmin, requireAccounting } = require('../middleware/auth');
+const { privateETag } = require('../utils/responseCache');
 const { getISTDate, getISTTime } = require('../utils/date');
 const { calculatePayrollForEmployee } = require('../utils/payroll');
 
@@ -65,7 +66,7 @@ async function calculateSalaryStats(userId, month, year, todayStr, settings) {
 // Helper: get IST date string removed in favor of shared util
 
 // GET /api/dashboard/admin
-router.get('/admin', authenticate, requireAccounting, async (req, res) => {
+router.get('/admin', authenticate, requireAccounting, privateETag({ maxAge: 0 }), async (req, res) => {
   try {
     const today = getISTDate();
 
@@ -688,7 +689,7 @@ router.get('/salary-breakdown', authenticate, async (req, res) => {
 });
 
 // GET /api/dashboard/employee
-router.get('/employee', authenticate, async (req, res) => {
+router.get('/employee', authenticate, privateETag({ maxAge: 0 }), async (req, res) => {
   try {
     const todayStr = getISTDate();
     // Extract month/year directly from IST date string to avoid UTC midnight parse issue

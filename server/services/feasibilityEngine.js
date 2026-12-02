@@ -4,6 +4,13 @@
 
 const SQM_TO_SQFT = 10.7639104167;
 const AREA_BALANCE_ROUNDING_TOLERANCE_SQM = 0.05;
+const ENGINE_VERSION = 'ds16-engine-2.1.0';
+const BUSINESS_RULE_VERSION = 'ds16-rules-2026.2';
+
+function getConfigVersion(profileName = 'UDCPR_2020_NMC_STANDARD') {
+  const key = REGULATORY_PROFILES[profileName] ? profileName : 'UDCPR_2020_NMC_STANDARD';
+  return `${key}@${REGULATORY_PROFILES[key].version}`;
+}
 
 /**
  * Versioned Regulatory Profiles for Maharashtra State (UDCPR 2020)
@@ -483,6 +490,50 @@ function validateAreaStatementInputs(statement = {}, floors = []) {
     const combinedPropTdr = (propRegTdr || 0) + (propSlumTdr || 0);
     if (combinedPropTdr > baseTotal + 0.0001) {
       return { valid: false, error: `Combined Proposed TDR (${roundTo(combinedPropTdr, 4)}) cannot exceed Total Eligible TDR (${baseTotal}).` };
+    }
+  }
+
+  // Validate independent Proposed Residential & Commercial Ancillary Areas (against permissible potential)
+  const propResAnc = parseOptNum(statement.proposed_residential_ancillary_sqm);
+  const propCommAnc = parseOptNum(statement.proposed_commercial_ancillary_sqm);
+  if (propResAnc !== null && propResAnc < 0) {
+    return { valid: false, error: 'Proposed Residential Ancillary Area cannot be negative.' };
+  }
+  if (propCommAnc !== null && propCommAnc < 0) {
+    return { valid: false, error: 'Proposed Commercial Ancillary Area cannot be negative.' };
+  }
+  if (propResAnc !== null || propCommAnc !== null) {
+    const plotable = roundTo(effectivePlot - effectiveDp, 4);
+    const bFsi = basicFsi ?? 1.1;
+    const pFsi = paidFsi ?? 0.5;
+    const tdrPerm = resolvePermissibleTdr(statement);
+    const permTotalBuiltup = plotable * (bFsi + pFsi + tdrPerm.eligibleTdrFactor);
+    const resAncPct = parseNum(statement.ancillary_residential_pct, 0.60);
+    const commAncPct = parseNum(statement.ancillary_commercial_pct, 0.80);
+
+    let allocResPct = 100;
+    let allocCommPct = 0;
+    if (rawUse.includes('mixed')) {
+      allocResPct = primaryResPct ?? (primaryCommPct !== null ? (100 - primaryCommPct) : 50);
+      allocCommPct = primaryCommPct ?? (100 - allocResPct);
+    } else if (rawUse.includes('comm')) {
+      allocResPct = 0;
+      allocCommPct = 100;
+    }
+    const maxPermResAnc = roundTo(permTotalBuiltup * (allocResPct / 100) * resAncPct, 2);
+    const maxPermCommAnc = roundTo(permTotalBuiltup * (allocCommPct / 100) * commAncPct, 2);
+
+    if (propResAnc !== null && propResAnc > maxPermResAnc + 0.01) {
+      return {
+        valid: false,
+        error: `Proposed Residential Ancillary (${propResAnc} sq m) cannot exceed Permissible Residential Ancillary (${maxPermResAnc} sq m).`
+      };
+    }
+    if (propCommAnc !== null && propCommAnc > maxPermCommAnc + 0.01) {
+      return {
+        valid: false,
+        error: `Proposed Commercial Ancillary (${propCommAnc} sq m) cannot exceed Permissible Commercial Ancillary (${maxPermCommAnc} sq m).`
+      };
     }
   }
 
@@ -970,6 +1021,35 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   const proposedTotalBuiltupSqm = proposedBasicFsiSqm + proposedPaidFsiSqm + proposedTdrSqm;
   const proposedTotalFsi = plotableAreaSqm > 0 ? proposedTotalBuiltupSqm / plotableAreaSqm : 0;
 
+  // 6b. Suggested vs Independently Editable Effective Proposed Ancillary Areas (Section 4.4 / Item 1)
+  let canonicalProposedResFsiSqm = 0;
+  let canonicalProposedCommFsiSqm = 0;
+  if (isMixedUse) {
+    canonicalProposedResFsiSqm = roundTo(proposedTotalBuiltupSqm * resRatio, 2);
+    canonicalProposedCommFsiSqm = roundTo(proposedTotalBuiltupSqm * commRatio, 2);
+  } else if (isCommercial) {
+    canonicalProposedCommFsiSqm = roundTo(proposedTotalBuiltupSqm, 2);
+  } else {
+    canonicalProposedResFsiSqm = roundTo(proposedTotalBuiltupSqm, 2);
+  }
+
+  const suggestedResidentialAncillarySqm = roundTo(canonicalProposedResFsiSqm * resAncillaryPct, 2);
+  const suggestedCommercialAncillarySqm = roundTo(canonicalProposedCommFsiSqm * commAncillaryPct, 2);
+
+  const rawPropResAnc = parseOptNum(statement.proposed_residential_ancillary_sqm);
+  const rawPropCommAnc = parseOptNum(statement.proposed_commercial_ancillary_sqm);
+
+  const effectiveProposedResAncSqm = rawPropResAnc !== null
+    ? roundTo(rawPropResAnc, 2)
+    : suggestedResidentialAncillarySqm;
+  const effectiveProposedCommAncSqm = rawPropCommAnc !== null
+    ? roundTo(rawPropCommAnc, 2)
+    : suggestedCommercialAncillarySqm;
+
+  const isProposedResAncillaryEdited = rawPropResAnc !== null && Math.abs(effectiveProposedResAncSqm - suggestedResidentialAncillarySqm) > 0.01;
+  const isProposedCommAncillaryEdited = rawPropCommAnc !== null && Math.abs(effectiveProposedCommAncSqm - suggestedCommercialAncillarySqm) > 0.01;
+  const isAnyProposedAncillaryEdited = isProposedResAncillaryEdited || isProposedCommAncillaryEdited;
+
   // 7. Floor-wise Distribution of Proposed FSI Area
   const targetWeightedMultiplier = (commRatio * (1 + commAncillaryPct)) + (resRatio * (1 + resAncillaryPct));
   const targetProposedFsi = (isProposedPlineOverridden && totalProposedPlineOverrideSqm !== null && targetWeightedMultiplier > 0)
@@ -980,7 +1060,42 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   let isPlineInconsistent = false;
   let plineInconsistencyMessage = null;
 
-  if (isMixedUse && isPrimaryFsiSplitExplicit) {
+  if (!isProposedPlineOverridden && isAnyProposedAncillaryEdited && N_habitable > 0) {
+    // Distribute effective Primary FSI + effective Ancillary across habitable floors
+    const assignWithEffectiveAnc = (targetFsiVal, targetAncVal, flList) => {
+      const targetPlineVal = roundTo(targetFsiVal + targetAncVal, 2);
+      const plineDist = distributePlineEqually(targetPlineVal, flList);
+      for (const fl of flList) {
+        const key = fl.id || fl.floor_key || fl.floor_name;
+        const entry = plineDist.assignedMap.get(key) || plineDist.assignedMap.get(flList.indexOf(fl));
+        if (entry) {
+          const shareRatio = targetPlineVal > 0 ? (entry.pline / targetPlineVal) : (1 / flList.length);
+          const flFsi = roundTo(targetFsiVal * shareRatio, 4);
+          const flAnc = roundTo(entry.pline - flFsi, 2);
+          assignedMap.set(key, {
+            fsi: flFsi,
+            ancillary: flAnc,
+            pline: entry.pline,
+            is_overridden: entry.is_overridden,
+            ancillary_pct: targetFsiVal > 0 ? (targetAncVal / targetFsiVal) : 0
+          });
+        }
+      }
+      return plineDist;
+    };
+
+    if (isMixedUse && isPrimaryFsiSplitExplicit && N_comm > 0 && N_res > 0) {
+      const cDist = assignWithEffectiveAnc(canonicalProposedCommFsiSqm, effectiveProposedCommAncSqm, commFloors);
+      const rDist = assignWithEffectiveAnc(canonicalProposedResFsiSqm, effectiveProposedResAncSqm, resFloors);
+      isPlineInconsistent = cDist.isPlineInconsistent || rDist.isPlineInconsistent;
+      plineInconsistencyMessage = [cDist.plineInconsistencyMessage, rDist.plineInconsistencyMessage].filter(Boolean).join(' | ') || null;
+    } else {
+      const totalEffAnc = roundTo(effectiveProposedResAncSqm + effectiveProposedCommAncSqm, 2);
+      const aDist = assignWithEffectiveAnc(proposedTotalBuiltupSqm, totalEffAnc, applicableHabitableFloors);
+      isPlineInconsistent = aDist.isPlineInconsistent;
+      plineInconsistencyMessage = aDist.plineInconsistencyMessage;
+    }
+  } else if (isMixedUse && isPrimaryFsiSplitExplicit) {
     if (N_comm > 0 && N_res > 0) {
       const commTargetFsi = targetProposedFsi * commRatio;
       const resTargetFsi = targetProposedFsi * resRatio;
@@ -1184,29 +1299,20 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   const floorSumResidentialAncillarySqm = roundTo(proposedResidentialAncillarySqm, 2);
   const floorSumCommercialAncillarySqm = roundTo(proposedCommercialAncillarySqm, 2);
 
-  // Canonical Table 1 Primary FSI & Ancillary distribution applied strictly to Total Primary FSI
-  if (isMixedUse) {
-    proposedResidentialFsiSqm = roundTo(proposedTotalBuiltupSqm * resRatio, 2);
-    proposedCommercialFsiSqm = roundTo(proposedTotalBuiltupSqm * commRatio, 2);
-    proposedResidentialAncillarySqm = roundTo(proposedResidentialFsiSqm * resAncillaryPct, 2);
-    proposedCommercialAncillarySqm = roundTo(proposedCommercialFsiSqm * commAncillaryPct, 2);
-  } else if (isCommercial) {
-    proposedResidentialFsiSqm = 0;
-    proposedCommercialFsiSqm = roundTo(proposedTotalBuiltupSqm, 2);
-    proposedResidentialAncillarySqm = 0;
-    proposedCommercialAncillarySqm = roundTo(proposedCommercialFsiSqm * commAncillaryPct, 2);
-  } else {
-    proposedResidentialFsiSqm = roundTo(proposedTotalBuiltupSqm, 2);
-    proposedCommercialFsiSqm = 0;
-    proposedResidentialAncillarySqm = roundTo(proposedResidentialFsiSqm * resAncillaryPct, 2);
-    proposedCommercialAncillarySqm = 0;
-  }
+  // Canonical Table 1 Primary FSI & Ancillary distribution (preserving independent Res & Comm effective ancillary)
+  proposedResidentialFsiSqm = canonicalProposedResFsiSqm;
+  proposedCommercialFsiSqm = canonicalProposedCommFsiSqm;
+  proposedResidentialAncillarySqm = effectiveProposedResAncSqm;
+  proposedCommercialAncillarySqm = effectiveProposedCommAncSqm;
 
   const proposedTotalFsiSqm = roundTo(proposedResidentialFsiSqm + proposedCommercialFsiSqm, 2);
   const totalFloorAncillary = roundTo(floorSumResidentialAncillarySqm + floorSumCommercialAncillarySqm, 2);
-  const totalProposedAncillarySqm = (N_habitable > 0 && totalFloorAncillary > 0)
-    ? totalFloorAncillary
-    : roundTo(proposedResidentialAncillarySqm + proposedCommercialAncillarySqm, 2);
+  const table1ProposedCommAncSqm = effectiveProposedCommAncSqm;
+  const table1ProposedResAncSqm = effectiveProposedResAncSqm;
+  const table1ProposedTotalAncSqm = roundTo(table1ProposedCommAncSqm + table1ProposedResAncSqm, 2);
+  const totalProposedAncillarySqm = isAnyProposedAncillaryEdited
+    ? table1ProposedTotalAncSqm
+    : ((N_habitable > 0 && totalFloorAncillary > 0) ? totalFloorAncillary : table1ProposedTotalAncSqm);
 
   totalProposedPlineSqm = roundTo(totalProposedPlineSqm, 2);
   totalLobbyAreaSqm = roundTo(totalLobbyAreaSqm, 2);
@@ -1225,21 +1331,10 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     ? totalProposedPlineOverrideSqm
     : calculatedProposedPlineSqm;
 
-  // Derived Compliance Checks, Area Balance & Documented Tolerance (Section 9)
-  const proposedAfterExistingSqm = Math.max(0, totalProposedPlineSqm - existingBuiltup);
-  const baseDividingFactorSqm = dividingFactor > 0 ? (proposedAfterExistingSqm / dividingFactor) : 0;
-  const derivedAncillaryAreaSqm = Math.max(0, totalProposedPlineSqm - baseDividingFactorSqm);
-  const basicFsiOfPlotSqm = plotableAreaSqm * basicFsiFactor;
-  const tdrOfPlotSqm = plotableAreaSqm * 0.30;
-  const paidFsiRequiredSqm = Math.max(0, baseDividingFactorSqm - basicFsiOfPlotSqm - tdrOfPlotSqm);
-
   // Area Balance strictly = Permissible P-Line - Total Proposed Floor P-Line Sum (with documented tolerance)
   const areaBalanceExactSqm = roundTo(permissiblePlineTotalSqm - totalProposedPlineSqm, 4);
   const areaBalanceSqm = roundTo(areaBalanceExactSqm, 2);
   const singleAncillaryPct = isCommercial ? commAncillaryPct : resAncillaryPct;
-  const table1ProposedCommAncSqm = roundTo((proposedTotalBuiltupSqm * commRatio) * commAncillaryPct, 2);
-  const table1ProposedResAncSqm = roundTo((proposedTotalBuiltupSqm * resRatio) * resAncillaryPct, 2);
-  const table1ProposedTotalAncSqm = roundTo(table1ProposedCommAncSqm + table1ProposedResAncSqm, 2);
   const table1ProposedPlineTotalSqm = roundTo(proposedTotalBuiltupSqm + table1ProposedTotalAncSqm, 2);
   const targetVsFloorSumDiffSqm = roundTo(table1ProposedPlineTotalSqm - totalProposedPlineSqm, 4);
   const isAreaBalanceWithinTolerance = Math.abs(areaBalanceExactSqm) <= AREA_BALANCE_ROUNDING_TOLERANCE_SQM;
@@ -1255,7 +1350,14 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   const floorSumPlineSqm = roundTo(totalProposedPlineSqm, 3);
   const sourceProposedPlineDifferenceSqm = roundTo(effectiveProposedPlineSqm - totalProposedPlineSqm, 3);
 
+  const engineVersion = ENGINE_VERSION;
+  const businessRuleVersion = BUSINESS_RULE_VERSION;
+  const configVersion = getConfigVersion(statement.regulatory_profile);
+
   return {
+    engineVersion,
+    businessRuleVersion,
+    configVersion,
     isConfigured,
     buildingUse,
     isResidential,
@@ -1361,9 +1463,15 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     proposedResidentialFsiSqm,
     proposedCommercialFsiSqm,
     proposedTotalFsiSqm,
+    suggestedResidentialAncillarySqm,
+    suggestedCommercialAncillarySqm,
+    isProposedResAncillaryEdited,
+    isProposedCommAncillaryEdited,
     proposedResidentialAncillarySqm,
     proposedCommercialAncillarySqm,
     totalProposedAncillarySqm,
+    table1ProposedTotalAncSqm,
+    table1ProposedPlineTotalSqm,
     floorSumResidentialFsiSqm,
     floorSumCommercialFsiSqm,
     floorSumResidentialAncillarySqm,
@@ -1404,12 +1512,6 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     marginHBy5Meters,
     totalUnitsCount,
 
-    proposedAfterExistingSqm,
-    baseDividingFactorSqm,
-    derivedAncillaryAreaSqm,
-    basicFsiOfPlotSqm,
-    tdrOfPlotSqm,
-    paidFsiRequiredSqm,
     areaBalanceExactSqm,
     areaBalanceSqm,
     targetVsFloorSumDiffSqm,
@@ -1642,9 +1744,7 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
   // E. Basement Construction
   const basementArea = Math.max(0, parseNum(financial.basement_area_sqm, 0));
   const basementRate = Math.max(0, parseNum(financial.basement_rate_per_sqm, 0));
-  const calcBasementCost = (basementArea > 0 || basementRate > 0)
-    ? (basementArea * basementRate)
-    : Math.max(0, parseNum(financial.cost_of_basement, 0));
+  const calcBasementCost = basementArea * basementRate;
   const costOfBasementE = resolveCostItem('cost_of_basement', calcBasementCost);
 
   // F. Rent During Construction
@@ -1654,17 +1754,13 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     ? financial.rent_months
     : financial.period_months;
   const rentMonths = Math.max(0, parseInt(parseNum(rawRentMonths, 0), 10));
-  const calcRentCost = (rentTenements > 0 || rentPerMonth > 0)
-    ? (rentTenements * rentPerMonth * rentMonths)
-    : Math.max(0, parseNum(financial.rent_amount, 0));
+  const calcRentCost = rentTenements * rentPerMonth * rentMonths;
   const rentCostF = resolveCostItem('rent_amount', calcRentCost);
 
   // G. Stacked Parking
   const parkingSlots = Math.max(0, parseInt(parseNum(financial.stacked_parking_slots, 0), 10));
   const parkingSlotCost = Math.max(0, parseNum(financial.stacked_parking_cost_per_slot, 0));
-  const calcParkingCost = (parkingSlots > 0 || parkingSlotCost > 0)
-    ? (parkingSlots * parkingSlotCost)
-    : Math.max(0, parseNum(financial.stacked_parking_cost, 0));
+  const calcParkingCost = parkingSlots * parkingSlotCost;
   const stackedParkingCostG = resolveCostItem('stacked_parking_cost', calcParkingCost);
 
   const costOfInfra = Math.max(0, parseNum(financial.cost_of_infrastructure, 0));
@@ -1795,13 +1891,15 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
   });
 
   // 6. PROJECT VIABILITY SUMMARY
+  // Section 4.11: ROI must NOT be calculated until its denominator is explicitly approved.
   const netProfit = totalReceipts - totalProjectCost;
-  const roiPct = totalProjectCost > 0 ? (netProfit / totalProjectCost) * 100 : 0;
   const profitMarginPct = totalReceipts > 0 ? (netProfit / totalReceipts) * 100 : 0;
 
   const isConfigured = (effectivePlineSqm > 0 && rrRate > 0) || totalProjectCost > 0 || totalReceipts > 0;
 
   return {
+    engineVersion: ENGINE_VERSION,
+    businessRuleVersion: BUSINESS_RULE_VERSION,
     isConfigured,
     rrRate,
     tdrPurchaseFactor,
@@ -1835,7 +1933,8 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     totalDeveloperUnits,
     totalLandownerUnits,
     netProfit: roundTo(netProfit, 2),
-    roiPct: roundTo(roiPct, 2),
+    roiPct: null,
+    roiApproved: false,
     profitMarginPct: roundTo(profitMarginPct, 2),
 
     evaluatedStatutoryCharges,
@@ -1849,6 +1948,9 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
 module.exports = {
   SQM_TO_SQFT,
   AREA_BALANCE_ROUNDING_TOLERANCE_SQM,
+  ENGINE_VERSION,
+  BUSINESS_RULE_VERSION,
+  getConfigVersion,
   ROAD_WIDTH_TDR_MAP,
   ROAD_WIDTH_TOTAL_TDR_MAP,
   REGULATORY_PROFILES,

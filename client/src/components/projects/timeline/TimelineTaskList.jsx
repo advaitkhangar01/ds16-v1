@@ -1,8 +1,6 @@
 // client/src/components/projects/timeline/TimelineTaskList.jsx
 import React, { useState, useMemo } from 'react';
 import { Search, Filter, Download, ArrowUpDown, CheckSquare, Square, AlertCircle, FileSpreadsheet, Plus, Edit2 } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
 import toast from 'react-hot-toast';
 
 export default function TimelineTaskList({ tasks = [], onSelectTask, onAddTask, onUpdateTaskStatus, isManagement }) {
@@ -92,11 +90,12 @@ export default function TimelineTaskList({ tasks = [], onSelectTask, onAddTask, 
   };
 
   // Export to Excel
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (filteredTasks.length === 0) {
       toast.error('No tasks to export');
       return;
     }
+    const XLSX = await import('xlsx');
     const exportData = filteredTasks.map((t, idx) => ({
       'Sr. No.': idx + 1,
       'Activity Name': t.task_name,
@@ -121,11 +120,12 @@ export default function TimelineTaskList({ tasks = [], onSelectTask, onAddTask, 
   };
 
   // Export to PDF
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     if (filteredTasks.length === 0) {
       toast.error('No tasks to export');
       return;
     }
+    const { default: jsPDF } = await import('jspdf');
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     doc.setFontSize(14);
     doc.text('Design Studio 16 — Construction Project Schedule', 14, 15);

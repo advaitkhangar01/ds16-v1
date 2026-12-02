@@ -445,6 +445,8 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
         primary_fsi_commercial_pct: snap.statement.primary_fsi_commercial_pct,
         ancillary_commercial_pct: snap.statement.ancillary_commercial_pct,
         ancillary_residential_pct: snap.statement.ancillary_residential_pct,
+        proposed_residential_ancillary_sqm: snap.statement.proposed_residential_ancillary_sqm,
+        proposed_commercial_ancillary_sqm: snap.statement.proposed_commercial_ancillary_sqm,
         unit_display: unitDisplay,
         total_proposed_pline_override_sqm: snap.statement.total_proposed_pline_override_sqm,
         is_proposed_pline_overridden: snap.statement.is_proposed_pline_overridden,
@@ -453,6 +455,13 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       };
       const areaRes = await api.put(`/projects/${projectId}/feasibility/area`, stmtPayload);
       const nextStmtVersion = areaRes.data?.statement?.version;
+      if (nextStmtVersion && isMountedRef.current) {
+        draftRef.current = {
+          ...draftRef.current,
+          statement: { ...draftRef.current.statement, version: nextStmtVersion }
+        };
+        setStatement((prev) => ({ ...prev, version: nextStmtVersion }));
+      }
 
       // 2. Floor batch update (exact 6-column data)
       if (snap.floors.length > 0 && dirtyModules.floors) {

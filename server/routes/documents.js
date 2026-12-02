@@ -9,6 +9,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { generateImageDerivatives } = require('../utils/mediaOptimizer');
 
 const {
   DOCUMENT_TAGS,
@@ -248,6 +249,8 @@ router.post('/upload', authenticate, checkProjectAccess(), (req, res, next) => {
         ]
       );
       insertedDocs.push(docRows[0]);
+      // Non-blocking WebP thumbnail/preview generation (never blocks or fails upload)
+      generateImageDerivatives(file.path).catch(() => {});
     }
 
     // Insert comment if remark provided (once per upload batch, not per file)

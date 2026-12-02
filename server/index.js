@@ -71,6 +71,10 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
+// CSRF protection for cookie-authenticated state-changing requests
+const { csrfOriginProtection } = require('./middleware/csrf');
+app.use('/api', csrfOriginProtection);
+
 // Rate limiting — login endpoint only (brute-force protection)
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -85,9 +89,75 @@ app.use('/api/auth/login', loginLimiter);
 // Request logging (combined in prod, dev in dev)
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', time: new Date().toISOString(), service: 'DS16 API' });
+// Track shutdown state for readiness probes
+let isShuttingDown = false;
+const uploadsRootDir = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.join(__dirname, 'uploads');
+
+// Liveness check — process event loop is responsive (no external dependency)
+app.get('/api/health/live', (req, res) => {
+  res.status(200).json({
+    status: 'alive',
+    service: 'DS16 API',
+    time: new Date().toISOString(),
+  });
+});
+
+// Readiness check — verifies DB connectivity and shared uploads storage
+async function checkReadiness() {
+  const pool = require('./db');
+  const fs = require('fs');
+  const checks = {
+    database: 'unknown',
+    storage: 'unknown',
+  };
+
+  if (isShuttingDown) {
+    return { ready: false, checks: { database: 'shutting_down', storage: 'shutting_down' } };
+  }
+
+  try {
+    await Promise.race([
+      pool.query('SELECT 1'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('DB readiness timeout')), 3000)),
+    ]);
+    checks.database = 'ok';
+  } catch {
+    checks.database = 'error';
+  }
+
+  try {
+    fs.accessSync(uploadsRootDir, fs.constants.R_OK | fs.constants.W_OK);
+    checks.storage = 'ok';
+  } catch {
+    checks.storage = 'error';
+  }
+
+  const ready = checks.database === 'ok' && checks.storage === 'ok';
+  return { ready, checks };
+}
+
+app.get('/api/health/ready', async (req, res) => {
+  const { ready, checks } = await checkReadiness();
+  res.status(ready ? 200 : 503).json({
+    status: ready ? 'ready' : 'not_ready',
+    service: 'DS16 API',
+    checks,
+    time: new Date().toISOString(),
+  });
+});
+
+// Backward-compatible health check (verifies readiness)
+app.get('/api/health', async (req, res) => {
+  const { ready, checks } = await checkReadiness();
+  res.status(ready ? 200 : 503).json({
+    status: ready ? 'ok' : 'error',
+    ready,
+    checks,
+    time: new Date().toISOString(),
+    service: 'DS16 API',
+  });
 });
 
 // Routes
@@ -119,7 +189,7 @@ app.all(/\/api\/.*/, (req, res) => {
 
 // Serve frontend in production (or if built locally)
 const clientDistPath = path.join(__dirname, '../client/dist');
-const uploadsPath = path.join(__dirname, 'uploads');
+const uploadsPath = uploadsRootDir;
 const projectsUploadsPath = path.join(uploadsPath, 'projects');
 
 // Ensure upload directories exist
@@ -128,6 +198,7 @@ if (!fs.existsSync(uploadsPath)) fs.mkdirSync(uploadsPath, { recursive: true });
 if (!fs.existsSync(projectsUploadsPath)) fs.mkdirSync(projectsUploadsPath, { recursive: true });
 
 const { authenticate } = require('./middleware/auth');
+const { resolveDerivativeIfAvailable } = require('./utils/mediaOptimizer');
 
 // Secure media delivery with authentication, traversal prevention, and safe headers
 app.use('/uploads', authenticate, (req, res) => {
@@ -150,9 +221,20 @@ app.use('/uploads', authenticate, (req, res) => {
   }
 
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('Vary', 'Authorization, Cookie');
 
   const ext = path.extname(resolvedPath).toLowerCase();
   const filename = path.basename(resolvedPath);
+
+  // Serve WebP derivative if requested via ?variant=thumb|preview and available
+  const variant = typeof req.query?.variant === 'string' ? req.query.variant : null;
+  const derivativePath = resolveDerivativeIfAvailable(resolvedPath, variant, uploadsPath);
+  if (derivativePath) {
+    res.setHeader('Content-Type', 'image/webp');
+    res.setHeader('Content-Disposition', `inline; filename="${path.basename(derivativePath)}"`);
+    return res.sendFile(derivativePath);
+  }
 
   // Force download for executable or script-bearing file formats (HTML, SVG, XML)
   if (['.svg', '.html', '.htm', '.xml'].includes(ext)) {
@@ -177,38 +259,76 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3000;
+let httpServer = null;
+const backgroundHandles = [];
+
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, () => {
+  httpServer = app.listen(PORT, () => {
     console.log(`🚀 DS16 API running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
+    if (typeof process.send === 'function') {
+      process.send('ready');
+    }
   });
 }
 
-// Background Tasks - Only run on the first instance in cluster mode (disabled in tests)
-const isPrimaryInstance = (process.env.NODE_APP_INSTANCE === undefined || process.env.NODE_APP_INSTANCE === '0') && process.env.NODE_ENV !== 'test';
+// Background Tasks - Controlled by DS16_SCHEDULER_ENABLED and PostgreSQL advisory locks (disabled in tests)
+const schedulerEnabled = process.env.DS16_SCHEDULER_ENABLED !== 'false' && process.env.NODE_ENV !== 'test';
+const { startMonthlyCloseScheduler, stopScheduler, runWithAdvisoryLock } = require('./utils/scheduler');
 
-// Import and start Monthly Close Scheduler
-const { startMonthlyCloseScheduler } = require('./utils/scheduler');
-if (isPrimaryInstance) {
+if (schedulerEnabled) {
   startMonthlyCloseScheduler();
+
+  if (cleanupOldTasks) {
+    const runTaskCleanup = () => runWithAdvisoryLock('cleanup_old_tasks', cleanupOldTasks);
+    backgroundHandles.push(setInterval(runTaskCleanup, 24 * 60 * 60 * 1000));
+    backgroundHandles.push(setTimeout(runTaskCleanup, 5000));
+  }
+
+  backgroundHandles.push(
+    setInterval(() => runWithAdvisoryLock('cleanup_old_notifications', cleanupOldNotifications), 24 * 60 * 60 * 1000)
+  );
+  backgroundHandles.push(
+    setTimeout(() => runWithAdvisoryLock('cleanup_old_notifications', cleanupOldNotifications), 10000)
+  );
 }
 
-if (cleanupOldTasks && isPrimaryInstance) {
-  setInterval(cleanupOldTasks, 24 * 60 * 60 * 1000);
-  setTimeout(cleanupOldTasks, 5000);
+// Graceful shutdown for zero-downtime blue/green & PM2 reloads
+async function gracefulShutdown(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`🛑 [${signal}] Graceful shutdown initiated...`);
+
+  stopScheduler();
+  for (const handle of backgroundHandles) {
+    clearInterval(handle);
+    clearTimeout(handle);
+  }
+
+  const timeoutMs = parseInt(process.env.SHUTDOWN_TIMEOUT_MS || '15000', 10);
+  const forceTimer = setTimeout(() => {
+    console.error('⚠️ Graceful shutdown timed out; forcing exit.');
+    process.exit(1);
+  }, timeoutMs);
+  forceTimer.unref();
+
+  try {
+    if (httpServer) {
+      await new Promise((resolve) => httpServer.close(resolve));
+    }
+    const pool = require('./db');
+    await pool.end();
+    clearTimeout(forceTimer);
+    console.log('✅ Graceful shutdown complete.');
+    process.exit(0);
+  } catch (err) {
+    console.error('❌ Error during graceful shutdown:', err);
+    process.exit(1);
+  }
 }
 
-const autoCheckout = attendanceRoutes.autoCheckoutPendingRecords;
-if (autoCheckout && isPrimaryInstance) {
-  // Run auto-checkout cleanup every hour
-  setInterval(autoCheckout, 1 * 60 * 60 * 1000);
-  // Also run 5 seconds after startup for immediate cleanup of past days
-  setTimeout(autoCheckout, 5000);
-}
-
-if (isPrimaryInstance) {
-  // Run notification maintenance every 24 hours (and 10 seconds after startup)
-  setInterval(cleanupOldNotifications, 24 * 60 * 60 * 1000);
-  setTimeout(cleanupOldNotifications, 10000);
+if (process.env.NODE_ENV !== 'test') {
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 module.exports = app;

@@ -1,6 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 import toast from 'react-hot-toast';
 import AppLayout from '../../components/layout/AppLayout';
 import api from '../../api/client';

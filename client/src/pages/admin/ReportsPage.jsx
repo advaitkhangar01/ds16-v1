@@ -5,7 +5,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import AppLayout from '../../components/layout/AppLayout';
 import api from '../../api/client';
 import toast from 'react-hot-toast';
-import * as XLSX from 'xlsx';
 import { 
   FileSpreadsheet, 
   Calendar, 
@@ -146,7 +145,7 @@ export default function ReportsPage() {
   }, [activeTab, attendanceFilters, financeFilters, payrollFilters, invoiceFilters, projectFilters]);
 
   // Helper to format Excel files with dynamic widths
-  const exportToExcel = (data, sheetName, filename) => {
+  const exportToExcel = async (data, sheetName, filename) => {
     if (!data || data.length === 0) {
       toast.error('No data available to export');
       return;
@@ -154,6 +153,7 @@ export default function ReportsPage() {
 
     setExporting(true);
     try {
+      const XLSX = await import('xlsx');
       const ws = XLSX.utils.json_to_sheet(data);
       const wb = XLSX.utils.book_new();
       

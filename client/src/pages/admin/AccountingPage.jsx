@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import jsPDF from 'jspdf';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AppLayout from '../../components/layout/AppLayout';
@@ -243,7 +242,7 @@ export default function AccountingPage() {
     };
   }, [filteredInvoicesList]);
 
-  const handleExportInvoicesPDF = () => {
+  const handleExportInvoicesPDF = async () => {
     if (filteredInvoicesList.length === 0) {
       toast.error('No invoice data available to export');
       return;
@@ -251,6 +250,7 @@ export default function AccountingPage() {
 
     setIsExportingInvoicesPdf(true);
     try {
+      const { default: jsPDF } = await import('jspdf');
       const doc = new jsPDF({
         orientation: 'landscape',
         unit: 'mm',
@@ -506,7 +506,7 @@ export default function AccountingPage() {
     }
   };
 
-  const handleExportPayrollPDF = () => {
+  const handleExportPayrollPDF = async () => {
     if (employees.length === 0) {
       toast.error('No employee payroll data available to export');
       return;
@@ -514,6 +514,7 @@ export default function AccountingPage() {
 
     setIsExportingPayrollPdf(true);
     try {
+      const { default: jsPDF } = await import('jspdf');
       const doc = new jsPDF({
         orientation: 'landscape',
         unit: 'mm',
@@ -762,7 +763,7 @@ export default function AccountingPage() {
     }
   };
 
-  const handleExportExpensesPDF = () => {
+  const handleExportExpensesPDF = async () => {
     if (expenses.length === 0) {
       toast.error('No expense records available to export');
       return;
@@ -770,6 +771,7 @@ export default function AccountingPage() {
 
     setIsExportingExpensesPdf(true);
     try {
+      const { default: jsPDF } = await import('jspdf');
       const doc = new jsPDF({
         orientation: 'landscape',
         unit: 'mm',

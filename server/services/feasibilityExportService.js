@@ -70,12 +70,12 @@ function buildAreaSheets(wb, data) {
   const projectTitle = `${project.name || 'DS16 Project'}${project.location ? ` — ${project.location}` : ''}`;
 
   const wsM = wb.addWorksheet('Area (SQ M)', {
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:4' },
     views: [{ state: 'frozen', ySplit: 4 }]
   });
 
   const wsF = wb.addWorksheet('Area (SQ FT)', {
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:4' },
     views: [{ state: 'frozen', ySplit: 4 }]
   });
 
@@ -176,9 +176,9 @@ function buildAreaSheets(wb, data) {
     { r: 14, sr: 'D', part: 'Total / Eligible TDR (D1 + D2)', note: `Road Total ${underlyingTotalTdr.toFixed(3)} | Rem Eligible ${(parseNum(areaMetrics.remainingTdrFactor, 0)).toFixed(3)}`, permFactorFormula: 'D12+D13', propFactorFormula: 'G12+G13', valFactorPerm: permRegFactor + permSlumFactor, valFactorProp: propRegFactor + propSlumFactor, permFormula: 'E12+E13', propFormula: 'F12+F13', bold: true, valPerm: areaMetrics.permissibleTdrSqm, valProp: areaMetrics.proposedTdrSqm },
     { r: 15, sr: 'E', part: 'Primary FSI / Total Builtup Area (B+C+D)', note: 'Base + Paid + Consumed TDR', permFormula: 'E10+E11+E14', propFormula: 'F10+F11+F14', bold: true, fill: FILL_SUBHEADER, valPerm: areaMetrics.permissibleTotalBuiltupSqm, valProp: areaMetrics.proposedTotalBuiltupSqm },
     { r: 16, sr: 'F', part: 'TOTAL FSI Ratio', note: 'Dimensionless FSI ratio', isRatio: true, permFormula: 'IF(E9>0,E15/E9,0)', propFormula: 'IF(F9>0,F15/F9,0)', valPerm: areaMetrics.permissibleTotalFsi, valProp: areaMetrics.proposedTotalFsi },
-    { r: 17, sr: 'G1', part: `ANCILLARY — Comm. (${Math.round(commAncPct * 100)}%)`, note: `Primary Alloc: ${(commShare * 100).toFixed(1)}%`, permFactor: commShare, propFactor: commShare, permFormula: `E15*D17*${commAncPct}`, propFormula: `F15*G17*${commAncPct}`, valPerm: areaMetrics.permissibleCommercialAncillarySqm, valProp: areaMetrics.proposedCommercialAncillarySqm },
-    { r: 18, sr: 'G2', part: `ANCILLARY — Residential (${Math.round(resAncPct * 100)}%)`, note: `Primary Alloc: ${(resShare * 100).toFixed(1)}%`, permFactor: resShare, propFactor: resShare, permFormula: `E15*D18*${resAncPct}`, propFormula: `F15*G18*${resAncPct}`, valPerm: areaMetrics.permissibleResidentialAncillarySqm, valProp: areaMetrics.proposedResidentialAncillarySqm },
-    { r: 19, sr: 'H', part: 'Total P-Line Area (E + G1 + G2)', note: 'Permissible vs Proposed Potential', permFormula: 'E15+E17+E18', propFormula: 'F15+F17+F18', bold: true, fill: FILL_GREEN, border: BORDER_TOTAL, valPerm: areaMetrics.permissiblePlineTotalSqm, valProp: areaMetrics.proposedPlineTotalSqm ?? areaMetrics.effectiveProposedPlineSqm ?? 0 }
+    { r: 17, sr: 'G1', part: `ANCILLARY — Comm. (${Math.round(commAncPct * 100)}%)`, note: `Primary Alloc: ${(commShare * 100).toFixed(1)}%${areaMetrics.isProposedCommAncillaryEdited ? ' (Edited)' : ''}`, permFactor: commShare, propFactor: commShare, permFormula: `E15*D17*${commAncPct}`, ...(areaMetrics.isProposedCommAncillaryEdited ? { prop: parseNum(areaMetrics.table1ProposedCommAncSqm ?? areaMetrics.proposedCommercialAncillarySqm, 0), propIsNum: true } : { propFormula: `F15*G17*${commAncPct}` }), valPerm: areaMetrics.permissibleCommercialAncillarySqm, valProp: areaMetrics.table1ProposedCommAncSqm ?? areaMetrics.proposedCommercialAncillarySqm },
+    { r: 18, sr: 'G2', part: `ANCILLARY — Residential (${Math.round(resAncPct * 100)}%)`, note: `Primary Alloc: ${(resShare * 100).toFixed(1)}%${areaMetrics.isProposedResAncillaryEdited ? ' (Edited)' : ''}`, permFactor: resShare, propFactor: resShare, permFormula: `E15*D18*${resAncPct}`, ...(areaMetrics.isProposedResAncillaryEdited ? { prop: parseNum(areaMetrics.table1ProposedResAncSqm ?? areaMetrics.proposedResidentialAncillarySqm, 0), propIsNum: true } : { propFormula: `F15*G18*${resAncPct}` }), valPerm: areaMetrics.permissibleResidentialAncillarySqm, valProp: areaMetrics.table1ProposedResAncSqm ?? areaMetrics.proposedResidentialAncillarySqm },
+    { r: 19, sr: 'H', part: 'Total P-Line Area (E + G1 + G2)', note: areaMetrics.isProposedPlineOverridden ? 'Manual Total P-Line Override' : 'Permissible vs Proposed Potential', permFormula: 'E15+E17+E18', ...(areaMetrics.isProposedPlineOverridden ? { prop: parseNum(areaMetrics.effectiveProposedPlineSqm, 0), propIsNum: true } : { propFormula: 'F15+F17+F18' }), bold: true, fill: FILL_GREEN, border: BORDER_TOTAL, valPerm: areaMetrics.permissiblePlineTotalSqm, valProp: areaMetrics.isProposedPlineOverridden ? areaMetrics.effectiveProposedPlineSqm : (areaMetrics.table1ProposedPlineTotalSqm ?? areaMetrics.proposedPlineTotalSqm ?? areaMetrics.effectiveProposedPlineSqm ?? 0) }
   ];
 
   for (const rowSpec of areaRowsSpec) {
@@ -239,11 +239,14 @@ function buildAreaSheets(wb, data) {
       } else {
         fRow.getCell(6).value = { formula: `'Area (SQ M)'!F${r}*${SQM_TO_SQFT}`, result: Number(rowSpec.valProp || 0) * SQM_TO_SQFT };
       }
+    } else if (rowSpec.propIsNum) {
+      mRow.getCell(6).value = Number(rowSpec.prop || 0);
+      fRow.getCell(6).value = { formula: `'Area (SQ M)'!F${r}*${SQM_TO_SQFT}`, result: Number(rowSpec.prop || 0) * SQM_TO_SQFT };
     } else {
       mRow.getCell(6).value = rowSpec.prop;
       fRow.getCell(6).value = rowSpec.prop;
     }
-    if (rowSpec.propFormula) {
+    if (rowSpec.propFormula || rowSpec.propIsNum) {
       mRow.getCell(6).numFmt = FMT_AREA3;
       fRow.getCell(6).numFmt = FMT_AREA3;
     }
@@ -405,6 +408,9 @@ function buildAreaSheets(wb, data) {
   populateFloorTotal(wsM, false);
   populateFloorTotal(wsF, true);
 
+  wsM.pageSetup.printArea = `A1:G${totalRowNum + 3}`;
+  wsF.pageSetup.printArea = `A1:G${totalRowNum + 3}`;
+
   return { floorTotalRowNum: totalRowNum, floorRowById };
 }
 
@@ -414,7 +420,7 @@ function buildAreaSheets(wb, data) {
 function buildFinancialSheet(wb, data, areaMeta) {
   const { project = {}, statement = {}, floors = [], financial = {}, statutoryCharges = [], salableUnits = [], areaMetrics = {}, financialMetrics = {} } = data;
   const ws = wb.addWorksheet('FINANCIAL VIABILITY', {
-    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:6' }
   });
 
   const colWidths = [8, 38, 16, 14, 15, 16, 14, 16, 18];
@@ -433,11 +439,14 @@ function buildFinancialSheet(wb, data, areaMeta) {
   styleRowCells(ws, 3, 1, 9, { font: FONT_TH, fill: FILL_SUBHEADER, border: BORDER_THIN, align: { 1: { horizontal: 'right' }, 2: { horizontal: 'right' }, 3: { horizontal: 'right' }, 4: { horizontal: 'right' }, 5: { horizontal: 'right' }, 6: { horizontal: 'right' }, 7: { horizontal: 'right' }, 8: { horizontal: 'right' }, 9: { horizontal: 'center' } } });
 
   const factorRow = ws.getRow(4);
+  const fBasic = parseNum(statement.basic_fsi_factor, 1.1);
+  const fPaid = parseNum(statement.paid_fsi_factor, 0.5);
+  const fTdr = parseNum(areaMetrics.eligibleTdrFactor ?? areaMetrics.totalTdrFactor, 0);
   factorRow.getCell(1).value = { formula: "'Area (SQ M)'!E9", result: areaMetrics.plotableAreaSqm || 0 };
-  factorRow.getCell(2).value = { formula: "'Area (SQ M)'!D10", result: parseNum(statement.basic_fsi_factor, 1.1) };
-  factorRow.getCell(3).value = { formula: "'Area (SQ M)'!D11", result: parseNum(statement.paid_fsi_factor, 0.5) };
-  factorRow.getCell(4).value = { formula: "'Area (SQ M)'!D14", result: parseNum(areaMetrics.eligibleTdrFactor ?? areaMetrics.totalTdrFactor, 0) };
-  factorRow.getCell(5).value = { formula: 'B4+C4+D4' };
+  factorRow.getCell(2).value = { formula: "'Area (SQ M)'!D10", result: fBasic };
+  factorRow.getCell(3).value = { formula: "'Area (SQ M)'!D11", result: fPaid };
+  factorRow.getCell(4).value = { formula: "'Area (SQ M)'!D14", result: fTdr };
+  factorRow.getCell(5).value = { formula: 'B4+C4+D4', result: roundVal(fBasic + fPaid + fTdr) };
   factorRow.getCell(6).value = parseNum(areaMetrics.commAncillaryPct, 0.8);
   factorRow.getCell(7).value = parseNum(areaMetrics.resAncillaryPct, 0.6);
   factorRow.getCell(8).value = 'Factor/Sqm';
@@ -841,7 +850,7 @@ function buildFinancialSheet(wb, data, areaMeta) {
       ? { formula: `'Area (SQ M)'!F${linkedRow}-${ownU}`, result: devU }
       : devU;
     uRow.getCell(7).value = rate;
-    uRow.getCell(8).value = { formula: `D${r}*G${r}`, result: uPrice };
+    uRow.getCell(8).value = { formula: `ROUND(D${r}*G${r},2)`, result: uPrice };
     uRow.getCell(9).value = { formula: `H${r}*F${r}`, result: devAmt };
 
     uRow.getCell(3).numFmt = FMT_AREA2;
@@ -895,12 +904,7 @@ function buildFinancialSheet(wb, data, areaMeta) {
   ws.getRow(vProfRow).getCell(4).numFmt = FMT_INR;
   styleRowCells(ws, vProfRow, 1, 4, { font: { ...FONT_TD_BOLD, size: 11 }, fill: FILL_ACCENT, border: BORDER_TOTAL, align: { 1: { horizontal: 'center' }, 4: { horizontal: 'right' } } });
 
-  const vRoiRow = currRow++;
-  ws.getRow(vRoiRow).getCell(1).value = 4;
-  ws.getRow(vRoiRow).getCell(2).value = 'ROI (%)';
-  ws.getRow(vRoiRow).getCell(4).value = { formula: `IF(D${vCostRow}>0,D${vProfRow}/D${vCostRow},0)`, result: (financialMetrics.roiPct || 0) / 100 };
-  ws.getRow(vRoiRow).getCell(4).numFmt = FMT_PCT;
-  styleRowCells(ws, vRoiRow, 1, 4, { font: FONT_TD_BOLD, border: BORDER_THIN, align: { 1: { horizontal: 'center' }, 4: { horizontal: 'right' } } });
+  ws.pageSetup.printArea = `A1:I${vProfRow}`;
 }
 
 function roundVal(v) {
@@ -925,33 +929,54 @@ async function generateFeasibilityExcelBuffer(data) {
 /**
  * Draw crisp tabular rows inside PDFKit with auto page-break & repeating table header.
  */
-function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = null }) {
+function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = null, keepTogether = false }) {
   const leftX = doc.page.margins.left;
   const maxWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const pageBottom = doc.page.height - doc.page.margins.bottom - 20;
+  const currentLayout = doc.page.layout || 'portrait';
+  const currentMargins = { ...doc.page.margins };
+
+  const addSameLayoutPage = () => {
+    doc.addPage({ size: 'A4', layout: currentLayout, margins: currentMargins });
+    return currentMargins.top;
+  };
 
   let y = startY !== null ? startY : doc.y;
-  if (y + 42 > pageBottom) {
-    doc.addPage();
-    y = doc.page.margins.top;
-  }
-
-  if (title) {
-    doc.rect(leftX, y, maxWidth, 16).fill('#F1F5F9').stroke('#CBD5E1');
-    doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(8.5).text(title, leftX + 6, y + 4, { width: maxWidth - 12 });
-    y += 16;
-  }
-
   const totalColW = columns.reduce((s, c) => s + c.w, 0);
   const scaledCols = columns.map((c) => ({ ...c, width: (c.w / totalColW) * maxWidth }));
 
+  // Pre-compute dynamic row heights so multi-line cells never clip
+  doc.font('Helvetica').fontSize(7.5);
+  const rowHeights = rows.map((r) => {
+    if (r._height) return r._height;
+    let maxH = 16;
+    scaledCols.forEach((col, cIdx) => {
+      const val = r[cIdx] !== undefined && r[cIdx] !== null ? String(r[cIdx]) : '';
+      const h = doc.heightOfString(val, { width: Math.max(10, col.width - 8) }) + 7;
+      if (h > maxH) maxH = h;
+    });
+    return maxH;
+  });
+
+  const minBlockH = (title ? 16 : 0) + 18 + (keepTogether ? rowHeights.reduce((s, h) => s + h, 0) + (totalRow ? 18 : 0) : 24);
+  if (y + minBlockH > pageBottom) {
+    y = addSameLayoutPage();
+  }
+
+  if (title) {
+    doc.rect(leftX, y, maxWidth, 16).fillAndStroke('#F1F5F9', '#CBD5E1');
+    doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(8.5).text(title, leftX + 6, y + 4, { width: maxWidth - 12, lineBreak: false });
+    y += 16;
+  }
+
   const drawHeader = () => {
-    doc.rect(leftX, y, maxWidth, 18).fill('#E2E8F0').stroke('#94A3B8');
+    doc.rect(leftX, y, maxWidth, 18).fillAndStroke('#E2E8F0', '#94A3B8');
     let cx = leftX;
     scaledCols.forEach((col) => {
       doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(7.5).text(col.label, cx + 4, y + 5, {
         width: col.width - 8,
-        align: col.align || 'left'
+        align: col.align || 'left',
+        lineBreak: false
       });
       cx += col.width;
     });
@@ -961,14 +986,13 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
   drawHeader();
 
   rows.forEach((r, idx) => {
-    const rowH = r._height || 16;
+    const rowH = rowHeights[idx];
     if (y + rowH > pageBottom) {
-      doc.addPage();
-      y = doc.page.margins.top;
+      y = addSameLayoutPage();
       drawHeader();
     }
     const bg = r._highlight ? '#ECFDF5' : (r._bold ? '#F8FAFC' : (idx % 2 === 1 ? '#FAFAFA' : '#FFFFFF'));
-    doc.rect(leftX, y, maxWidth, rowH).fill(bg).stroke('#CBD5E1');
+    doc.rect(leftX, y, maxWidth, rowH).fillAndStroke(bg, '#CBD5E1');
     let cx = leftX;
     scaledCols.forEach((col, cIdx) => {
       const val = r[cIdx] !== undefined && r[cIdx] !== null ? String(r[cIdx]) : '';
@@ -983,17 +1007,17 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
 
   if (totalRow) {
     if (y + 18 > pageBottom) {
-      doc.addPage();
-      y = doc.page.margins.top;
+      y = addSameLayoutPage();
       drawHeader();
     }
-    doc.rect(leftX, y, maxWidth, 18).fill('#FFF7ED').stroke('#94A3B8');
+    doc.rect(leftX, y, maxWidth, 18).fillAndStroke('#FFF7ED', '#94A3B8');
     let cx = leftX;
     scaledCols.forEach((col, cIdx) => {
       const val = totalRow[cIdx] !== undefined && totalRow[cIdx] !== null ? String(totalRow[cIdx]) : '';
       doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(7.8).text(val, cx + 4, y + 5, {
         width: col.width - 8,
-        align: col.align || 'left'
+        align: col.align || 'left',
+        lineBreak: false
       });
       cx += col.width;
     });
@@ -1194,20 +1218,20 @@ async function generateFeasibilityPdfBuffer(data) {
 
     drawPdfTable(doc, {
       title: 'PROJECT VIABILITY SUMMARY',
+      keepTogether: true,
       columns: [
         { label: 'Sr.', w: 40, align: 'center' },
         { label: 'Particular', w: 360 },
-        { label: 'Amount / %', w: 130, align: 'right' }
+        { label: 'Amount (Rs.)', w: 130, align: 'right' }
       ],
       rows: [
         ['1', 'Project Cost', fmtInrPdf(financialMetrics.totalProjectCost)],
         ['2', 'Receipts (Developer)', fmtInrPdf(financialMetrics.totalReceipts)],
-        Object.assign(['3', 'Profit (Receipts - Cost)', fmtInrPdf(financialMetrics.netProfit)], { _bold: true, _highlight: true }),
-        ['4', 'ROI (%)', `${fmtNumPdf(financialMetrics.roiPct, 2)}%`]
+        Object.assign(['3', 'Profit (Receipts - Cost)', fmtInrPdf(financialMetrics.netProfit)], { _bold: true, _highlight: true })
       ]
     });
 
-    // Stamp page numbers on every page
+    // Stamp page numbers on every page (lineBreak: false prevents PDFKit from adding trailing blank pages)
     const range = doc.bufferedPageRange();
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
@@ -1216,7 +1240,7 @@ async function generateFeasibilityPdfBuffer(data) {
         `Design Studio 16 (DS16) — Feasibility Report   |   Page ${i + 1} of ${range.count}`,
         28,
         doc.page.height - 20,
-        { width: pw, align: 'center' }
+        { width: pw, align: 'center', lineBreak: false }
       );
     }
 

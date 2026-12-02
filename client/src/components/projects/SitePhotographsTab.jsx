@@ -289,6 +289,8 @@ export default function SitePhotographsTab({ projectId, currentUser }) {
                   <img 
                     src={getMediaUrl(photo.file_path)} 
                     alt={photo.file_name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                   />
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">

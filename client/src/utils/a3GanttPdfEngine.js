@@ -3,8 +3,6 @@
 // Replaces multi-page fragmentation with exactly ONE continuous, print-ready PDF page.
 // Supports custom uncompressed plotter dimensions (default) and proportional single-page standard sizes.
 
-import { jsPDF } from 'jspdf';
-
 // ─── Standard Paper Dimensions (in mm) ─────────────────────────────────────────
 export const PAPER_SIZES = {
   custom: {
@@ -479,7 +477,8 @@ export const buildPaginatedScheduleMatrix = buildSinglePageScheduleMatrix;
  * Generates an exact, vector-based, print-ready PDF containing the complete Gantt chart on exactly ONE page.
  * Returns the jsPDF document object.
  */
-export function generateA3GanttPdf(matrixData, options = {}) {
+export async function generateA3GanttPdf(matrixData, options = {}) {
+  const { jsPDF } = await import('jspdf');
   const { pages } = matrixData;
   if (!pages || pages.length === 0) {
     throw new Error('No pages generated for schedule export.');

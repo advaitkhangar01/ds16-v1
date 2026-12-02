@@ -2,6 +2,60 @@ const pool = require('../db');
 const monthlyCloseRoutes = require('../routes/monthlyClose');
 const { executeMonthCloseInternal } = monthlyCloseRoutes;
 
+// Deterministic 32-bit PostgreSQL advisory lock IDs per job
+const JOB_LOCK_IDS = {
+  monthly_close_check: 16001,
+  monthly_close_startup_heal: 16002,
+  daily_auto_checkout: 16003,
+  hourly_auto_checkout: 16004,
+  cleanup_old_tasks: 16005,
+  cleanup_old_notifications: 16006,
+};
+
+const schedulerHandles = [];
+
+/**
+ * Executes an async job under a session-scoped PostgreSQL advisory lock.
+ * Uses a dedicated client from the pool so lock & unlock share the same session.
+ * If another worker or blue/green instance already holds the lock, skips cleanly.
+ *
+ * @param {string} jobName
+ * @param {Function} fn
+ * @returns {Promise<{ executed: boolean, skipped?: boolean, result?: any, error?: string }>}
+ */
+async function runWithAdvisoryLock(jobName, fn) {
+  const lockId = JOB_LOCK_IDS[jobName] || 16099;
+  let client;
+  let acquired = false;
+
+  try {
+    client = await pool.connect();
+    const { rows } = await client.query('SELECT pg_try_advisory_lock($1) AS acquired', [lockId]);
+    acquired = Boolean(rows[0]?.acquired);
+
+    if (!acquired) {
+      return { executed: false, skipped: true };
+    }
+
+    const result = await fn(client);
+    return { executed: true, result };
+  } catch (err) {
+    console.error(`[Scheduler] Job '${jobName}' (lock ${lockId}) failed:`, err.message);
+    return { executed: false, error: err.message };
+  } finally {
+    if (client) {
+      if (acquired) {
+        try {
+          await client.query('SELECT pg_advisory_unlock($1)', [lockId]);
+        } catch (unlockErr) {
+          console.error(`[Scheduler] Failed to unlock '${jobName}' (${lockId}):`, unlockErr.message);
+        }
+      }
+      client.release();
+    }
+  }
+}
+
 /**
  * Calculates the previous month and year relative to a given date.
  */
@@ -178,37 +232,68 @@ async function checkAndAutoCheckoutDaily() {
 }
 
 /**
- * Starts the monthly close background scheduler.
+ * Starts the centralized background scheduler with PostgreSQL advisory locks.
+ * Safe to run across multiple workers and simultaneous blue-green instances.
  */
 function startMonthlyCloseScheduler() {
-  console.log('[Scheduler] Initializing Monthly Close Scheduler...');
-  
-  // 1. Run attendance auto-checkout recovery after 5s
-  setTimeout(() => {
-    try {
-      const { autoCheckoutPendingRecords } = require('../routes/attendance');
-      if (typeof autoCheckoutPendingRecords === 'function') {
-        autoCheckoutPendingRecords();
-      }
-    } catch (err) {
-      console.error('[Scheduler] Startup auto-checkout error:', err.message);
-    }
-  }, 5000);
+  console.log('[Scheduler] Initializing centralized DS16 Scheduler (PostgreSQL advisory-lock protected)...');
 
-  // 2. Run self-healing startup check after 10s (only fires if within grace window on 1st-7th)
-  setTimeout(() => {
-    startupSelfHealingCheck();
-  }, 10000);
+  // 1. Run attendance auto-checkout recovery once after 5s
+  schedulerHandles.push(
+    setTimeout(() => {
+      runWithAdvisoryLock('hourly_auto_checkout', async () => {
+        const { autoCheckoutPendingRecords } = require('../routes/attendance');
+        if (typeof autoCheckoutPendingRecords === 'function') {
+          await autoCheckoutPendingRecords();
+        }
+      });
+    }, 5000)
+  );
 
-  // 3. Check every minute
-  setInterval(() => {
-    checkAndAutoCloseMonth();
-    checkAndAutoCheckoutDaily();
-  }, 60 * 1000);
+  // 2. Run hourly attendance auto-checkout safety sweep
+  schedulerHandles.push(
+    setInterval(() => {
+      runWithAdvisoryLock('hourly_auto_checkout', async () => {
+        const { autoCheckoutPendingRecords } = require('../routes/attendance');
+        if (typeof autoCheckoutPendingRecords === 'function') {
+          await autoCheckoutPendingRecords();
+        }
+      });
+    }, 60 * 60 * 1000)
+  );
+
+  // 3. Run self-healing startup check after 10s (only fires if within grace window on 1st-7th)
+  schedulerHandles.push(
+    setTimeout(() => {
+      runWithAdvisoryLock('monthly_close_startup_heal', startupSelfHealingCheck);
+    }, 10000)
+  );
+
+  // 4. Check every minute for exact midnight IST monthly close & daily auto-checkout
+  schedulerHandles.push(
+    setInterval(() => {
+      runWithAdvisoryLock('monthly_close_check', checkAndAutoCloseMonth);
+      runWithAdvisoryLock('daily_auto_checkout', checkAndAutoCheckoutDaily);
+    }, 60 * 1000)
+  );
+}
+
+/**
+ * Clears all scheduler timers during graceful shutdown.
+ */
+function stopScheduler() {
+  while (schedulerHandles.length > 0) {
+    const handle = schedulerHandles.pop();
+    clearTimeout(handle);
+    clearInterval(handle);
+  }
 }
 
 module.exports = {
+  JOB_LOCK_IDS,
+  runWithAdvisoryLock,
   startMonthlyCloseScheduler,
+  stopScheduler,
   checkAndAutoCloseMonth,
   startupSelfHealingCheck,
   checkAndAutoCheckoutDaily

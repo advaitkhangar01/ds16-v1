@@ -7,6 +7,9 @@ const { authenticate, canViewFinancials } = require('../middleware/auth');
 const { checkProjectAccess } = require('../middleware/accessControl');
 const {
   SQM_TO_SQFT,
+  ENGINE_VERSION,
+  BUSINESS_RULE_VERSION,
+  getConfigVersion,
   parseNum,
   parseOptNum,
   isParkingOnlyFloor,
@@ -296,6 +299,8 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     primary_fsi_commercial_pct,
     ancillary_commercial_pct,
     ancillary_residential_pct,
+    proposed_residential_ancillary_sqm,
+    proposed_commercial_ancillary_sqm,
     unit_display,
     total_proposed_pline_override_sqm,
     is_proposed_pline_overridden,
@@ -322,6 +327,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
   let pPlotArea, pCitySurvey, pSiteArea, pDp, pExistingBuiltup, pMargin, pDivFactor;
   let pBasicFsi, pPaidFsi, pProposedPaidFsi, pTdrFactor, pReqTotalTdr, pLegacyPropTdr;
   let pPropRegTdr, pPropSlumTdr, pPrimaryResPct, pPrimaryCommPct, pAncComm, pAncRes;
+  let pPropResAnc, pPropCommAnc;
 
   try {
     pPlotArea = parseNumParam(plot_area_sqm, 'plot_area_sqm');
@@ -343,6 +349,8 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     pPrimaryCommPct = parseNumParam(primary_fsi_commercial_pct, 'primary_fsi_commercial_pct');
     pAncComm = parseNumParam(ancillary_commercial_pct, 'ancillary_commercial_pct');
     pAncRes = parseNumParam(ancillary_residential_pct, 'ancillary_residential_pct');
+    pPropResAnc = parseNumParam(proposed_residential_ancillary_sqm, 'proposed_residential_ancillary_sqm');
+    pPropCommAnc = parseNumParam(proposed_commercial_ancillary_sqm, 'proposed_commercial_ancillary_sqm');
   } catch (validationErr) {
     return res.status(400).json({ error: validationErr.message });
   }
@@ -652,6 +660,39 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     const finalPropReg = gunthFlag ? 0 : (hasPropRegKey ? pPropRegTdr : (req.body.reset_proposed ? null : existing.proposed_regular_tdr_factor));
     const finalPropSlum = hasPropSlumKey ? pPropSlumTdr : (req.body.reset_proposed ? null : existing.proposed_slum_tdr_factor);
 
+    const hasPropResAncKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_residential_ancillary_sqm');
+    const hasPropCommAncKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_commercial_ancillary_sqm');
+    const finalPropResAnc = req.body.reset_proposed && !hasPropResAncKey ? null : pPropResAnc;
+    const finalPropCommAnc = req.body.reset_proposed && !hasPropCommAncKey ? null : pPropCommAnc;
+
+    const candidateForValidation = {
+      ...existing,
+      plot_area_sqm: pPlotArea !== null ? pPlotArea : existing.plot_area_sqm,
+      dp_deductions_sqm: effectiveDpVal,
+      basic_fsi_factor: pBasicFsi !== null ? pBasicFsi : existing.basic_fsi_factor,
+      paid_fsi_factor: effectivePaidLimit,
+      road_width_m: parsedWidth,
+      is_gunthewari: gunthFlag,
+      regular_tdr_factor: resolvedRegularTdr !== null ? resolvedRegularTdr : existing.regular_tdr_factor,
+      slum_tdr_factor: resolvedSlumTdr !== null ? resolvedSlumTdr : existing.slum_tdr_factor,
+      total_tdr_factor: resolvedTotalTdr !== null ? resolvedTotalTdr : existing.total_tdr_factor,
+      building_use: resultingUse,
+      primary_fsi_residential_pct: finalPrimaryResPct,
+      primary_fsi_commercial_pct: finalPrimaryCommPct,
+      ancillary_commercial_pct: pAncComm !== null ? pAncComm : existing.ancillary_commercial_pct,
+      ancillary_residential_pct: pAncRes !== null ? pAncRes : existing.ancillary_residential_pct,
+      proposed_paid_fsi_factor: hasPropPaidKey || req.body.reset_proposed ? finalPropPaid : existing.proposed_paid_fsi_factor,
+      proposed_regular_tdr_factor: finalPropReg,
+      proposed_slum_tdr_factor: finalPropSlum,
+      proposed_residential_ancillary_sqm: hasPropResAncKey || req.body.reset_proposed ? finalPropResAnc : existing.proposed_residential_ancillary_sqm,
+      proposed_commercial_ancillary_sqm: hasPropCommAncKey || req.body.reset_proposed ? finalPropCommAnc : existing.proposed_commercial_ancillary_sqm
+    };
+    const ancValidation = validateAreaStatementInputs(candidateForValidation);
+    if (!ancValidation.valid) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: ancValidation.error });
+    }
+
     const { rows: [updated] } = await client.query(
       `UPDATE project_area_statements SET
         plot_area_sqm = COALESCE($1, plot_area_sqm),
@@ -679,6 +720,8 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         primary_fsi_commercial_pct = CASE WHEN $39::boolean THEN $40::numeric ELSE primary_fsi_commercial_pct END,
         ancillary_commercial_pct = COALESCE($28, ancillary_commercial_pct),
         ancillary_residential_pct = COALESCE($29, ancillary_residential_pct),
+        proposed_residential_ancillary_sqm = CASE WHEN $41::boolean THEN $42::numeric ELSE proposed_residential_ancillary_sqm END,
+        proposed_commercial_ancillary_sqm = CASE WHEN $43::boolean THEN $44::numeric ELSE proposed_commercial_ancillary_sqm END,
         unit_display = COALESCE($30, unit_display),
         total_proposed_pline_override_sqm = CASE WHEN $32 = TRUE THEN $31 ELSE (CASE WHEN $32 = FALSE THEN NULL ELSE total_proposed_pline_override_sqm END) END,
         is_proposed_pline_overridden = COALESCE($32, is_proposed_pline_overridden),
@@ -731,7 +774,11 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         req.body.regulatory_profile !== undefined ? req.body.regulatory_profile.trim() : null,
         nextIsRegOverridden,
         hasPrimaryResPctKey || hasPrimaryCommPctKey || Boolean(building_use),
-        finalPrimaryCommPct
+        finalPrimaryCommPct,
+        hasPropResAncKey || Boolean(req.body.reset_proposed),
+        finalPropResAnc,
+        hasPropCommAncKey || Boolean(req.body.reset_proposed),
+        finalPropCommAnc
       ]
     );
 
@@ -2103,16 +2150,44 @@ router.post('/snapshots', authenticate, checkProjectAccess(), requireFeasibility
 
     let areaPayload = area_data_snapshot;
     let finPayload = financial_data_snapshot;
+    let snapEngineVersion = ENGINE_VERSION;
+    let snapRuleVersion = BUSINESS_RULE_VERSION;
+    let snapConfigVersion = getConfigVersion();
+
     if (!areaPayload || !finPayload) {
       const recalc = await getRecalculatedFeasibility(pool, projectId);
-      if (!areaPayload) areaPayload = { statement: recalc?.statement || {}, floors: recalc?.floors || [], areaMetrics: recalc?.areaMetrics || {} };
-      if (!finPayload) finPayload = { financial: recalc?.financial || {}, statutoryCharges: recalc?.statutoryCharges || [], salableUnits: recalc?.salableUnits || [], financialMetrics: recalc?.financialMetrics || {} };
+      snapConfigVersion = getConfigVersion(recalc?.statement?.regulatory_profile);
+      if (!areaPayload) {
+        areaPayload = {
+          metadata: {
+            engine_version: snapEngineVersion,
+            business_rule_version: snapRuleVersion,
+            config_version: snapConfigVersion
+          },
+          statement: recalc?.statement || {},
+          floors: recalc?.floors || [],
+          areaMetrics: recalc?.areaMetrics || {}
+        };
+      }
+      if (!finPayload) {
+        finPayload = {
+          metadata: {
+            engine_version: snapEngineVersion,
+            business_rule_version: snapRuleVersion,
+            config_version: snapConfigVersion
+          },
+          financial: recalc?.financial || {},
+          statutoryCharges: recalc?.statutoryCharges || [],
+          salableUnits: recalc?.salableUnits || [],
+          financialMetrics: recalc?.financialMetrics || {}
+        };
+      }
     }
 
     const { rows: [snapshot] } = await pool.query(
       `INSERT INTO project_feasibility_snapshots
-        (project_id, version_number, snapshot_name, area_data_snapshot, financial_data_snapshot, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6)
+        (project_id, version_number, snapshot_name, area_data_snapshot, financial_data_snapshot, engine_version, business_rule_version, config_version, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         projectId,
@@ -2120,6 +2195,9 @@ router.post('/snapshots', authenticate, checkProjectAccess(), requireFeasibility
         (snapshot_name || `Feasibility Snapshot v${maxVer.next_ver}`).trim(),
         JSON.stringify(areaPayload || {}),
         JSON.stringify(finPayload || {}),
+        snapEngineVersion,
+        snapRuleVersion,
+        snapConfigVersion,
         req.user.id
       ]
     );
@@ -2136,7 +2214,7 @@ router.get('/snapshots', authenticate, checkProjectAccess(), requireFeasibilityA
   const projectId = parseInt(req.params.projectId, 10);
   try {
     const { rows } = await pool.query(
-      `SELECT s.id, s.version_number, s.snapshot_name, s.created_at, u.name as created_by_name
+      `SELECT s.id, s.version_number, s.snapshot_name, s.engine_version, s.business_rule_version, s.config_version, s.created_at, u.name as created_by_name
        FROM project_feasibility_snapshots s
        LEFT JOIN users u ON u.id = s.created_by
        WHERE s.project_id = $1
@@ -2302,7 +2380,8 @@ router.get('/export', authenticate, checkProjectAccess(), requireFeasibilityAcce
           total_cost: financialMetrics.totalProjectCost,
           total_receipts: financialMetrics.totalReceipts,
           projected_net_profit: financialMetrics.netProfit,
-          roi_pct: financialMetrics.roiPct,
+          roi_pct: null,
+          roi_approved: false,
           profit_margin_pct: financialMetrics.profitMarginPct
         }
       }

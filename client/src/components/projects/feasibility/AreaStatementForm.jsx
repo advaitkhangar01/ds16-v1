@@ -812,10 +812,47 @@ export default function AreaStatementForm({
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">ANCILLARY — Comm. ({Math.round(commAncPct * 100)}%)</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
                   Comm. Primary Alloc: {formatNum(areaMetrics.primaryFsiCommercialPct ?? 0, 1)}%
+                  {areaMetrics.isProposedCommAncillaryEdited && (
+                    <span className="ml-1.5 text-[10px] text-amber-700 font-medium">
+                      (Sug: {formatArea(areaMetrics.suggestedCommercialAncillarySqm, unitDisplay, 2)})
+                    </span>
+                  )}
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum((areaMetrics.primaryFsiCommercialPct ?? 0) / 100, 3)}</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleCommercialAncillarySqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.proposedCommercialAncillarySqm, unitDisplay, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">
+                  {canEdit && (areaMetrics.primaryFsiCommercialPct ?? 0) > 0 ? (
+                    <div className="inline-flex items-center gap-1 justify-end">
+                      <AreaUnitInput
+                        decimals={2}
+                        valueSqm={
+                          statement.proposed_commercial_ancillary_sqm !== null && statement.proposed_commercial_ancillary_sqm !== undefined
+                            ? statement.proposed_commercial_ancillary_sqm
+                            : areaMetrics.proposedCommercialAncillarySqm
+                        }
+                        unitDisplay={unitDisplay}
+                        className={`w-24 px-1.5 py-0.5 text-right text-xs border rounded font-mono ${
+                          areaMetrics.isProposedCommAncillaryEdited
+                            ? 'bg-amber-50 border-amber-400 font-semibold text-amber-900'
+                            : 'bg-white border-slate-300'
+                        }`}
+                        onChangeSqm={(sqm) => onUpdateStatement({ proposed_commercial_ancillary_sqm: sqm })}
+                      />
+                      {areaMetrics.isProposedCommAncillaryEdited && (
+                        <button
+                          type="button"
+                          title="Reset Commercial Ancillary to calculated"
+                          onClick={() => onUpdateStatement({ proposed_commercial_ancillary_sqm: null }, true)}
+                          className="text-amber-700 hover:text-amber-950"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    formatArea(areaMetrics.proposedCommercialAncillarySqm, unitDisplay, 3)
+                  )}
+                </td>
                 <td className="py-1.5 px-3 text-right">{formatNum((areaMetrics.primaryFsiCommercialPct ?? 0) / 100, 3)}</td>
               </tr>
               <tr>
@@ -823,10 +860,47 @@ export default function AreaStatementForm({
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">ANCILLARY — Residential ({Math.round(resAncPct * 100)}%)</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
                   Res. Primary Alloc: {formatNum(areaMetrics.primaryFsiResidentialPct ?? 100, 1)}%
+                  {areaMetrics.isProposedResAncillaryEdited && (
+                    <span className="ml-1.5 text-[10px] text-amber-700 font-medium">
+                      (Sug: {formatArea(areaMetrics.suggestedResidentialAncillarySqm, unitDisplay, 2)})
+                    </span>
+                  )}
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum((areaMetrics.primaryFsiResidentialPct ?? 100) / 100, 3)}</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleResidentialAncillarySqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.proposedResidentialAncillarySqm, unitDisplay, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">
+                  {canEdit && (areaMetrics.primaryFsiResidentialPct ?? 100) > 0 ? (
+                    <div className="inline-flex items-center gap-1 justify-end">
+                      <AreaUnitInput
+                        decimals={2}
+                        valueSqm={
+                          statement.proposed_residential_ancillary_sqm !== null && statement.proposed_residential_ancillary_sqm !== undefined
+                            ? statement.proposed_residential_ancillary_sqm
+                            : areaMetrics.proposedResidentialAncillarySqm
+                        }
+                        unitDisplay={unitDisplay}
+                        className={`w-24 px-1.5 py-0.5 text-right text-xs border rounded font-mono ${
+                          areaMetrics.isProposedResAncillaryEdited
+                            ? 'bg-amber-50 border-amber-400 font-semibold text-amber-900'
+                            : 'bg-white border-slate-300'
+                        }`}
+                        onChangeSqm={(sqm) => onUpdateStatement({ proposed_residential_ancillary_sqm: sqm })}
+                      />
+                      {areaMetrics.isProposedResAncillaryEdited && (
+                        <button
+                          type="button"
+                          title="Reset Residential Ancillary to calculated"
+                          onClick={() => onUpdateStatement({ proposed_residential_ancillary_sqm: null }, true)}
+                          className="text-amber-700 hover:text-amber-950"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    formatArea(areaMetrics.proposedResidentialAncillarySqm, unitDisplay, 3)
+                  )}
+                </td>
                 <td className="py-1.5 px-3 text-right">{formatNum((areaMetrics.primaryFsiResidentialPct ?? 100) / 100, 3)}</td>
               </tr>
               <tr className="bg-emerald-50 font-bold border-t-2 border-slate-400">

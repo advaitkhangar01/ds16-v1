@@ -5,6 +5,7 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const pool = require('../db');
 const { signToken, authenticate } = require('../middleware/auth');
+const { privateETag } = require('../utils/responseCache');
 
 router.post('/login', async (req, res) => {
   try {
@@ -36,6 +37,9 @@ router.post('/login', async (req, res) => {
     const token = signToken(user.id);
     const isProd = process.env.NODE_ENV === 'production';
 
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+
     // Set HTTP-only cookie for secure media and file authorization
     res.cookie('ds16_token', token, {
       httpOnly: true,
@@ -64,12 +68,20 @@ router.post('/login', async (req, res) => {
 
 // POST /api/auth/logout - Clear HTTP-only session cookie
 router.post('/logout', (req, res) => {
-  res.clearCookie('ds16_token', { path: '/' });
+  const isProd = process.env.NODE_ENV === 'production';
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+  res.clearCookie('ds16_token', {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'lax',
+    path: '/',
+  });
   res.json({ message: 'Logged out successfully' });
 });
 
 // GET /api/auth/users
-router.get('/users', authenticate, async (req, res) => {
+router.get('/users', authenticate, privateETag({ maxAge: 30 }), async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT id, name, username, role, department FROM users WHERE is_active IS NOT FALSE ORDER BY name ASC');
     res.json({ users: rows });
