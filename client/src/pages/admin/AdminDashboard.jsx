@@ -1208,15 +1208,15 @@ export default function AdminDashboard() {
         ) : (
           <div className="space-y-4">
             <div className="w-full">
-              <TaskKanbanBoard />
-            </div>
-
-            <div className="w-full">
               {loading ? (
                 <div className="card skeleton h-96 rounded" />
               ) : (
                 <KanbanBoard kanban={data?.kanban} />
               )}
+            </div>
+
+            <div className="w-full">
+              <TaskKanbanBoard />
             </div>
 
             <div className="w-full">

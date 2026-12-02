@@ -693,6 +693,30 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
       return res.status(400).json({ error: ancValidation.error });
     }
 
+    const prevResAnc = parseOptNum(existing.proposed_residential_ancillary_sqm);
+    const prevCommAnc = parseOptNum(existing.proposed_commercial_ancillary_sqm);
+    const updateResAncFlag = hasPropResAncKey || Boolean(req.body.reset_proposed);
+    const updateCommAncFlag = hasPropCommAncKey || Boolean(req.body.reset_proposed);
+    const resAncValueChanged = updateResAncFlag && (
+      (finalPropResAnc === null && prevResAnc !== null) ||
+      (finalPropResAnc !== null && (prevResAnc === null || Math.abs(finalPropResAnc - prevResAnc) > 0.0001))
+    );
+    const commAncValueChanged = updateCommAncFlag && (
+      (finalPropCommAnc === null && prevCommAnc !== null) ||
+      (finalPropCommAnc !== null && (prevCommAnc === null || Math.abs(finalPropCommAnc - prevCommAnc) > 0.0001))
+    );
+
+    let nextResAncBasis = null;
+    let nextCommAncBasis = null;
+    if ((resAncValueChanged && finalPropResAnc !== null) || (commAncValueChanged && finalPropCommAnc !== null)) {
+      const sugMetrics = calculateAreaMetrics(
+        { ...candidateForValidation, proposed_residential_ancillary_sqm: null, proposed_commercial_ancillary_sqm: null },
+        []
+      );
+      if (resAncValueChanged && finalPropResAnc !== null) nextResAncBasis = sugMetrics.suggestedResidentialAncillarySqm;
+      if (commAncValueChanged && finalPropCommAnc !== null) nextCommAncBasis = sugMetrics.suggestedCommercialAncillarySqm;
+    }
+
     const { rows: [updated] } = await client.query(
       `UPDATE project_area_statements SET
         plot_area_sqm = COALESCE($1, plot_area_sqm),
@@ -722,6 +746,8 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         ancillary_residential_pct = COALESCE($29, ancillary_residential_pct),
         proposed_residential_ancillary_sqm = CASE WHEN $41::boolean THEN $42::numeric ELSE proposed_residential_ancillary_sqm END,
         proposed_commercial_ancillary_sqm = CASE WHEN $43::boolean THEN $44::numeric ELSE proposed_commercial_ancillary_sqm END,
+        proposed_res_ancillary_basis_sqm = CASE WHEN $45::boolean THEN $46::numeric ELSE proposed_res_ancillary_basis_sqm END,
+        proposed_comm_ancillary_basis_sqm = CASE WHEN $47::boolean THEN $48::numeric ELSE proposed_comm_ancillary_basis_sqm END,
         unit_display = COALESCE($30, unit_display),
         total_proposed_pline_override_sqm = CASE WHEN $32 = TRUE THEN $31 ELSE (CASE WHEN $32 = FALSE THEN NULL ELSE total_proposed_pline_override_sqm END) END,
         is_proposed_pline_overridden = COALESCE($32, is_proposed_pline_overridden),
@@ -778,7 +804,11 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         hasPropResAncKey || Boolean(req.body.reset_proposed),
         finalPropResAnc,
         hasPropCommAncKey || Boolean(req.body.reset_proposed),
-        finalPropCommAnc
+        finalPropCommAnc,
+        resAncValueChanged,
+        nextResAncBasis,
+        commAncValueChanged,
+        nextCommAncBasis
       ]
     );
 

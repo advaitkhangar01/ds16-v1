@@ -78,6 +78,11 @@ function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFlo
   if (propReg !== null && propReg < 0) return 'Proposed Regular TDR cannot be negative.';
   if (propSlum !== null && propSlum < 0) return 'Proposed Slum TDR cannot be negative.';
 
+  const propResAnc = numOrNull(stmt.proposed_residential_ancillary_sqm);
+  const propCommAnc = numOrNull(stmt.proposed_commercial_ancillary_sqm);
+  if (propResAnc !== null && propResAnc < 0) return 'Proposed Residential Ancillary Area cannot be negative.';
+  if (propCommAnc !== null && propCommAnc < 0) return 'Proposed Commercial Ancillary Area cannot be negative.';
+
   if (rw !== null && ROAD_WIDTH_TOTAL_TDR_MAP[rw] !== undefined) {
     const roadTotal = ROAD_WIDTH_TOTAL_TDR_MAP[rw];
     if (regTdr !== null && (regTdr < 0 || regTdr > roadTotal + 0.0001)) {

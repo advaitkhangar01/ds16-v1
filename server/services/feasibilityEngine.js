@@ -1039,15 +1039,24 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   const rawPropResAnc = parseOptNum(statement.proposed_residential_ancillary_sqm);
   const rawPropCommAnc = parseOptNum(statement.proposed_commercial_ancillary_sqm);
 
-  const effectiveProposedResAncSqm = rawPropResAnc !== null
+  // Explicit null check only (0 is a valid manual override; null = use calculated suggestion)
+  const hasResAncillaryOverride = rawPropResAnc !== null;
+  const hasCommAncillaryOverride = rawPropCommAnc !== null;
+
+  const effectiveProposedResAncSqm = hasResAncillaryOverride
     ? roundTo(rawPropResAnc, 2)
     : suggestedResidentialAncillarySqm;
-  const effectiveProposedCommAncSqm = rawPropCommAnc !== null
+  const effectiveProposedCommAncSqm = hasCommAncillaryOverride
     ? roundTo(rawPropCommAnc, 2)
     : suggestedCommercialAncillarySqm;
 
-  const isProposedResAncillaryEdited = rawPropResAnc !== null && Math.abs(effectiveProposedResAncSqm - suggestedResidentialAncillarySqm) > 0.01;
-  const isProposedCommAncillaryEdited = rawPropCommAnc !== null && Math.abs(effectiveProposedCommAncSqm - suggestedCommercialAncillarySqm) > 0.01;
+  const resAncillaryBasisSqm = parseOptNum(statement.proposed_res_ancillary_basis_sqm);
+  const commAncillaryBasisSqm = parseOptNum(statement.proposed_comm_ancillary_basis_sqm);
+  const hasResAncillaryBasisDrift = hasResAncillaryOverride && resAncillaryBasisSqm !== null && Math.abs(suggestedResidentialAncillarySqm - resAncillaryBasisSqm) > 0.05;
+  const hasCommAncillaryBasisDrift = hasCommAncillaryOverride && commAncillaryBasisSqm !== null && Math.abs(suggestedCommercialAncillarySqm - commAncillaryBasisSqm) > 0.05;
+
+  const isProposedResAncillaryEdited = hasResAncillaryOverride;
+  const isProposedCommAncillaryEdited = hasCommAncillaryOverride;
   const isAnyProposedAncillaryEdited = isProposedResAncillaryEdited || isProposedCommAncillaryEdited;
 
   // 7. Floor-wise Distribution of Proposed FSI Area
@@ -1465,8 +1474,14 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     proposedTotalFsiSqm,
     suggestedResidentialAncillarySqm,
     suggestedCommercialAncillarySqm,
+    hasResAncillaryOverride,
+    hasCommAncillaryOverride,
     isProposedResAncillaryEdited,
     isProposedCommAncillaryEdited,
+    proposedResAncillaryBasisSqm: resAncillaryBasisSqm,
+    proposedCommAncillaryBasisSqm: commAncillaryBasisSqm,
+    hasResAncillaryBasisDrift,
+    hasCommAncillaryBasisDrift,
     proposedResidentialAncillarySqm,
     proposedCommercialAncillarySqm,
     totalProposedAncillarySqm,

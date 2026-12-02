@@ -933,19 +933,11 @@ export default function EmployeeDashboard() {
             </div>
           </div>
 
-          {/* Stats & Team Section */}
-          <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
-            <div className="xl:col-span-3 space-y-6">
-              <QuickStats 
-                salary={data?.salary_stats}
-                onCardClick={openBreakdown}
-              />
-              <TaskKanbanBoard />
-            </div>
-            <div className="xl:col-span-1 space-y-6">
-              <TeamAttendanceCompact records={data?.team_attendance || []} />
-            </div>
-          </div>
+          {/* Quick Stats */}
+          <QuickStats 
+            salary={data?.salary_stats}
+            onCardClick={openBreakdown}
+          />
 
           {/* Main Content: Kanban Boards */}
           <div className="space-y-8">
@@ -956,6 +948,16 @@ export default function EmployeeDashboard() {
                 <span className="text-[10px] px-2 py-0.5 bg-slate-100 text-slate-400 rounded-full font-bold">Live Status</span>
               </h2>
               <KanbanBoard kanban={data?.kanban} />
+            </div>
+          </div>
+
+          {/* Tasks & Team Section */}
+          <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
+            <div className="xl:col-span-3 space-y-6">
+              <TaskKanbanBoard />
+            </div>
+            <div className="xl:col-span-1 space-y-6">
+              <TeamAttendanceCompact records={data?.team_attendance || []} />
             </div>
           </div>
 

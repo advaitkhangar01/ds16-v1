@@ -225,7 +225,9 @@ export default function AreaStatementForm({
     onUpdateStatement({
       building_use: nextUse,
       primary_fsi_residential_pct: nextResPct,
-      primary_fsi_commercial_pct: nextCommPct
+      primary_fsi_commercial_pct: nextCommPct,
+      ...(nextUse === 'Residential' ? { proposed_commercial_ancillary_sqm: null, proposed_comm_ancillary_basis_sqm: null } : {}),
+      ...(nextUse === 'Commercial' ? { proposed_residential_ancillary_sqm: null, proposed_res_ancillary_basis_sqm: null } : {})
     }, true);
   };
 
@@ -655,14 +657,14 @@ export default function AreaStatementForm({
         </div>
       </div>
 
-      {/* 2. Authentic Excel Table 1: Area Statement (1..4, A..H) */}
+      {/* 2A. TABLE A — PERMISSIBLE AREA STATEMENT */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between">
+        <div className="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold tracking-wide uppercase">
-            Table 1 — Area Statement ({unitShort}) — Permissible vs Proposed
+            Table A — Permissible Area Statement ({unitShort})
           </h3>
           <span className="text-[11px] text-slate-300">
-            Unused Paid FSI / TDR is excluded from Section A &amp; Section B costs
+            System-derived maximum permissible development potential (read-only)
           </span>
         </div>
 
@@ -670,207 +672,217 @@ export default function AreaStatementForm({
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
-                <th className="py-2 px-3 text-center border-r border-slate-200 w-12">Sr.</th>
                 <th className="py-2 px-3 text-left border-r border-slate-200">Particulars</th>
-                <th className="py-2 px-3 text-left border-r border-slate-200">Allocation / Notes</th>
-                <th className="py-2 px-3 text-right border-r border-slate-200 w-24">Perm. Factor</th>
-                <th className="py-2 px-3 text-right border-r border-slate-200 w-36">Permissible ({unitShort})</th>
-                <th className="py-2 px-3 text-right border-r border-slate-200 w-36">Proposed ({unitShort})</th>
-                <th className="py-2 px-3 text-right w-24">Prop. Factor</th>
+                <th className="py-2 px-3 text-left border-r border-slate-200">Basis / Notes</th>
+                <th className="py-2 px-3 text-right border-r border-slate-200 w-28">Factor</th>
+                <th className="py-2 px-3 text-right w-40">Permissible Area ({unitShort})</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 font-mono">
               <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">1</td>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">
-                  <div className="flex items-center gap-1.5">
-                    <span>Area Of Plot</span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span>Area of Plot</span>
                     <span className="text-[9px] px-1 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
                       Inherited from Project
                     </span>
                   </div>
                 </td>
-                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Gross Plot Area</td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Project Plot Area</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.plotAreaSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right text-slate-400">—</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.plotAreaSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">2</td>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">As Per City Survey Record</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Independent PR record</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.citySurveyAreaSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right text-slate-400">—</td>
+                <td className="py-1.5 px-3 text-right text-slate-600">{formatArea(areaMetrics.citySurveyAreaSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">3</td>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">As per site</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Actual site measurement</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.siteAreaSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right text-slate-400">—</td>
+                <td className="py-1.5 px-3 text-right text-slate-600">{formatArea(areaMetrics.siteAreaSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">4</td>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Deductions For Proposed D.P.</td>
-                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Road / DP deduction</td>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Proposed DP Deductions</td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Configured deduction</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.dpDeductionsSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right text-slate-400">—</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.dpDeductionsSqm, unitDisplay, 3)}</td>
               </tr>
               <tr className="bg-slate-50 font-semibold">
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">A</td>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Plotable area (1 − 4)</td>
-                <td className="py-1.5 px-3 font-sans text-slate-500 font-normal border-r border-slate-200">Net Plotable Basis</td>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Net Plotable Area</td>
+                <td className="py-1.5 px-3 font-sans font-normal text-slate-500 border-r border-slate-200">Plot Area − DP Deductions</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.plotableAreaSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.plotableAreaSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right text-slate-400">—</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.plotableAreaSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">B</td>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Basic Permissible FSI</td>
-                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Base FSI of Net Plotable</td>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Basic FSI</td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Approved factor</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(statement.basic_fsi_factor ?? 1.1, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleFsiSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.proposedBasicFsiSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right">{formatNum(statement.basic_fsi_factor ?? 1.1, 3)}</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleFsiSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">C</td>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Paid FSI</td>
-                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
-                  {areaMetrics.isProposedPaidFsiEdited ? 'Architect edited' : 'Suggested'} (Rem: {formatNum(areaMetrics.remainingPaidFsiFactor, 3)})
-                </td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Permissible factor</td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(statement.paid_fsi_factor ?? 0.5, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissiblePaidFsiSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200 font-semibold text-emerald-800">{formatArea(areaMetrics.proposedPaidFsiSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right font-semibold text-emerald-800">{formatNum(areaMetrics.effectiveProposedPaidFsiFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissiblePaidFsiSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">D1</td>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Regular TDR</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
                   {areaMetrics.isGunthewari
                     ? `Ineligible (Gunthewari = 0; Road Reg ${formatNum(areaMetrics.regularTdrFactor, 3)})`
-                    : `Regular TDR (Rem: ${formatNum(areaMetrics.remainingRegularTdrFactor, 3)})`}
+                    : 'Eligible factor'}
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.eligibleRegularTdrFactor ?? areaMetrics.regularTdrFactor, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleRegularTdrSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.regularTdrSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right">{formatNum(areaMetrics.effectiveProposedRegularTdrFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleRegularTdrSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">D2</td>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Slum TDR</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
-                  {areaMetrics.isGunthewari
-                    ? `Gunthewari Slum only (Rem: ${formatNum(areaMetrics.remainingSlumTdrFactor, 3)})`
-                    : `Remaining balance (Rem: ${formatNum(areaMetrics.remainingSlumTdrFactor, 3)})`}
+                  {areaMetrics.isGunthewari ? 'Gunthewari Slum TDR only' : 'Eligible factor'}
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.eligibleSlumTdrFactor ?? areaMetrics.slumTdrFactor, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleSlumTdrSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.slumTdrSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right">{formatNum(areaMetrics.effectiveProposedSlumTdrFactor, 3)}</td>
-              </tr>
-              <tr className="bg-slate-50 font-semibold">
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">D</td>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Total Eligible TDR (D1 + D2)</td>
-                <td className="py-1.5 px-3 font-sans text-slate-500 font-normal border-r border-slate-200">
-                  Road Total {formatNum(areaMetrics.totalTdrFactor, 3)}{areaMetrics.isGunthewari ? ' (Gunthewari = Slum 50% only)' : ''}
-                </td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.eligibleTdrFactor ?? areaMetrics.totalTdrFactor, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleTdrSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.proposedTdrSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right">{formatNum(areaMetrics.totalProposedTdrFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleSlumTdrSqm, unitDisplay, 3)}</td>
               </tr>
               <tr className="bg-slate-100 font-bold">
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">E</td>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Primary FSI / Total Builtup Area (B+C+D)</td>
-                <td className="py-1.5 px-3 font-sans text-slate-600 font-normal border-r border-slate-200">Primary FSI Basis</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleTotalBuiltupSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.proposedTotalBuiltupSqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right text-slate-400">—</td>
-              </tr>
-              <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">F</td>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">TOTAL FSI Ratio (E / A)</td>
-                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Dimensionless ratio</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Total Permissible Primary FSI</td>
+                <td className="py-1.5 px-3 font-sans font-normal text-slate-600 border-r border-slate-200">
+                  Basic + Paid + Eligible TDR (Ratio: {formatNum(areaMetrics.permissibleTotalFsi, 3)})
+                </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.permissibleTotalFsi, 3)}</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleTotalBuiltupSqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Residential Ancillary Area</td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
+                  {Math.round(resAncPct * 100)}% of Permissible Res. Primary FSI ({formatNum(areaMetrics.primaryFsiResidentialPct ?? 100, 1)}% alloc)
+                </td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{Math.round(resAncPct * 100)}%</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleResidentialAncillarySqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Commercial Ancillary Area</td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
+                  {Math.round(commAncPct * 100)}% of Permissible Comm. Primary FSI ({formatNum(areaMetrics.primaryFsiCommercialPct ?? 0, 1)}% alloc)
+                </td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{Math.round(commAncPct * 100)}%</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleCommercialAncillarySqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr className="bg-slate-50 font-semibold">
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Total Permissible Ancillary Area</td>
+                <td className="py-1.5 px-3 font-sans font-normal text-slate-500 border-r border-slate-200">Residential + Commercial Permissible Ancillary</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleTotalAncillarySqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr className="bg-slate-900/5 font-bold border-t-2 border-slate-400">
+                <td className="py-2 px-3 font-sans border-r border-slate-200">Total Permissible P-Line</td>
+                <td className="py-2 px-3 font-sans font-normal text-slate-600 border-r border-slate-200">Total Permissible Primary FSI + Total Permissible Ancillary</td>
+                <td className="py-2 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
+                <td className="py-2 px-3 text-right text-slate-900">{formatArea(areaMetrics.permissiblePlineTotalSqm, unitDisplay, 3)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 2B. TABLE B — PROPOSED AREA STATEMENT */}
+      <div className="bg-white border border-emerald-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="bg-emerald-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold tracking-wide uppercase">
+            Table B — Proposed Area Statement ({unitShort})
+          </h3>
+          <span className="text-[11px] text-emerald-100">
+            Architect proposed consumption &amp; independently editable ancillary values (unused Paid FSI / TDR excluded from cost)
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="bg-emerald-50 text-slate-700 border-b border-emerald-200 text-[11px]">
+                <th className="py-2 px-3 text-left border-r border-slate-200">Particulars</th>
+                <th className="py-2 px-3 text-left border-r border-slate-200">Suggested / Status</th>
+                <th className="py-2 px-3 text-right border-r border-slate-200 w-28">Factor</th>
+                <th className="py-2 px-3 text-right w-48">Proposed Area ({unitShort})</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 font-mono">
+              <tr className="bg-slate-50 font-semibold">
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Net Plotable Area</td>
+                <td className="py-1.5 px-3 font-sans font-normal text-slate-500 border-r border-slate-200">Plot Area − DP Deductions</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.plotableAreaSqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Basic FSI Proposed</td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Base FSI of Net Plotable</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(statement.basic_fsi_factor ?? 1.1, 3)}</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.proposedBasicFsiSqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Paid FSI Proposed</td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
+                  {areaMetrics.isProposedPaidFsiEdited ? 'Architect edited' : 'Suggested'} (Rem: {formatNum(areaMetrics.remainingPaidFsiFactor, 3)})
+                </td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200 font-semibold text-emerald-800">{formatNum(areaMetrics.effectiveProposedPaidFsiFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right font-semibold text-emerald-800">{formatArea(areaMetrics.proposedPaidFsiSqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Regular TDR Proposed</td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
+                  {areaMetrics.isGunthewari ? 'Ineligible (Gunthewari = 0)' : `Effective (Rem: ${formatNum(areaMetrics.remainingRegularTdrFactor, 3)})`}
+                </td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.effectiveProposedRegularTdrFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.regularTdrSqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Slum TDR Proposed</td>
+                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
+                  Effective (Rem: {formatNum(areaMetrics.remainingSlumTdrFactor, 3)})
+                </td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.effectiveProposedSlumTdrFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.slumTdrSqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr className="bg-slate-100 font-bold">
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Total Proposed Primary FSI</td>
+                <td className="py-1.5 px-3 font-sans font-normal text-slate-600 border-r border-slate-200">
+                  Basic + Paid + Consumed TDR (Ratio: {formatNum(areaMetrics.proposedTotalFsi, 3)})
+                </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.proposedTotalFsi, 3)}</td>
-                <td className="py-1.5 px-3 text-right text-slate-400">—</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.proposedTotalBuiltupSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">G1</td>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">ANCILLARY — Comm. ({Math.round(commAncPct * 100)}%)</td>
-                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
-                  Comm. Primary Alloc: {formatNum(areaMetrics.primaryFsiCommercialPct ?? 0, 1)}%
-                  {areaMetrics.isProposedCommAncillaryEdited && (
-                    <span className="ml-1.5 text-[10px] text-amber-700 font-medium">
-                      (Sug: {formatArea(areaMetrics.suggestedCommercialAncillarySqm, unitDisplay, 2)})
-                    </span>
-                  )}
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span>Residential Ancillary Area</span>
+                    {areaMetrics.hasResAncillaryOverride && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-semibold">
+                        Override Active
+                      </span>
+                    )}
+                    {areaMetrics.hasResAncillaryBasisDrift && (
+                      <span
+                        title="Proposed Primary FSI or allocation changed after this override was saved"
+                        className="text-[9px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 font-semibold inline-flex items-center gap-0.5"
+                      >
+                        <AlertTriangle className="w-2.5 h-2.5" />
+                        Basis Drift
+                      </span>
+                    )}
+                  </div>
                 </td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum((areaMetrics.primaryFsiCommercialPct ?? 0) / 100, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleCommercialAncillarySqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">
-                  {canEdit && (areaMetrics.primaryFsiCommercialPct ?? 0) > 0 ? (
-                    <div className="inline-flex items-center gap-1 justify-end">
-                      <AreaUnitInput
-                        decimals={2}
-                        valueSqm={
-                          statement.proposed_commercial_ancillary_sqm !== null && statement.proposed_commercial_ancillary_sqm !== undefined
-                            ? statement.proposed_commercial_ancillary_sqm
-                            : areaMetrics.proposedCommercialAncillarySqm
-                        }
-                        unitDisplay={unitDisplay}
-                        className={`w-24 px-1.5 py-0.5 text-right text-xs border rounded font-mono ${
-                          areaMetrics.isProposedCommAncillaryEdited
-                            ? 'bg-amber-50 border-amber-400 font-semibold text-amber-900'
-                            : 'bg-white border-slate-300'
-                        }`}
-                        onChangeSqm={(sqm) => onUpdateStatement({ proposed_commercial_ancillary_sqm: sqm })}
-                      />
-                      {areaMetrics.isProposedCommAncillaryEdited && (
-                        <button
-                          type="button"
-                          title="Reset Commercial Ancillary to calculated"
-                          onClick={() => onUpdateStatement({ proposed_commercial_ancillary_sqm: null }, true)}
-                          className="text-amber-700 hover:text-amber-950"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    formatArea(areaMetrics.proposedCommercialAncillarySqm, unitDisplay, 3)
-                  )}
+                <td className="py-1.5 px-3 font-sans text-slate-600 border-r border-slate-200">
+                  Suggested ({Math.round(resAncPct * 100)}% of Proposed Res):{' '}
+                  <span className="font-mono font-semibold text-slate-800">
+                    {formatArea(areaMetrics.suggestedResidentialAncillarySqm, unitDisplay, 2)}
+                  </span>
                 </td>
-                <td className="py-1.5 px-3 text-right">{formatNum((areaMetrics.primaryFsiCommercialPct ?? 0) / 100, 3)}</td>
-              </tr>
-              <tr>
-                <td className="py-1.5 px-3 text-center font-sans border-r border-slate-200">G2</td>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">ANCILLARY — Residential ({Math.round(resAncPct * 100)}%)</td>
-                <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
-                  Res. Primary Alloc: {formatNum(areaMetrics.primaryFsiResidentialPct ?? 100, 1)}%
-                  {areaMetrics.isProposedResAncillaryEdited && (
-                    <span className="ml-1.5 text-[10px] text-amber-700 font-medium">
-                      (Sug: {formatArea(areaMetrics.suggestedResidentialAncillarySqm, unitDisplay, 2)})
-                    </span>
-                  )}
-                </td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum((areaMetrics.primaryFsiResidentialPct ?? 100) / 100, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleResidentialAncillarySqm, unitDisplay, 3)}</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{Math.round(resAncPct * 100)}% sug.</td>
+                <td className="py-1.5 px-3 text-right">
                   {canEdit && (areaMetrics.primaryFsiResidentialPct ?? 100) > 0 ? (
-                    <div className="inline-flex items-center gap-1 justify-end">
+                    <div className="inline-flex items-center gap-1.5 justify-end">
                       <AreaUnitInput
                         decimals={2}
                         valueSqm={
@@ -879,21 +891,33 @@ export default function AreaStatementForm({
                             : areaMetrics.proposedResidentialAncillarySqm
                         }
                         unitDisplay={unitDisplay}
-                        className={`w-24 px-1.5 py-0.5 text-right text-xs border rounded font-mono ${
-                          areaMetrics.isProposedResAncillaryEdited
+                        className={`w-28 px-2 py-1 text-right text-xs border rounded font-mono ${
+                          areaMetrics.hasResAncillaryOverride
                             ? 'bg-amber-50 border-amber-400 font-semibold text-amber-900'
                             : 'bg-white border-slate-300'
                         }`}
-                        onChangeSqm={(sqm) => onUpdateStatement({ proposed_residential_ancillary_sqm: sqm })}
+                        onChangeSqm={(sqm) =>
+                          onUpdateStatement({
+                            proposed_residential_ancillary_sqm: sqm,
+                            ...(statement.proposed_res_ancillary_basis_sqm === null || statement.proposed_res_ancillary_basis_sqm === undefined
+                              ? { proposed_res_ancillary_basis_sqm: areaMetrics.suggestedResidentialAncillarySqm }
+                              : {})
+                          })
+                        }
                       />
-                      {areaMetrics.isProposedResAncillaryEdited && (
+                      {areaMetrics.hasResAncillaryOverride && (
                         <button
                           type="button"
-                          title="Reset Residential Ancillary to calculated"
-                          onClick={() => onUpdateStatement({ proposed_residential_ancillary_sqm: null }, true)}
-                          className="text-amber-700 hover:text-amber-950"
+                          title="Reset Residential Ancillary to calculated suggestion"
+                          onClick={() =>
+                            onUpdateStatement(
+                              { proposed_residential_ancillary_sqm: null, proposed_res_ancillary_basis_sqm: null },
+                              true
+                            )
+                          }
+                          className="text-amber-700 hover:text-amber-950 p-0.5"
                         >
-                          <RotateCcw className="w-3 h-3" />
+                          <RotateCcw className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
@@ -901,28 +925,94 @@ export default function AreaStatementForm({
                     formatArea(areaMetrics.proposedResidentialAncillarySqm, unitDisplay, 3)
                   )}
                 </td>
-                <td className="py-1.5 px-3 text-right">{formatNum((areaMetrics.primaryFsiResidentialPct ?? 100) / 100, 3)}</td>
               </tr>
-              <tr className="bg-emerald-50 font-bold border-t-2 border-slate-400">
-                <td className="py-2 px-3 text-center font-sans border-r border-slate-200">H</td>
-                <td className="py-2 px-3 font-sans border-r border-slate-200">Total P-Line Area (E + G1 + G2)</td>
+              <tr>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span>Commercial Ancillary Area</span>
+                    {areaMetrics.hasCommAncillaryOverride && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-semibold">
+                        Override Active
+                      </span>
+                    )}
+                    {areaMetrics.hasCommAncillaryBasisDrift && (
+                      <span
+                        title="Proposed Primary FSI or allocation changed after this override was saved"
+                        className="text-[9px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 font-semibold inline-flex items-center gap-0.5"
+                      >
+                        <AlertTriangle className="w-2.5 h-2.5" />
+                        Basis Drift
+                      </span>
+                    )}
+                  </div>
+                </td>
+                <td className="py-1.5 px-3 font-sans text-slate-600 border-r border-slate-200">
+                  Suggested ({Math.round(commAncPct * 100)}% of Proposed Comm):{' '}
+                  <span className="font-mono font-semibold text-slate-800">
+                    {formatArea(areaMetrics.suggestedCommercialAncillarySqm, unitDisplay, 2)}
+                  </span>
+                </td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{Math.round(commAncPct * 100)}% sug.</td>
+                <td className="py-1.5 px-3 text-right">
+                  {canEdit && (areaMetrics.primaryFsiCommercialPct ?? 0) > 0 ? (
+                    <div className="inline-flex items-center gap-1.5 justify-end">
+                      <AreaUnitInput
+                        decimals={2}
+                        valueSqm={
+                          statement.proposed_commercial_ancillary_sqm !== null && statement.proposed_commercial_ancillary_sqm !== undefined
+                            ? statement.proposed_commercial_ancillary_sqm
+                            : areaMetrics.proposedCommercialAncillarySqm
+                        }
+                        unitDisplay={unitDisplay}
+                        className={`w-28 px-2 py-1 text-right text-xs border rounded font-mono ${
+                          areaMetrics.hasCommAncillaryOverride
+                            ? 'bg-amber-50 border-amber-400 font-semibold text-amber-900'
+                            : 'bg-white border-slate-300'
+                        }`}
+                        onChangeSqm={(sqm) =>
+                          onUpdateStatement({
+                            proposed_commercial_ancillary_sqm: sqm,
+                            ...(statement.proposed_comm_ancillary_basis_sqm === null || statement.proposed_comm_ancillary_basis_sqm === undefined
+                              ? { proposed_comm_ancillary_basis_sqm: areaMetrics.suggestedCommercialAncillarySqm }
+                              : {})
+                          })
+                        }
+                      />
+                      {areaMetrics.hasCommAncillaryOverride && (
+                        <button
+                          type="button"
+                          title="Reset Commercial Ancillary to calculated suggestion"
+                          onClick={() =>
+                            onUpdateStatement(
+                              { proposed_commercial_ancillary_sqm: null, proposed_comm_ancillary_basis_sqm: null },
+                              true
+                            )
+                          }
+                          className="text-amber-700 hover:text-amber-950 p-0.5"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    formatArea(areaMetrics.proposedCommercialAncillarySqm, unitDisplay, 3)
+                  )}
+                </td>
+              </tr>
+              <tr className="bg-slate-50 font-semibold">
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Total Proposed Ancillary Area</td>
+                <td className="py-1.5 px-3 font-sans font-normal text-slate-500 border-r border-slate-200">Effective Res + Effective Comm Ancillary</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
+                <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.totalProposedAncillarySqm, unitDisplay, 3)}</td>
+              </tr>
+              <tr className="bg-emerald-50 font-bold border-t-2 border-emerald-400">
+                <td className="py-2 px-3 font-sans border-r border-slate-200">Total Proposed P-Line</td>
                 <td className="py-2 px-3 font-sans font-normal text-emerald-900 border-r border-slate-200">
                   {areaMetrics.isProposedPlineOverridden
                     ? 'Manual Total P-Line Override active'
-                    : 'Permissible vs Proposed Potential'}
+                    : 'Total Proposed Primary FSI + Total Proposed Ancillary'}
                 </td>
-                <td className="py-2 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
-                <td className="py-2 px-3 text-right border-r border-slate-200 text-slate-900">{formatArea(areaMetrics.permissiblePlineTotalSqm, unitDisplay, 3)}</td>
-                <td className="py-2 px-3 text-right border-r border-slate-200 text-emerald-900">
-                  {formatArea(
-                    areaMetrics.isProposedPlineOverridden
-                      ? areaMetrics.effectiveProposedPlineSqm
-                      : (areaMetrics.proposedPlineTotalSqm ?? areaMetrics.effectiveProposedPlineSqm),
-                    unitDisplay,
-                    3
-                  )}
-                </td>
-                <td className="py-2 px-3 text-right font-sans">
+                <td className="py-2 px-3 text-right border-r border-slate-200 font-sans">
                   {canEdit && (
                     areaMetrics.isProposedPlineOverridden ? (
                       <button
@@ -935,7 +1025,7 @@ export default function AreaStatementForm({
                         }
                         className="text-[10px] text-rose-700 underline hover:text-rose-900"
                       >
-                        Reset H
+                        Reset Override
                       </button>
                     ) : (
                       <button
@@ -948,18 +1038,27 @@ export default function AreaStatementForm({
                         }
                         className="text-[10px] text-slate-600 underline hover:text-slate-900"
                       >
-                        Override
+                        Override P-Line
                       </button>
                     )
+                  )}
+                </td>
+                <td className="py-2 px-3 text-right text-emerald-900">
+                  {formatArea(
+                    areaMetrics.isProposedPlineOverridden
+                      ? areaMetrics.effectiveProposedPlineSqm
+                      : (areaMetrics.table1ProposedPlineTotalSqm ?? areaMetrics.effectiveProposedPlineSqm),
+                    unitDisplay,
+                    3
                   )}
                 </td>
               </tr>
               {statement.is_proposed_pline_overridden && (
                 <tr className="bg-amber-50/70">
-                  <td colSpan={5} className="py-1.5 px-3 text-right font-sans text-[11px] font-semibold text-amber-900 border-r border-slate-200">
-                    Manual Proposed Total P-Line Override ({unitShort}):
+                  <td colSpan={3} className="py-1.5 px-3 text-right font-sans text-[11px] font-semibold text-amber-900 border-r border-slate-200">
+                    Manual Proposed Total P-Line Override ({unitShort}) — Calc: {formatArea(areaMetrics.calculatedProposedPlineSqm, unitDisplay, 2)}:
                   </td>
-                  <td className="py-1.5 px-3 text-right border-r border-slate-200">
+                  <td className="py-1.5 px-3 text-right">
                     <AreaUnitInput
                       valueSqm={statement.total_proposed_pline_override_sqm}
                       unitDisplay={unitDisplay}
@@ -967,9 +1066,6 @@ export default function AreaStatementForm({
                       className={tblInputCls}
                       onChangeSqm={(sqm) => onUpdateStatement({ total_proposed_pline_override_sqm: sqm })}
                     />
-                  </td>
-                  <td className="py-1.5 px-3 text-[10px] font-sans text-amber-800">
-                    Calc: {formatArea(areaMetrics.calculatedProposedPlineSqm, unitDisplay, 2)}
                   </td>
                 </tr>
               )}
