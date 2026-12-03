@@ -17,11 +17,11 @@ export const ROAD_WIDTH_TOTAL_TDR_MAP = {
 };
 
 export const ROAD_WIDTH_TDR_MAP = {
-  9: { regular: 0.20, slum: 0.20, gunthewari: 0.20 },
-  12: { regular: 0.325, slum: 0.325, gunthewari: 0.325 },
-  15: { regular: 0.40, slum: 0.40, gunthewari: 0.40 },
-  18: { regular: 0.45, slum: 0.45, gunthewari: 0.45 },
-  24: { regular: 0.55, slum: 0.55, gunthewari: 0.55 }
+  9: { regular: 0.20, slum: 0.20, gunthewari: 0.20, gunthewari_regular: 0.10, gunthewari_slum: 0.10 },
+  12: { regular: 0.325, slum: 0.325, gunthewari: 0.325, gunthewari_regular: 0.1625, gunthewari_slum: 0.1625 },
+  15: { regular: 0.40, slum: 0.40, gunthewari: 0.40, gunthewari_regular: 0.20, gunthewari_slum: 0.20 },
+  18: { regular: 0.45, slum: 0.45, gunthewari: 0.45, gunthewari_regular: 0.225, gunthewari_slum: 0.225 },
+  24: { regular: 0.55, slum: 0.55, gunthewari: 0.55, gunthewari_regular: 0.275, gunthewari_slum: 0.275 }
 };
 
 /**
@@ -94,12 +94,14 @@ export function formatINR(val, decimals = 2) {
 /**
  * UI display helper for TDR split hints before backend /preview resolves.
  * Preserves underlying Road-Width 50/50 split even when Gunthewari eligibility is active
- * (Gunthewari eligibility uses Slum TDR only = 50% of Road Total TDR, Reg = 0).
+ * (Gunthewari eligibility = 50% of Road Total TDR, split equally into 25% Regular + 25% Slum).
  */
 export function deriveTdrSplit(totalTdrFactor, requestedRegularTdr = null, isGunthewari = false) {
   const round4 = (v) => Math.round((v + Number.EPSILON) * 10000) / 10000;
   const total = Math.max(0, round4(parseFloat(totalTdrFactor) || 0));
   const half = round4(total / 2);
+  const gunthReg = round4(half * 0.5);
+  const gunthSlum = round4(half - gunthReg);
 
   const defaultRegular = half;
   const defaultSlum = round4(total - defaultRegular);
@@ -144,8 +146,8 @@ export function deriveTdrSplit(totalTdrFactor, requestedRegularTdr = null, isGun
     slumTdrFactor: defaultSlum,
     defaultRegularTdrFactor: defaultRegular,
     defaultSlumTdrFactor: defaultSlum,
-    eligibleRegularTdrFactor: isGunthewari ? 0 : defaultRegular,
-    eligibleSlumTdrFactor: isGunthewari ? half : defaultSlum,
+    eligibleRegularTdrFactor: isGunthewari ? gunthReg : defaultRegular,
+    eligibleSlumTdrFactor: isGunthewari ? gunthSlum : defaultSlum,
     eligibleTotalTdrFactor: isGunthewari ? half : total,
     isRegularTdrOverridden: false,
     isSplitValid: true,

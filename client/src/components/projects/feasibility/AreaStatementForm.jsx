@@ -193,7 +193,7 @@ export default function AreaStatementForm({
     if (!canEdit) return;
     onUpdateStatement({
       is_gunthewari: gunth,
-      proposed_regular_tdr_factor: gunth ? 0 : null,
+      proposed_regular_tdr_factor: null,
       proposed_slum_tdr_factor: null
     }, true);
   };
@@ -213,7 +213,7 @@ export default function AreaStatementForm({
       tdr_factor: total,
       is_regular_tdr_overridden: false,
       reset_regular_tdr: true,
-      proposed_regular_tdr_factor: isGunthewari ? 0 : null,
+      proposed_regular_tdr_factor: null,
       proposed_slum_tdr_factor: null
     }, true);
   };
@@ -233,7 +233,7 @@ export default function AreaStatementForm({
 
   // Regular TDR editable only on Regular plots within road-width Total TDR; Slum = Total - Regular
   const handlePermRegTdrChange = (val) => {
-    if (!canEdit || isGunthewari) return { ok: false, error: 'Regular TDR is locked for Gunthewari plots.' };
+    if (!canEdit || isGunthewari) return { ok: false, error: 'Gunthewari plots use fixed 50% TDR (25% Regular + 25% Slum); manual split override is disabled.' };
     if (!roadWidth || ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth] === undefined) {
       return { ok: false, error: 'Select an Abutting Road Width (9m–24m) before editing Regular TDR.' };
     }
@@ -383,7 +383,7 @@ export default function AreaStatementForm({
               className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-900"
             >
               <option value="regular">Regular Development (Regular + Slum TDR)</option>
-              <option value="gunthewari">Gunthewari Plot (Slum TDR Only)</option>
+              <option value="gunthewari">Gunthewari Plot (50% TDR: 25% Reg + 25% Slum)</option>
             </select>
           </div>
 
@@ -398,7 +398,7 @@ export default function AreaStatementForm({
               {!roadWidth && <option value="">Select Road Width (9m–24m)</option>}
               {ROAD_WIDTHS.map((w) => (
                 <option key={w} value={w}>
-                  {w} m ({isGunthewari ? `Road ${ROAD_WIDTH_TOTAL_TDR_MAP[w].toFixed(2)} → Elig. Slum ${ROAD_WIDTH_TDR_MAP[w].gunthewari}` : `Total ${ROAD_WIDTH_TOTAL_TDR_MAP[w].toFixed(2)}`})
+                  {w} m ({isGunthewari ? `Road ${ROAD_WIDTH_TOTAL_TDR_MAP[w].toFixed(2)} → Elig. ${ROAD_WIDTH_TDR_MAP[w].gunthewari} (25%+25%)` : `Total ${ROAD_WIDTH_TOTAL_TDR_MAP[w].toFixed(2)}`})
                 </option>
               ))}
             </select>
@@ -459,8 +459,8 @@ export default function AreaStatementForm({
             <div className="flex items-end pb-1">
               {isGunthewari ? (
                 <div className="w-full text-[11px] bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 shrink-0" />
-                  <span>Gunthewari: Regular eligibility = 0 (Slum TDR = 50% of Road TDR).</span>
+                  <Info className="w-3.5 h-3.5 shrink-0" />
+                  <span>Gunthewari: 50% of Road Total TDR (25% Regular + 25% Slum).</span>
                 </div>
               ) : (
                 <div className="w-full text-[11px] bg-slate-50 border border-slate-200 text-slate-600 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
@@ -519,7 +519,7 @@ export default function AreaStatementForm({
               </div>
               <div>
                 <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                  Road Split Reg TDR {isGunthewari && '(Elig. 0)'}
+                  Road Split Reg TDR {isGunthewari && '(25% Elig.)'}
                 </label>
                 <PlainDecimalInput
                   decimals={3}
@@ -549,7 +549,7 @@ export default function AreaStatementForm({
                 {' · '}Total <strong className="text-slate-900">{formatNum(areaMetrics.eligibleTdrFactor ?? areaMetrics.totalTdrFactor, 3)}</strong>
               </span>
               {isGunthewari && (
-                <span className="text-amber-800 font-sans font-semibold">Gunthewari: Slum TDR only (50% of Road Total)</span>
+                <span className="text-amber-800 font-sans font-semibold">Gunthewari: 50% TDR (25% Reg + 25% Slum)</span>
               )}
             </div>
           </div>
@@ -567,7 +567,7 @@ export default function AreaStatementForm({
                     onUpdateStatement(
                       {
                         proposed_paid_fsi_factor: null,
-                        proposed_regular_tdr_factor: isGunthewari ? 0 : null,
+                        proposed_regular_tdr_factor: null,
                         proposed_slum_tdr_factor: null,
                         proposed_tdr_factor: null
                       },
@@ -606,19 +606,17 @@ export default function AreaStatementForm({
                 <label className="block text-[10px] font-semibold text-slate-700 mb-0.5">
                   Prop. Regular TDR{' '}
                   <span className="text-[9px] text-slate-500">
-                    ({isGunthewari ? 'Elig. Locked 0' : `Sug ${Number(areaMetrics.suggestedRegularTdrFactor ?? 0).toFixed(3)}`})
+                    ({areaMetrics.isProposedTdrEdited ? `Edited · Sug ${Number(areaMetrics.suggestedRegularTdrFactor ?? 0).toFixed(3)}` : `Sug ${Number(areaMetrics.suggestedRegularTdrFactor ?? 0).toFixed(3)}`})
                   </span>
                 </label>
                 <PlainDecimalInput
                   decimals={3}
                   nullable
-                  disabled={!canEdit || isGunthewari}
+                  disabled={!canEdit}
                   value={
-                    isGunthewari
-                      ? 0
-                      : (statement.proposed_regular_tdr_factor !== null && statement.proposed_regular_tdr_factor !== undefined
-                          ? statement.proposed_regular_tdr_factor
-                          : areaMetrics.effectiveProposedRegularTdrFactor)
+                    statement.proposed_regular_tdr_factor !== null && statement.proposed_regular_tdr_factor !== undefined
+                      ? statement.proposed_regular_tdr_factor
+                      : areaMetrics.effectiveProposedRegularTdrFactor
                   }
                   className={inputCls}
                   onChangeValue={(v) => onUpdateStatement({ proposed_regular_tdr_factor: v })}
@@ -732,7 +730,7 @@ export default function AreaStatementForm({
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Regular TDR</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
                   {areaMetrics.isGunthewari
-                    ? `Ineligible (Gunthewari = 0; Road Reg ${formatNum(areaMetrics.regularTdrFactor, 3)})`
+                    ? 'Gunthewari Regular TDR (25% of Total)'
                     : 'Eligible factor'}
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.eligibleRegularTdrFactor ?? areaMetrics.regularTdrFactor, 3)}</td>
@@ -741,7 +739,7 @@ export default function AreaStatementForm({
               <tr>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Slum TDR</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
-                  {areaMetrics.isGunthewari ? 'Gunthewari Slum TDR only' : 'Eligible factor'}
+                  {areaMetrics.isGunthewari ? 'Gunthewari Slum TDR (25% of Total)' : 'Eligible factor'}
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.eligibleSlumTdrFactor ?? areaMetrics.slumTdrFactor, 3)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleSlumTdrSqm, unitDisplay, 3)}</td>
@@ -832,7 +830,7 @@ export default function AreaStatementForm({
               <tr>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Regular TDR Proposed</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
-                  {areaMetrics.isGunthewari ? 'Ineligible (Gunthewari = 0)' : `Effective (Rem: ${formatNum(areaMetrics.remainingRegularTdrFactor, 3)})`}
+                  {`Effective (Rem: ${formatNum(areaMetrics.remainingRegularTdrFactor, 3)})`}
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.effectiveProposedRegularTdrFactor, 3)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.regularTdrSqm, unitDisplay, 3)}</td>
@@ -1085,16 +1083,34 @@ export default function AreaStatementForm({
               Floors synchronized from Central Building Configuration ({areaMetrics.applicableHabitableFloorsCount || 0} habitable floors)
             </p>
           </div>
-          {canEdit && (
-            <button
-              type="button"
-              onClick={onReconcileFloors}
-              className="px-2.5 py-1 text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-white rounded border border-white/20 flex items-center gap-1"
-            >
-              <RefreshCw className="w-3 h-3" />
-              <span>Sync From Building Config</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-[11px] bg-white/10 px-2.5 py-1 rounded border border-white/20">
+              <span className="text-slate-200 font-semibold">Lobby Area %:</span>
+              <PlainDecimalInput
+                decimals={2}
+                disabled={!canEdit}
+                value={statement.lobby_area_pct ?? areaMetrics.lobbyAreaPct ?? 15}
+                className="w-14 px-1.5 py-0.5 text-right text-xs bg-white text-slate-900 border border-slate-300 rounded font-mono disabled:bg-slate-200"
+                onChangeValue={(v) => {
+                  if (v < 0 || v > 100) {
+                    return { ok: false, error: 'Lobby Area Percentage must be between 0 and 100.' };
+                  }
+                  return onUpdateStatement({ lobby_area_pct: v });
+                }}
+              />
+              <span className="text-slate-300">%</span>
+            </label>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={onReconcileFloors}
+                className="px-2.5 py-1 text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-white rounded border border-white/20 flex items-center gap-1"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Sync From Building Config</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {areaMetrics.isPlineInconsistent && areaMetrics.plineInconsistencyMessage && (
@@ -1127,6 +1143,7 @@ export default function AreaStatementForm({
                 floors.map((fl) => {
                   const ev = evalById.get(fl.id) || fl;
                   const isParking = isParkingOnlyFloor(fl) || Boolean(ev.is_parking);
+                  const isGroundParking = Boolean(ev.is_ground_parking);
                   const isHabitable = !isParking && (ev.is_habitable !== undefined ? ev.is_habitable : (fl.floor_type !== 'parking' && fl.floor_type !== 'terrace' && fl.floor_type !== 'service'));
                   const isHeightContrib =
                     ev.contributes_to_height !== undefined
@@ -1150,14 +1167,14 @@ export default function AreaStatementForm({
                         <div className="inline-flex items-center gap-1 justify-center">
                           <PlainDecimalInput
                             decimals={2}
-                            disabled={!canEdit}
-                            value={fl.height_meters ?? 0}
+                            disabled={!canEdit || isGroundParking}
+                            value={isGroundParking ? 0 : (fl.height_meters ?? 0)}
                             className="w-20 px-1.5 py-0.5 text-center text-xs bg-white border border-slate-300 rounded font-mono disabled:bg-slate-100"
                             onChangeValue={(v) => onUpdateFloor(fl.id, { height_meters: v })}
                           />
                           {!isHeightContrib && (
                             <span
-                              title="Basements and roof terrace are excluded from building height H (Margin H/5)"
+                              title={isGroundParking ? 'Ground Parking / Stilt Parking: 0.00 m height, excluded from Building Height H' : 'Basements and roof terrace are excluded from building height H (Margin H/5)'}
                               className="text-[9px] font-sans px-1 py-0.5 rounded bg-slate-200 text-slate-600"
                             >
                               Excl. H
@@ -1217,10 +1234,18 @@ export default function AreaStatementForm({
                           ) : (
                             <span className="text-slate-400">0.00</span>
                           )}
+                          {isHabitable && fl.is_lobby_overridden && ev.is_lobby_basis_drift && (
+                            <span
+                              title={`Lobby basis drifted: Calculated is now ${Number(ev.calculated_lobby_sqm ?? 0).toFixed(2)} m² (was ${Number(ev.lobby_basis_sqm ?? 0).toFixed(2)} m²)`}
+                              className="text-[9px] font-sans px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300"
+                            >
+                              Drift
+                            </span>
+                          )}
                           {isHabitable && fl.is_lobby_overridden && canEdit && (
                             <button
                               type="button"
-                              title="Reset manual Lobby override to 15%"
+                              title={`Reset manual Lobby override to ${Number(areaMetrics.lobbyAreaPct ?? 15).toFixed(1)}%`}
                               onClick={() => onUpdateFloor(fl.id, { is_lobby_overridden: false }, true)}
                               className="text-amber-700 hover:text-amber-950"
                             >

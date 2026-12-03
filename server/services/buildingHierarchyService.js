@@ -51,14 +51,14 @@ function generateStandardFloorHierarchy(config = {}) {
     });
   }
 
-  // 2. Ground / Stilt floor
+  // 2. Ground / Stilt floor (Parking/Stilt Parking has 0.00m height; Habitable Ground Floor retains 3.00m/3.60m)
   floors.push({
     floor_key: 'ground_floor',
     floor_name: isGroundHabitable ? 'Ground Floor' : 'Stilt Parking',
     floor_order: order++,
     floor_type: isGroundHabitable ? 'habitable' : 'parking',
     usage_type: isGroundHabitable ? defaultUsage : 'Parking',
-    height_meters: isGroundHabitable && defaultUsage === 'Commercial' ? 3.60 : 3.00,
+    height_meters: isGroundHabitable ? (defaultUsage === 'Commercial' ? 3.60 : 3.00) : 0.00,
     no_of_units: isGroundHabitable ? 1 : 0,
     is_habitable: isGroundHabitable
   });

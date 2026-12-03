@@ -1015,8 +1015,8 @@ describe('Project Timeline & Area & Financial Feasibility Module Tests', () => {
       expect(parseFloat(validRes.body.statement.total_tdr_factor)).toBe(0.65);
       expect(parseFloat(validRes.body.statement.regular_tdr_factor)).toBe(0.325);
       expect(parseFloat(validRes.body.statement.slum_tdr_factor)).toBe(0.325);
-      expect(validRes.body.areaMetrics.eligibleRegularTdrFactor).toBe(0);
-      expect(validRes.body.areaMetrics.eligibleSlumTdrFactor).toBe(0.325);
+      expect(validRes.body.areaMetrics.eligibleRegularTdrFactor).toBe(0.1625);
+      expect(validRes.body.areaMetrics.eligibleSlumTdrFactor).toBe(0.1625);
       expect(validRes.body.areaMetrics.eligibleTdrFactor).toBe(0.325);
 
       // Valid width 24m without Gunthewari (Regular: Total 1.10 split 50/50 -> 0.55 + 0.55)

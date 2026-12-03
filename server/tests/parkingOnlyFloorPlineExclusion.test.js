@@ -184,12 +184,12 @@ describe('DS16 Parking-Only Floor P-Line Exclusion Business Rule', () => {
       expect(metrics.weightedAverageAreaPerUnitSqm).toBeCloseTo(expectedWeightedAvg, 4);
     });
 
-    test('Building height H correctly includes Stilt & Upper Parking but excludes subterranean Basement & Terrace', () => {
+    test('Building height H excludes Ground Stilt Parking, Basement & Terrace while including Upper Parking and habitable floors', () => {
       const metrics = calculateAreaMetrics(statement, buildingFloors);
-      // Stilt (3m) + Upper Parking (3m) + 4 habitable floors (4*3m = 12m) = 18m
-      // Basements (0m) and Terrace (0m) excluded
-      expect(metrics.totalHeightMeters).toBe(18.00);
-      expect(metrics.marginHBy5Meters).toBeCloseTo(18.00 / 5, 2);
+      // Stilt Parking (0m) + Upper Parking (3m) + 4 habitable floors (4*3m = 12m) = 15m
+      // Ground Stilt Parking (0m), Basements (0m) and Terrace (0m) excluded
+      expect(metrics.totalHeightMeters).toBe(15.00);
+      expect(metrics.marginHBy5Meters).toBeCloseTo(15.00 / 5, 2);
     });
   });
 

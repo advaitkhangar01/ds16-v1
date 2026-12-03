@@ -90,15 +90,29 @@ function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFlo
     }
   }
 
+  const lobbyAreaPct = numOrNull(stmt.lobby_area_pct);
+  if (lobbyAreaPct !== null && (lobbyAreaPct < 0 || lobbyAreaPct > 100)) {
+    return 'Lobby Area Percentage must be between 0% and 100%.';
+  }
+
   if (isGunth) {
-    if (propReg !== null && propReg > 0.0001) {
-      return 'Proposed Regular TDR cannot exceed 0 for Gunthewari plots (Regular TDR eligibility = 0).';
-    }
-    const maxGunthSlum = rw !== null && ROAD_WIDTH_TDR_MAP[rw]
+    const maxGunthTotal = rw !== null && ROAD_WIDTH_TDR_MAP[rw]
       ? ROAD_WIDTH_TDR_MAP[rw].gunthewari
-      : (numOrNull(stmt.slum_tdr_factor) ?? 0);
+      : ((numOrNull(stmt.total_tdr_factor) ?? 0) * 0.5);
+    const maxGunthReg = rw !== null && ROAD_WIDTH_TDR_MAP[rw]
+      ? ROAD_WIDTH_TDR_MAP[rw].gunthewari_regular
+      : Math.round(maxGunthTotal * 0.5 * 10000) / 10000;
+    const maxGunthSlum = rw !== null && ROAD_WIDTH_TDR_MAP[rw]
+      ? ROAD_WIDTH_TDR_MAP[rw].gunthewari_slum
+      : Math.round((maxGunthTotal - maxGunthReg) * 10000) / 10000;
+    if (propReg !== null && propReg > maxGunthReg + 0.0001) {
+      return `Proposed Regular TDR (${propReg}) cannot exceed Gunthewari Regular TDR eligibility (${maxGunthReg}).`;
+    }
     if (propSlum !== null && propSlum > maxGunthSlum + 0.0001) {
       return `Proposed Slum TDR (${propSlum}) cannot exceed Gunthewari Slum TDR eligibility (${maxGunthSlum}).`;
+    }
+    if ((propReg ?? 0) + (propSlum ?? 0) > maxGunthTotal + 0.0001) {
+      return `Combined Proposed TDR (${((propReg ?? 0) + (propSlum ?? 0)).toFixed(3)}) cannot exceed Gunthewari Eligible TDR (${maxGunthTotal}).`;
     }
   } else if (rw !== null && ROAD_WIDTH_TOTAL_TDR_MAP[rw] !== undefined) {
     const roadTotal = ROAD_WIDTH_TOTAL_TDR_MAP[rw];
@@ -179,6 +193,9 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
   const [salableUnits, setSalableUnits] = useState([]);
   const [areaMetrics, setAreaMetrics] = useState({});
   const [financialMetrics, setFinancialMetrics] = useState({});
+  const [redevelopmentPlots, setRedevelopmentPlots] = useState([]);
+  const [redevelopmentSummary, setRedevelopmentSummary] = useState({});
+  const [availableLinkProjects, setAvailableLinkProjects] = useState([]);
 
   const [unitDisplay, setUnitDisplay] = useState('sq_m');
   const [isDirty, setIsDirty] = useState(false);
@@ -255,6 +272,14 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       setSalableUnits(data.salableUnits || []);
       setAreaMetrics(data.areaMetrics || {});
       setFinancialMetrics(data.financialMetrics || {});
+      setRedevelopmentPlots(data.redevelopmentPlots || []);
+      setRedevelopmentSummary(data.redevelopmentSummary || {});
+      try {
+        const redevRes = await api.get(`/projects/${projectId}/feasibility/redevelopment-plots`);
+        if (isMountedRef.current && redevRes.data) {
+          setAvailableLinkProjects(redevRes.data.availableLinkProjects || []);
+        }
+      } catch (_) {}
       setUnitDisplay(data.statement?.unit_display === 'sq_ft' ? 'sq_ft' : 'sq_m');
       setIsDirty(false);
       setDirtyModules({ area: false, floors: false, financial: false, statutoryIds: new Set() });
@@ -288,6 +313,8 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       const data = res.data || {};
       if (data.areaMetrics) setAreaMetrics(data.areaMetrics);
       if (data.financialMetrics) setFinancialMetrics(data.financialMetrics);
+      if (data.redevelopmentPlots) setRedevelopmentPlots(data.redevelopmentPlots);
+      if (data.redevelopmentSummary) setRedevelopmentSummary(data.redevelopmentSummary);
       setValidationError(null);
     } catch (err) {
       if (!isMountedRef.current || seq !== previewSeqRef.current) return;
@@ -441,7 +468,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
                 regular_tdr_factor: snap.statement.regular_tdr_factor,
                 is_regular_tdr_overridden: snap.statement.is_regular_tdr_overridden
               }),
-        proposed_regular_tdr_factor: snap.statement.is_gunthewari ? 0 : snap.statement.proposed_regular_tdr_factor,
+        proposed_regular_tdr_factor: snap.statement.proposed_regular_tdr_factor,
         proposed_slum_tdr_factor: snap.statement.proposed_slum_tdr_factor,
         is_gunthewari: snap.statement.is_gunthewari,
         road_width_m: snap.statement.road_width_m,
@@ -452,6 +479,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
         ancillary_residential_pct: snap.statement.ancillary_residential_pct,
         proposed_residential_ancillary_sqm: snap.statement.proposed_residential_ancillary_sqm,
         proposed_commercial_ancillary_sqm: snap.statement.proposed_commercial_ancillary_sqm,
+        lobby_area_pct: snap.statement.lobby_area_pct,
         unit_display: unitDisplay,
         total_proposed_pline_override_sqm: snap.statement.total_proposed_pline_override_sqm,
         is_proposed_pline_overridden: snap.statement.is_proposed_pline_overridden,
@@ -494,9 +522,11 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
         estimated_cost_a_rate: snap.financial.estimated_cost_a_rate,
         estimated_cost_b_rate: snap.financial.estimated_cost_b_rate,
         cost_of_plot: snap.financial.cost_of_plot,
+        cost_of_plot_rate_per_sqm: snap.financial.cost_of_plot_rate_per_sqm,
         is_cost_of_plot_included: snap.financial.is_cost_of_plot_included,
         cost_of_construction_rate: snap.financial.cost_of_construction_rate,
         cost_of_infrastructure: snap.financial.cost_of_infrastructure,
+        infrastructure_rate_per_sqm: snap.financial.infrastructure_rate_per_sqm,
         basement_area_sqm: snap.financial.basement_area_sqm,
         basement_rate_per_sqm: snap.financial.basement_rate_per_sqm,
         interest_amount: snap.financial.interest_amount,
@@ -744,6 +774,45 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     }
   };
 
+  const handleAddRedevelopmentPlot = async (payload) => {
+    try {
+      const res = await api.post(`/projects/${projectId}/feasibility/redevelopment-plots`, payload);
+      setRedevelopmentPlots(res.data?.redevelopmentPlots || []);
+      setRedevelopmentSummary(res.data?.redevelopmentSummary || {});
+      toast.success('Redevelopment plot added');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to add redevelopment plot');
+      return false;
+    }
+  };
+
+  const handleUpdateRedevelopmentPlot = async (plotId, payload) => {
+    try {
+      const res = await api.patch(`/projects/${projectId}/feasibility/redevelopment-plots/${plotId}`, payload);
+      setRedevelopmentPlots(res.data?.redevelopmentPlots || []);
+      setRedevelopmentSummary(res.data?.redevelopmentSummary || {});
+      toast.success('Redevelopment plot updated');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to update redevelopment plot');
+      return false;
+    }
+  };
+
+  const handleDeleteRedevelopmentPlot = async (plotId) => {
+    try {
+      const res = await api.delete(`/projects/${projectId}/feasibility/redevelopment-plots/${plotId}`);
+      setRedevelopmentPlots(res.data?.redevelopmentPlots || []);
+      setRedevelopmentSummary(res.data?.redevelopmentSummary || {});
+      toast.success('Redevelopment plot removed');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to remove redevelopment plot');
+      return false;
+    }
+  };
+
   // Authoritative Backend Excel / PDF Download
   const handleDownloadExport = async (type) => {
     if (exportLockRef.current) return;
@@ -837,7 +906,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
           <div className="flex items-center gap-1.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">
             <Calculator className="w-3 h-3 text-slate-500" />
-            <span>{areaMetrics.isGunthewari ? 'Gunthewari (Slum TDR Only)' : 'Regular Development'}</span>
+            <span>{areaMetrics.isGunthewari ? 'Gunthewari (50% TDR: 25% Reg + 25% Slum)' : 'Regular Development'}</span>
             <span className="text-slate-300">|</span>
             <span>{statement.building_use || 'Residential'}</span>
             {statement.road_width_m && (
@@ -967,6 +1036,12 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
           onEditSalableUnit={handleEditSalableUnit}
           onDeleteSalableUnit={handleDeleteSalableUnit}
           onSyncSalableUnitsFromFloors={handleSyncSalableUnitsFromFloors}
+          redevelopmentPlots={redevelopmentPlots}
+          redevelopmentSummary={redevelopmentSummary}
+          availableLinkProjects={availableLinkProjects}
+          onAddRedevelopmentPlot={handleAddRedevelopmentPlot}
+          onUpdateRedevelopmentPlot={handleUpdateRedevelopmentPlot}
+          onDeleteRedevelopmentPlot={handleDeleteRedevelopmentPlot}
         />
       )}
 

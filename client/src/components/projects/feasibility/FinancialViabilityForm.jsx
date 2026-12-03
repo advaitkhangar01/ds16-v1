@@ -15,6 +15,7 @@ import {
   Check
 } from 'lucide-react';
 import { formatArea, formatNum, formatINR } from '../../../utils/feasibilityCalculations';
+import RedevelopmentStatementSection from './RedevelopmentStatementSection';
 
 /**
  * Smooth numeric input preserving cursor focus during typing.
@@ -23,6 +24,7 @@ function NumInput({
   value,
   decimals = 2,
   isInt = false,
+  nullable = false,
   disabled = false,
   placeholder = '0',
   max = undefined,
@@ -56,7 +58,7 @@ function NumInput({
         const raw = e.target.value;
         setText(raw);
         if (raw === '') {
-          onChangeNum(0);
+          onChangeNum(nullable ? null : 0);
         } else {
           const parsed = isInt ? parseInt(raw, 10) : parseFloat(raw);
           if (Number.isFinite(parsed) && parsed >= 0) {
@@ -132,7 +134,13 @@ export default function FinancialViabilityForm({
   onAddSalableUnit,
   onEditSalableUnit,
   onDeleteSalableUnit,
-  onSyncSalableUnitsFromFloors
+  onSyncSalableUnitsFromFloors,
+  redevelopmentPlots = [],
+  redevelopmentSummary = {},
+  availableLinkProjects = [],
+  onAddRedevelopmentPlot,
+  onUpdateRedevelopmentPlot,
+  onDeleteRedevelopmentPlot
 }) {
   const [unitFormOpen, setUnitFormOpen] = useState(false);
   const [editingUnitId, setEditingUnitId] = useState(null);
@@ -149,20 +157,25 @@ export default function FinancialViabilityForm({
   );
 
   const visibleStat = (financialMetrics.evaluatedStatutoryCharges || statutoryCharges || []).filter(
-    (s) => !s.is_deleted && s.charge_code !== 'AMALGAMATION'
+    (s) => !s.is_deleted
   );
 
   const evaluatedUnits = financialMetrics.evaluatedSalableUnits || salableUnits || [];
 
   const tdrDet = financialMetrics.costOfTdrB_details || {};
+  const addDet = financialMetrics.additionalExpensesDetails || {};
+  const consultantsDet = addDet.consultants_fees || financialMetrics.consultantsFees_details || {};
   const plotDet = financialMetrics.costOfPlotH_details || {};
   const constDet = financialMetrics.costOfConstructionD_details || {};
+  const infraDet = financialMetrics.costOfInfrastructure_details || {};
   const baseDet = financialMetrics.costOfBasementE_details || {};
   const rentDet = financialMetrics.rentCostF_details || {};
   const stackDet = financialMetrics.stackedParkingCostG_details || {};
 
   const isPlotIncluded = financialMetrics.isCostOfPlotIncluded !== false;
   const savedPlotRaw = Number(plotDet.raw_amount ?? financial.cost_of_plot ?? 0);
+  const plotAreaSqm = Number(plotDet.plot_area_sqm ?? areaMetrics.plotAreaSqm ?? 0);
+  const singleSlabPlineSqm = Number(infraDet.single_slab_pline_sqm ?? areaMetrics.singleSlabPlineSqm ?? 0);
 
   const inlineInputCls =
     'w-28 px-2 py-1 text-right text-xs bg-white border border-slate-300 rounded focus:ring-2 focus:ring-slate-900 font-mono disabled:bg-slate-100 disabled:text-slate-500';
@@ -385,7 +398,7 @@ export default function FinancialViabilityForm({
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         <div className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between">
           <h3 className="text-xs font-bold tracking-wide uppercase">
-            Section A — Statutory Charges &amp; NMC Demand (Amalgamation Excluded)
+            Section A — Statutory Charges &amp; NMC Demand
           </h3>
           <span className="text-xs font-mono font-bold text-emerald-300">
             Total A: {formatINR(financialMetrics.totalStatutoryDemandA)}
@@ -408,6 +421,9 @@ export default function FinancialViabilityForm({
               {visibleStat.map((sc, idx) => {
                 const isEnabled = sc.is_enabled !== false;
                 const isManualParking = sc.charge_code === 'LABOUR_WELFARE_PARKING';
+                const isManualRainWater = sc.charge_code === 'RAIN_WATER_HARVESTING';
+                const isAmalgamation = sc.charge_code === 'AMALGAMATION';
+                const isManualRow = isManualParking || isManualRainWater;
                 const isPctRr = sc.calculation_basis === 'pct_of_rr';
 
                 return (
@@ -427,6 +443,14 @@ export default function FinancialViabilityForm({
                       {isManualParking && (
                         <span className="text-[10px] text-indigo-700 font-medium">Direct Manual Admin Input (FR-28)</span>
                       )}
+                      {isManualRainWater && (
+                        <span className="text-[10px] text-indigo-700 font-medium">Direct Manual Input (₹)</span>
+                      )}
+                      {isAmalgamation && (
+                        <span className="text-[10px] text-slate-500 font-medium">
+                          Basis: Plot Area ({formatNum(areaMetrics.plotAreaSqm, 2)} m²) × Rate/m²
+                        </span>
+                      )}
                     </td>
                     <td className="py-1.5 px-3 text-right border-r border-slate-200">
                       {isPctRr ? (
@@ -440,6 +464,27 @@ export default function FinancialViabilityForm({
                           />
                           <span className="text-[10px] text-slate-500">%</span>
                         </div>
+                      ) : isAmalgamation ? (
+                        <div className="inline-flex items-center gap-1">
+                          <NumInput
+                            decimals={2}
+                            disabled={!canEdit || !isEnabled}
+                            value={sc.rate_multiplier ?? 0}
+                            className="w-20 px-1.5 py-0.5 text-right text-xs bg-white border border-slate-300 rounded font-mono"
+                            onChangeNum={(v) => onUpdateStatutoryCharge(sc.id, { rate_multiplier: v })}
+                          />
+                          <span className="text-[10px] text-slate-500">/m²</span>
+                        </div>
+                      ) : isManualRainWater ? (
+                        <NumInput
+                          decimals={2}
+                          nullable
+                          placeholder="Blank"
+                          disabled={!canEdit || !isEnabled}
+                          value={sc.amount ?? ''}
+                          className="w-24 px-1.5 py-0.5 text-right text-xs bg-white border border-slate-300 rounded font-mono"
+                          onChangeNum={(v) => onUpdateStatutoryCharge(sc.id, { amount: v })}
+                        />
                       ) : isManualParking || sc.is_custom ? (
                         <NumInput
                           decimals={2}
@@ -461,7 +506,7 @@ export default function FinancialViabilityForm({
                       {formatINR(isEnabled ? sc.effective_amount : 0)}
                     </td>
                     <td className="py-1.5 px-3 text-center">
-                      {isManualParking ? (
+                      {isManualRow ? (
                         <span className="text-[10px] text-slate-400 font-medium">Manual</span>
                       ) : (
                         <OverrideControl
@@ -567,28 +612,72 @@ export default function FinancialViabilityForm({
           </div>
           <div className="divide-y divide-slate-200 text-xs">
             {[
-              ['minor_expenses', '1. Minor Expenses'],
-              ['bpms_staff_charges', '2. BPMS — Staff Charges'],
-              ['airport_noc', '3. Airport NOC'],
-              ['fire_noc', '4. Fire NOC'],
-              ['entertainment_charges', '5. Entertainment Charges'],
-              ['advocate_fees', '6. Consultants / Advocate Fees'],
-              ['extra_stamp_duty', '7. Extra Stamp Duty on Potential']
-            ].map(([fieldKey, label]) => (
+              ['minor_expenses', '1. Minor Expenses', true, null],
+              ['bpms_staff_charges', '2. BPMS — Staff Charges', false, 10000],
+              ['airport_noc', '3. Airport NOC', false, 15000],
+              ['fire_noc', '4. Fire NOC', false, 300000],
+              ['entertainment_charges', '5. Entertainment Charges', false, 350000]
+            ].map(([fieldKey, label, isNullable, defaultVal]) => (
               <div key={fieldKey} className="px-4 py-1.5 flex items-center justify-between gap-2">
                 <span className="text-slate-700 font-medium">{label}</span>
                 <div className="flex items-center gap-1">
                   <span className="text-slate-400">₹</span>
                   <NumInput
                     decimals={2}
+                    nullable={isNullable}
+                    placeholder={isNullable ? 'Blank' : '0'}
                     disabled={!canEdit}
-                    value={financial[fieldKey] ?? 0}
+                    value={isNullable ? (financial[fieldKey] ?? '') : (financial[fieldKey] ?? defaultVal)}
                     className={inlineInputCls}
                     onChangeNum={(v) => onUpdateFinancial({ [fieldKey]: v })}
                   />
                 </div>
               </div>
             ))}
+
+            {/* 6. Consultants Fees (2.5% of Cost of Construction, Overridable) */}
+            <div className="px-4 py-1.5 flex items-center justify-between gap-2 bg-slate-50/50">
+              <div>
+                <span className="text-slate-700 font-medium">6. Consultants Fees</span>
+                <span className="ml-1.5 text-[10px] text-slate-500">
+                  (2.5% of Const.: {formatINR(consultantsDet.calculated ?? 0)})
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-semibold text-slate-900">
+                  {formatINR(consultantsDet.effective ?? financialMetrics.consultantsFees ?? 0)}
+                </span>
+                <OverrideControl
+                  overKey="consultants_fees"
+                  title="Consultants Fees (2.5% of Cost of Construction)"
+                  currVal={consultantsDet.effective ?? financialMetrics.consultantsFees ?? 0}
+                  calcVal={consultantsDet.calculated ?? 0}
+                  hasOverride={Boolean(consultantsDet.has_override)}
+                  hasBasisDrift={Boolean(consultantsDet.has_basis_drift)}
+                  canEdit={canEdit}
+                  onOpenOverride={onOpenOverride}
+                  onResetOverride={onResetOverride}
+                />
+              </div>
+            </div>
+
+            {/* 7. Extra Stamp Duty on Potential (Blank by default) */}
+            <div className="px-4 py-1.5 flex items-center justify-between gap-2">
+              <span className="text-slate-700 font-medium">7. Extra Stamp Duty on Potential</span>
+              <div className="flex items-center gap-1">
+                <span className="text-slate-400">₹</span>
+                <NumInput
+                  decimals={2}
+                  nullable
+                  placeholder="Blank"
+                  disabled={!canEdit}
+                  value={financial.extra_stamp_duty ?? ''}
+                  className={inlineInputCls}
+                  onChangeNum={(v) => onUpdateFinancial({ extra_stamp_duty: v })}
+                />
+              </div>
+            </div>
+
             <div className="px-4 py-2 bg-slate-100 flex items-center justify-between font-bold text-slate-900">
               <span>TOTAL ADDITIONAL EXPENSES (C)</span>
               <span className="font-mono">{formatINR(financialMetrics.totalExpensesC)}</span>
@@ -638,15 +727,16 @@ export default function FinancialViabilityForm({
                   </label>
                 </td>
                 <td className="py-2 px-3 border-r border-slate-200">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] text-slate-500">Lump-sum ₹</span>
+                  <div className="flex items-center gap-1.5 font-mono">
+                    <span className="text-slate-600">{formatNum(plotAreaSqm, 2)} m² × ₹</span>
                     <NumInput
                       decimals={2}
                       disabled={!canEdit}
-                      value={financial.cost_of_plot ?? 0}
-                      className={inlineInputCls}
-                      onChangeNum={(v) => onUpdateFinancial({ cost_of_plot: v })}
+                      value={financial.cost_of_plot_rate_per_sqm ?? plotDet.rate_per_sqm ?? 0}
+                      className={smallNumCls}
+                      onChangeNum={(v) => onUpdateFinancial({ cost_of_plot_rate_per_sqm: v })}
                     />
+                    <span className="text-slate-500 font-sans">/ m²</span>
                   </div>
                   {!isPlotIncluded && (
                     <div className="text-[10px] text-amber-800 mt-0.5">
@@ -706,20 +796,33 @@ export default function FinancialViabilityForm({
                   COST OF INFRASTRUCTURE CONSTRUCTION
                 </td>
                 <td className="py-2 px-3 border-r border-slate-200">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-slate-400">₹</span>
+                  <div className="flex items-center gap-1.5 font-mono">
+                    <span className="text-slate-600">2 × {formatNum(singleSlabPlineSqm, 2)} m² × ₹</span>
                     <NumInput
                       decimals={2}
                       disabled={!canEdit}
-                      value={financial.cost_of_infrastructure ?? 0}
-                      className={inlineInputCls}
-                      onChangeNum={(v) => onUpdateFinancial({ cost_of_infrastructure: v })}
+                      value={financial.infrastructure_rate_per_sqm ?? infraDet.rate_per_sqm ?? 0}
+                      className={smallNumCls}
+                      onChangeNum={(v) => onUpdateFinancial({ infrastructure_rate_per_sqm: v })}
                     />
+                    <span className="text-slate-500 font-sans">/ m²</span>
                   </div>
                 </td>
-                <td className="py-2 px-3 text-right font-mono border-r border-slate-200">{formatINR(financial.cost_of_infrastructure)}</td>
+                <td className="py-2 px-3 text-right font-mono border-r border-slate-200">{formatINR(infraDet.calculated ?? financialMetrics.costOfInfrastructure ?? 0)}</td>
                 <td className="py-2 px-3 text-right font-mono font-bold border-r border-slate-200">{formatINR(financialMetrics.costOfInfrastructure)}</td>
-                <td className="py-2 px-3 text-center text-[10px] text-slate-400">Direct</td>
+                <td className="py-2 px-3 text-center">
+                  <OverrideControl
+                    overKey="cost_of_infrastructure"
+                    title="Cost of Infrastructure Construction"
+                    currVal={financialMetrics.costOfInfrastructure}
+                    calcVal={infraDet.calculated ?? 0}
+                    hasOverride={Boolean(infraDet.has_override)}
+                    hasBasisDrift={Boolean(infraDet.has_basis_drift)}
+                    canEdit={canEdit}
+                    onOpenOverride={onOpenOverride}
+                    onResetOverride={onResetOverride}
+                  />
+                </td>
               </tr>
 
               {/* Interest */}
@@ -1121,21 +1224,20 @@ export default function FinancialViabilityForm({
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
-                <th className="py-2 px-3 text-left border-r border-slate-200">2. Salable Units Cost — Particular</th>
-                <th className="py-2 px-2 text-right border-r border-slate-200">Carpet (ft²)</th>
-                <th className="py-2 px-2 text-right border-r border-slate-200">Loading</th>
-                <th className="py-2 px-2 text-right border-r border-slate-200">Super B/Up (ft²)</th>
-                <th className="py-2 px-2 text-center border-r border-slate-200">Dev Units (Owner)</th>
-                <th className="py-2 px-2 text-right border-r border-slate-200">Rate / ft² (₹)</th>
-                <th className="py-2 px-2 text-right border-r border-slate-200">Unit Price (₹)</th>
-                <th className="py-2 px-3 text-right border-r border-slate-200">Dev Amount (₹)</th>
+                <th className="py-2 px-3 text-left border-r border-slate-200">Salable Units Cost</th>
+                <th className="py-2 px-2 text-right border-r border-slate-200">Area (Sq fts)</th>
+                <th className="py-2 px-2 text-right border-r border-slate-200">Super B/Up Area</th>
+                <th className="py-2 px-2 text-center border-r border-slate-200">Units</th>
+                <th className="py-2 px-2 text-right border-r border-slate-200">Rate/ Sq ft</th>
+                <th className="py-2 px-2 text-right border-r border-slate-200">Unit Price</th>
+                <th className="py-2 px-3 text-right border-r border-slate-200">Amount (Rs.)</th>
                 {canEdit && <th className="py-2 px-2 text-center w-16">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 font-mono">
               {evaluatedUnits.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit ? 9 : 8} className="py-6 text-center font-sans text-slate-500">
+                  <td colSpan={canEdit ? 8 : 7} className="py-6 text-center font-sans text-slate-500">
                     No salable unit rows added. Click &ldquo;Add Salable Unit Row&rdquo; above.
                   </td>
                 </tr>
@@ -1157,11 +1259,6 @@ export default function FinancialViabilityForm({
                         )}
                       </td>
                       <td className="py-1.5 px-2 text-right border-r border-slate-200">{formatNum(u.carpet_area_sqft, 2)}</td>
-                      <td className="py-1.5 px-2 text-right border-r border-slate-200 text-slate-600">
-                        {u.loading_mode === 'percentage'
-                          ? `+${formatNum(u.loading_pct, 1)}%`
-                          : `+${formatNum(u.super_buildup_loading_sqft, 2)} ft²`}
-                      </td>
                       <td className="py-1.5 px-2 text-right border-r border-slate-200 font-semibold">{formatNum(u.super_buildup_area_sqft, 2)}</td>
                       <td className="py-1.5 px-2 text-center border-r border-slate-200">
                         <span className="font-semibold text-slate-900">{devUnits}</span>
@@ -1201,8 +1298,8 @@ export default function FinancialViabilityForm({
             </tbody>
             <tfoot>
               <tr className="bg-emerald-50 font-bold border-t-2 border-slate-400 text-slate-900 font-mono">
-                <td colSpan={4} className="py-2 px-3 font-sans border-r border-slate-200">
-                  3. Total Developer Receipts
+                <td colSpan={3} className="py-2 px-3 font-sans border-r border-slate-200">
+                  3. Total Receipts
                   {(financialMetrics.totalLandownerUnits || 0) > 0 && (
                     <span className="text-[11px] font-normal text-amber-800 ml-2">
                       ({financialMetrics.totalLandownerUnits} Landowner units excluded from revenue)
@@ -1235,7 +1332,7 @@ export default function FinancialViabilityForm({
             </tr>
             <tr>
               <td className="py-2 px-3 text-center font-mono border-r border-slate-200">2</td>
-              <td className="py-2 px-4 font-semibold text-slate-800 border-r border-slate-200">Receipts (Developer)</td>
+              <td className="py-2 px-4 font-semibold text-slate-800 border-r border-slate-200">Total Receipts</td>
               <td className="py-2 px-4 text-right font-mono font-semibold text-slate-900">{formatINR(financialMetrics.totalReceipts)}</td>
             </tr>
             <tr className={(financialMetrics.netProfit || 0) >= 0 ? 'bg-emerald-50' : 'bg-rose-50'}>
@@ -1248,6 +1345,17 @@ export default function FinancialViabilityForm({
           </tbody>
         </table>
       </div>
+
+      {/* 8. Financial Statement of Redevelopment (Multi-Plot) */}
+      <RedevelopmentStatementSection
+        plots={redevelopmentPlots}
+        summary={redevelopmentSummary}
+        availableLinkProjects={availableLinkProjects}
+        canEdit={canEdit}
+        onAddPlot={onAddRedevelopmentPlot}
+        onUpdatePlot={onUpdateRedevelopmentPlot}
+        onDeletePlot={onDeleteRedevelopmentPlot}
+      />
     </div>
   );
 }

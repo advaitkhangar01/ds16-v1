@@ -4,8 +4,22 @@
 
 const SQM_TO_SQFT = 10.7639104167;
 const AREA_BALANCE_ROUNDING_TOLERANCE_SQM = 0.05;
-const ENGINE_VERSION = 'ds16-engine-2.1.0';
-const BUSINESS_RULE_VERSION = 'ds16-rules-2026.2';
+const ENGINE_VERSION = 'ds16-engine-2.2.0';
+const BUSINESS_RULE_VERSION = 'ds16-rules-2026.3';
+
+const DEFAULT_LOBBY_AREA_PCT = 15.0;
+const DEFAULT_ESTIMATED_COST_A_RATE = 15000.00;
+const DEFAULT_ESTIMATED_COST_B_RATE = 26620.00;
+const DEFAULT_CONSULTANTS_FEE_PCT = 0.025;
+const DEFAULT_ADDITIONAL_EXPENSES = {
+  minor_expenses: null,
+  bpms_staff_charges: 10000.00,
+  airport_noc: 15000.00,
+  fire_noc: 300000.00,
+  entertainment_charges: 350000.00,
+  advocate_fees: null,
+  extra_stamp_duty: null
+};
 
 function getConfigVersion(profileName = 'UDCPR_2020_NMC_STANDARD') {
   const key = REGULATORY_PROFILES[profileName] ? profileName : 'UDCPR_2020_NMC_STANDARD';
@@ -68,11 +82,11 @@ const ROAD_WIDTH_TOTAL_TDR_MAP = {
 };
 
 const ROAD_WIDTH_TDR_MAP = {
-  9: { regular: 0.20, slum: 0.20, gunthewari: 0.20 },
-  12: { regular: 0.325, slum: 0.325, gunthewari: 0.325 },
-  15: { regular: 0.40, slum: 0.40, gunthewari: 0.40 },
-  18: { regular: 0.45, slum: 0.45, gunthewari: 0.45 },
-  24: { regular: 0.55, slum: 0.55, gunthewari: 0.55 }
+  9: { regular: 0.20, slum: 0.20, gunthewari: 0.20, gunthewari_regular: 0.10, gunthewari_slum: 0.10 },
+  12: { regular: 0.325, slum: 0.325, gunthewari: 0.325, gunthewari_regular: 0.1625, gunthewari_slum: 0.1625 },
+  15: { regular: 0.40, slum: 0.40, gunthewari: 0.40, gunthewari_regular: 0.20, gunthewari_slum: 0.20 },
+  18: { regular: 0.45, slum: 0.45, gunthewari: 0.45, gunthewari_regular: 0.225, gunthewari_slum: 0.225 },
+  24: { regular: 0.55, slum: 0.55, gunthewari: 0.55, gunthewari_regular: 0.275, gunthewari_slum: 0.275 }
 };
 
 /**
@@ -222,14 +236,15 @@ function resolvePermissibleTdr(statement = {}) {
   const split = deriveTdrSplit(baseTotal, effectiveReqRegForSplit);
 
   if (isGunthewari) {
-    let eligibleSlum = 0;
-    if (roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]) {
-      eligibleSlum = ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari;
-    } else if (explicitSlum !== null && explicitSlum >= 0 && explicitTotal === null) {
-      eligibleSlum = roundTo(explicitSlum, 4);
-    } else {
-      eligibleSlum = roundTo(split.totalTdrFactor * 0.5, 4);
-    }
+    const totalGunth = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
+      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari
+      : roundTo(split.totalTdrFactor * 0.5, 4);
+    const eligibleReg = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
+      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari_regular
+      : roundTo(totalGunth * 0.5, 4);
+    const eligibleSlum = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
+      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari_slum
+      : roundTo(totalGunth - eligibleReg, 4);
 
     return {
       isGunthewari: true,
@@ -240,10 +255,10 @@ function resolvePermissibleTdr(statement = {}) {
       defaultRegularTdrFactor: split.defaultRegularTdrFactor,
       defaultSlumTdrFactor: split.defaultSlumTdrFactor,
       isRegularTdrOverridden: split.isRegularTdrOverridden,
-      eligibleRegularTdrFactor: 0,
+      eligibleRegularTdrFactor: eligibleReg,
       eligibleSlumTdrFactor: eligibleSlum,
-      eligibleTdrFactor: eligibleSlum,
-      suggestedRoadTdrFactor: eligibleSlum
+      eligibleTdrFactor: roundTo(eligibleReg + eligibleSlum, 4),
+      suggestedRoadTdrFactor: roundTo(eligibleReg + eligibleSlum, 4)
     };
   }
 
@@ -263,9 +278,21 @@ function resolvePermissibleTdr(statement = {}) {
   };
 }
 
+function isGroundParkingFloor(floor = {}) {
+  const fkey = String(floor.floor_key || '').toLowerCase().trim();
+  const fname = String(floor.floor_name || '').toLowerCase().trim();
+  if (fkey.startsWith('basement') || fname.includes('basement') || fkey.startsWith('upper_parking')) {
+    return false;
+  }
+  const isGround = fkey === 'ground' || fkey.startsWith('ground_') || fname.startsWith('ground') || fname.includes('stilt');
+  if (!isGround) return false;
+  return isParkingOnlyFloor(floor);
+}
+
 /**
  * Check whether a floor contributes vertical height above ground datum toward building height H (Margin H/5).
- * Subterranean Basements and roof Terrace / tank slabs contribute 0m; Ground, Stilt, Upper Parking, and upper habitable floors contribute.
+ * Subterranean Basements, roof Terrace / tank slabs, and Ground Parking / Stilt Parking floors contribute 0m;
+ * habitable Ground floors, Upper Parking, and upper habitable floors contribute.
  */
 function isHeightContributingFloor(floor = {}) {
   const fkey = String(floor.floor_key || '').toLowerCase();
@@ -273,6 +300,7 @@ function isHeightContributingFloor(floor = {}) {
   const ftype = String(floor.floor_type || '').toLowerCase();
   if (fkey.startsWith('basement') || fname.includes('basement')) return false;
   if (ftype === 'terrace' || fkey === 'terrace' || fname.includes('terrace')) return false;
+  if (isGroundParkingFloor(floor)) return false;
   return true;
 }
 
@@ -415,22 +443,30 @@ function validateAreaStatementInputs(statement = {}, floors = []) {
   const reqTotal = parseOptNum(statement.total_tdr_factor);
 
   if (isGunthewari) {
-    if (statement.is_regular_tdr_overridden === true && reqReg !== null && reqReg > 0.0001 && roadWidth !== null && Math.abs(reqReg - ROAD_WIDTH_TDR_MAP[roadWidth].regular) > 0.0001) {
-      return { valid: false, error: 'Regular TDR cannot be overridden for Gunthewari plots (Slum TDR only).' };
-    }
-    if (propRegTdr !== null && propRegTdr > 0.0001) {
-      return { valid: false, error: 'Proposed Regular TDR cannot exceed 0 for Gunthewari plots (Slum TDR only).' };
-    }
-    const maxGunthSlum = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
+    const maxGunthTotal = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
       ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari
-      : (reqSlum ?? (reqTotal !== null ? roundTo(reqTotal * 0.5, 4) : 0));
+      : (reqTotal !== null ? roundTo(reqTotal * 0.5, 4) : 0);
+    const maxGunthReg = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
+      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari_regular
+      : roundTo(maxGunthTotal * 0.5, 4);
+    const maxGunthSlum = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
+      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari_slum
+      : roundTo(maxGunthTotal - maxGunthReg, 4);
     const roadTotal = roadWidth !== null ? ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth] : null;
 
-    if (roadTotal !== null && reqTotal !== null && Math.abs(reqTotal - roadTotal) > 0.0001 && Math.abs(reqTotal - maxGunthSlum) > 0.0001) {
+    if (roadTotal !== null && reqTotal !== null && Math.abs(reqTotal - roadTotal) > 0.0001 && Math.abs(reqTotal - maxGunthTotal) > 0.0001) {
       return {
         valid: false,
-        error: `Total TDR for ${roadWidth}m road is strictly road-width derived (${roadTotal}; Gunthewari eligible Slum TDR = ${maxGunthSlum}).`
+        error: `Total TDR for ${roadWidth}m road is strictly road-width derived (${roadTotal}; Gunthewari eligible TDR = ${maxGunthTotal}).`
       };
+    }
+    if (propRegTdr !== null) {
+      if (propRegTdr < 0) {
+        return { valid: false, error: 'Proposed Regular TDR factor cannot be negative.' };
+      }
+      if (propRegTdr > maxGunthReg + 0.0001) {
+        return { valid: false, error: `Proposed Regular TDR (${propRegTdr}) cannot exceed Gunthewari Regular TDR eligibility (${maxGunthReg}).` };
+      }
     }
     if (propSlumTdr !== null) {
       if (propSlumTdr < 0) {
@@ -439,6 +475,14 @@ function validateAreaStatementInputs(statement = {}, floors = []) {
       if (propSlumTdr > maxGunthSlum + 0.0001) {
         return { valid: false, error: `Proposed Slum TDR (${propSlumTdr}) cannot exceed Gunthewari Slum TDR eligibility (${maxGunthSlum}).` };
       }
+    }
+    const effPropReg = propRegTdr !== null ? propRegTdr : 0;
+    const effPropSlum = propSlumTdr !== null ? propSlumTdr : 0;
+    if (effPropReg + effPropSlum > maxGunthTotal + 0.0001) {
+      return {
+        valid: false,
+        error: `Proposed Regular + Slum TDR (${roundTo(effPropReg + effPropSlum, 4)}) cannot exceed Gunthewari Eligible TDR (${maxGunthTotal}).`
+      };
     }
   } else {
     // Regular plot TDR validation
@@ -535,6 +579,11 @@ function validateAreaStatementInputs(statement = {}, floors = []) {
         error: `Proposed Commercial Ancillary (${propCommAnc} sq m) cannot exceed Permissible Commercial Ancillary (${maxPermCommAnc} sq m).`
       };
     }
+  }
+
+  const lobbyAreaPct = parseOptNum(statement.lobby_area_pct);
+  if (lobbyAreaPct !== null && (lobbyAreaPct < 0 || lobbyAreaPct > 100)) {
+    return { valid: false, error: 'Lobby Area Percentage must be between 0 and 100.' };
   }
 
   // Validate floor inputs if supplied (Lobby <= P-Line, non-negative height/pline, non-negative integer units)
@@ -932,10 +981,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     const remainingAfterPaid = Math.max(0, additionalFactorNeeded - suggestedPaidFsiFactor);
     const neededTdrTotal = Math.min(eligibleTdrFactor, roundTo(remainingAfterPaid, 4));
 
-    if (isGunthewari) {
-      suggestedRegularTdrFactor = 0;
-      suggestedSlumTdrFactor = Math.min(eligibleSlumTdrFactor, neededTdrTotal);
-    } else if (eligibleTdrFactor > 0) {
+    if (eligibleTdrFactor > 0) {
       suggestedRegularTdrFactor = Math.min(
         eligibleRegularTdrFactor,
         roundTo(neededTdrTotal * (eligibleRegularTdrFactor / eligibleTdrFactor), 4)
@@ -969,7 +1015,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   if (rawProposedRegTdr !== null || rawProposedSlumTdr !== null) {
     effectiveProposedRegularTdrFactor = rawProposedRegTdr !== null
       ? roundTo(rawProposedRegTdr, 4)
-      : (isGunthewari ? 0 : suggestedRegularTdrFactor);
+      : suggestedRegularTdrFactor;
     effectiveProposedSlumTdrFactor = rawProposedSlumTdr !== null
       ? roundTo(rawProposedSlumTdr, 4)
       : suggestedSlumTdrFactor;
@@ -1158,6 +1204,12 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   }
 
   // 8. Floor Rows Aggregation (Approved 6-Column Unit Structure + Building Height H)
+  const rawLobbyAreaPct = parseOptNum(statement.lobby_area_pct);
+  const lobbyAreaPct = rawLobbyAreaPct !== null
+    ? Math.max(0, Math.min(100, roundTo(rawLobbyAreaPct, 2)))
+    : DEFAULT_LOBBY_AREA_PCT;
+  const lobbyRatio = lobbyAreaPct / 100;
+
   let proposedResidentialFsiSqm = 0;
   let proposedCommercialFsiSqm = 0;
   let proposedResidentialAncillarySqm = 0;
@@ -1171,6 +1223,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
 
   const evaluatedFloors = activeFloors.map((floor) => {
     const isParking = isParkingOnlyFloor(floor);
+    const isGroundParking = isGroundParkingFloor(floor);
     const usage = isParking ? 'Parking' : getFloorUsage(floor);
     const isTerrace = usage === 'Terrace' || usage === 'Services' || floor.floor_type === 'terrace' || floor.floor_type === 'service';
     const isHabitable = !isParking && !isTerrace;
@@ -1219,7 +1272,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     }
 
     const defaultZeroHeight = !contributesToHeight ? 0 : 3.00;
-    const height = parseNum(floor.height_meters, defaultZeroHeight);
+    const height = isGroundParking ? 0 : parseNum(floor.height_meters, defaultZeroHeight);
     if (contributesToHeight) {
       totalHeightMeters += height;
     } else {
@@ -1227,10 +1280,12 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     }
 
     // Lobby Area = strictly 0 for non-habitable / parking floors.
-    // For habitable floors: P-Line * 15% default unless manually overridden; never re-applied iteratively
+    // For habitable floors: P-Line * lobbyRatio (default 15%) unless manually overridden; never re-applied iteratively
     const isLobbyOverridden = isHabitable ? Boolean(floor.is_lobby_overridden) : false;
     let lobby = 0;
-    const calculatedLobby = isHabitable ? roundTo(pline * 0.15, 2) : 0;
+    const calculatedLobby = isHabitable ? roundTo(pline * lobbyRatio, 2) : 0;
+    const lobbyBasisRaw = parseOptNum(floor.lobby_basis_sqm);
+    const isLobbyBasisDrift = isLobbyOverridden && lobbyBasisRaw !== null && Math.abs(calculatedLobby - lobbyBasisRaw) > 0.05;
     if (isHabitable) {
       const rawLobby = parseFloat(floor.lobby_area_sqm);
       if (!isLobbyOverridden || isNaN(rawLobby)) {
@@ -1274,6 +1329,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
       ...floor,
       usage_type: usage,
       is_parking: isParking,
+      is_ground_parking: isGroundParking,
       is_habitable: isHabitable,
       historical_pline_override_sqm: historicalPlineOverride,
       is_historical_override_deactivated: isParking && hadPlineOverride,
@@ -1288,6 +1344,8 @@ function calculateAreaMetrics(statement = {}, floors = []) {
       lobby_area_sqm: roundTo(lobby, 2),
       calculated_lobby_sqm: calculatedLobby,
       is_lobby_overridden: isLobbyOverridden,
+      lobby_basis_sqm: lobbyBasisRaw,
+      is_lobby_basis_drift: isLobbyBasisDrift,
       builtup_for_owners_sqm: 0,
       builtup_for_sale_sqm: roundTo(saleRaw, 2),
       total_saleable_area_sqm: saleDisplay,
@@ -1499,6 +1557,8 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     sourceProposedPlineDifferenceSqm,
 
     // Floor Totals, P-Line, Height & Margin H/5
+    lobbyAreaPct,
+    singleSlabPlineSqm: applicableHabitableFloors.length > 0 ? roundTo(totalProposedPlineSqm / applicableHabitableFloors.length, 4) : 0,
     calculatedProposedPlineSqm,
     totalProposedPlineOverrideSqm,
     isProposedPlineOverridden,
@@ -1543,8 +1603,8 @@ function calculateAreaMetrics(statement = {}, floors = []) {
  */
 function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableUnits = [], areaMetrics = {}) {
   const rrRate = parseNum(financial.rr_rate_per_sqm, 0);
-  const estimatedCostARate = parseNum(financial.estimated_cost_a_rate, 0);
-  const estimatedCostBRate = parseNum(financial.estimated_cost_b_rate, 0);
+  const estimatedCostARate = parseNum(financial.estimated_cost_a_rate, DEFAULT_ESTIMATED_COST_A_RATE);
+  const estimatedCostBRate = parseNum(financial.estimated_cost_b_rate, DEFAULT_ESTIMATED_COST_B_RATE);
 
   // Authoritative Proposed areas synced directly from Area Statement
   const effectivePlineSqm = areaMetrics.totalProposedPlineSqm > 0
@@ -1557,6 +1617,7 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
   const effectiveTdrSqm = parseNum(areaMetrics.proposedTdrSqm ?? areaMetrics.totalProposedTdrSqm, 0);
 
   // Benchmark norms (never added directly to Total Project Cost)
+  const plotAreaSqm = Math.max(0, parseNum(areaMetrics.plotAreaSqm, 0));
   const estimatedCostA = effectivePlineSqm * estimatedCostARate;
   const estimatedCostB = effectivePlineSqm * estimatedCostBRate;
 
@@ -1620,8 +1681,14 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
         return estimatedCostB > 0 ? 0.01 * estimatedCostB : 0;
       case 'TDR_LOADING_CHARGES':
         return (rrRate > 0 && configuredRrPct !== null) ? effectiveTdrSqm * ((configuredRrPct / 100) * rrRate) : 0;
-      case 'AMALGAMATION':
-        return 0; // Excluded as approved
+      case 'RAIN_WATER_HARVESTING':
+        return Math.max(0, parseNum(item?.amount, 0));
+      case 'AMALGAMATION': {
+        const amalgRate = (item.rate_multiplier !== null && item.rate_multiplier !== undefined && !isNaN(parseFloat(item.rate_multiplier)))
+          ? Math.max(0, parseFloat(item.rate_multiplier))
+          : 0;
+        return roundTo(plotAreaSqm * amalgRate, 2);
+      }
       case 'LABOUR_WELFARE_PARKING':
         return Math.max(0, parseNum(item?.amount, 0));
       default:
@@ -1644,16 +1711,19 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
         { charge_code: 'HERITAGE_FUND', charge_name: 'HERITAGE FUND (2% OF DEV CHARGES)', is_enabled: true },
         { charge_code: 'LABOUR_WELFARE_CESS', charge_name: 'LABOUR WELFARE CESS (1% OF RR CONST)', is_enabled: true },
         { charge_code: 'TDR_LOADING_CHARGES', charge_name: 'TDR LOADING CHARGES', rr_percentage: 3.0, is_enabled: true },
-        { charge_code: 'LABOUR_WELFARE_PARKING', charge_name: 'LABOUR WELFARE ON PARKING AREA', is_enabled: true }
+        { charge_code: 'LABOUR_WELFARE_PARKING', charge_name: 'LABOUR WELFARE ON PARKING AREA', is_enabled: true },
+        { charge_code: 'RAIN_WATER_HARVESTING', charge_name: 'RAIN WATER HARVESTING CHARGES', is_manual: true, amount: null, is_enabled: true },
+        { charge_code: 'AMALGAMATION', charge_name: 'AMALGAMATION CHARGES', calculation_basis: 'plot_area_rate_per_sqm', rate_multiplier: 0, is_enabled: true }
       ].map((it, idx) => ({ id: `default-${idx}`, ...it }));
 
   const evaluatedStatutoryCharges = sourceStatutory.map((item) => {
     const isEnabled = item.is_enabled !== false;
 
-    // LABOUR_WELFARE_PARKING is strictly a direct manual admin input (never a formula override)
-    if (item.charge_code === 'LABOUR_WELFARE_PARKING' || item.is_manual === true) {
-      const manualAmt = Math.max(0, roundTo(parseNum(item.amount, 0), 2));
-      const effectiveAmount = isEnabled ? manualAmt : 0;
+    // LABOUR_WELFARE_PARKING and RAIN_WATER_HARVESTING are direct manual admin inputs
+    if (item.charge_code === 'LABOUR_WELFARE_PARKING' || item.charge_code === 'RAIN_WATER_HARVESTING' || item.is_manual === true) {
+      const hasAmount = item.amount !== null && item.amount !== undefined && item.amount !== '';
+      const manualAmt = hasAmount ? Math.max(0, roundTo(parseNum(item.amount, 0), 2)) : null;
+      const effectiveAmount = isEnabled ? (manualAmt ?? 0) : 0;
       if (isEnabled) totalStatutoryDemandA += effectiveAmount;
 
       return {
@@ -1662,7 +1732,7 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
         is_manual: true,
         calculated_amount: null,
         effective_amount: effectiveAmount,
-        amount: manualAmt,
+        amount: item.charge_code === 'RAIN_WATER_HARVESTING' ? manualAmt : (manualAmt ?? 0),
         has_override: false,
         override_val: null,
         has_basis_drift: false,
@@ -1729,32 +1799,56 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
   const calcTdrCost = rrRate > 0 ? effectiveTdrSqm * (tdrPurchaseFactor * rrRate) : 0;
   const costOfTdrB = resolveCostItem('cost_of_tdr', calcTdrCost);
 
-  // 3. ADDITIONAL / NOC EXPENSES (SECTION C)
-  const minorExpenses = Math.max(0, parseNum(financial.minor_expenses, 0));
-  const bpmsCharges = Math.max(0, parseNum(financial.bpms_staff_charges, 0));
-  const airportNoc = Math.max(0, parseNum(financial.airport_noc, 0));
-  const fireNoc = Math.max(0, parseNum(financial.fire_noc, 0));
-  const entertainment = Math.max(0, parseNum(financial.entertainment_charges, 0));
-  const extraStampDuty = Math.max(0, parseNum(financial.extra_stamp_duty, 0));
-  const advocateFees = Math.max(0, parseNum(financial.advocate_fees, 0));
-  const totalExpensesC = minorExpenses + bpmsCharges + airportNoc + fireNoc + entertainment + extraStampDuty + advocateFees;
+  // 3. D. Actual Civil Construction Cost (FR-15: decoupled strictly from Cost B; preserves 0)
+  const constRate = Math.max(0, parseNum(financial.cost_of_construction_rate, 0));
+  const calcConstCost = effectivePlineSqm * constRate;
+  const costOfConstructionD = resolveCostItem('cost_of_construction', calcConstCost);
+
+  // 3B. ADDITIONAL / NOC EXPENSES (SECTION C — Excel reference defaults, Consultants Fees = 2.5% of Cost of Construction)
+  const rawMinorExpenses = parseOptNum(financial.minor_expenses);
+  const minorExpenses = rawMinorExpenses !== null ? Math.max(0, rawMinorExpenses) : null;
+  const bpmsCharges = Math.max(0, parseNum(financial.bpms_staff_charges, DEFAULT_ADDITIONAL_EXPENSES.bpms_staff_charges));
+  const airportNoc = Math.max(0, parseNum(financial.airport_noc, DEFAULT_ADDITIONAL_EXPENSES.airport_noc));
+  const fireNoc = Math.max(0, parseNum(financial.fire_noc, DEFAULT_ADDITIONAL_EXPENSES.fire_noc));
+  const entertainment = Math.max(0, parseNum(financial.entertainment_charges, DEFAULT_ADDITIONAL_EXPENSES.entertainment_charges));
+  const rawExtraStampDuty = parseOptNum(financial.extra_stamp_duty);
+  const extraStampDuty = rawExtraStampDuty !== null ? Math.max(0, rawExtraStampDuty) : null;
+  const rawAdvocateFees = parseOptNum(financial.advocate_fees);
+  const advocateFees = rawAdvocateFees !== null ? Math.max(0, rawAdvocateFees) : null;
+
+  const calcConsultantsFees = roundTo(costOfConstructionD.effective * DEFAULT_CONSULTANTS_FEE_PCT, 2);
+  const consultantsFeesDetails = resolveCostItem('consultants_fees', calcConsultantsFees);
+
+  const totalExpensesC =
+    (minorExpenses ?? 0) +
+    bpmsCharges +
+    airportNoc +
+    fireNoc +
+    entertainment +
+    consultantsFeesDetails.effective +
+    (extraStampDuty ?? 0) +
+    (advocateFees ?? 0);
 
   // 4. DEVELOPMENT COSTS (D, E, F, G, H, INFRA, INTEREST)
-  // H. Cost of Plot: direct lump-sum only, toggleable inclusion preserving raw amount (FR-16)
+  // H. Cost of Plot: Project Plot Area (Sq. Mtr.) × Cost of Plot per Sq. Mtr., toggleable inclusion (FR-16)
   const isCostOfPlotIncluded = financial.is_cost_of_plot_included !== false;
-  const rawCostOfPlot = Math.max(0, parseNum(financial.cost_of_plot, 0));
+  const rawPlotRate = parseOptNum(financial.cost_of_plot_rate_per_sqm);
+  const legacyPlotLump = parseOptNum(financial.cost_of_plot);
+  const effectivePlotRate = rawPlotRate !== null
+    ? Math.max(0, rawPlotRate)
+    : (plotAreaSqm > 0 && legacyPlotLump !== null ? roundTo(Math.max(0, legacyPlotLump) / plotAreaSqm, 2) : 0);
+  const rawCostOfPlot = rawPlotRate !== null
+    ? roundTo(plotAreaSqm * effectivePlotRate, 2)
+    : (plotAreaSqm > 0 ? roundTo(plotAreaSqm * effectivePlotRate, 2) : Math.max(0, legacyPlotLump ?? 0));
   const calcCostOfPlot = isCostOfPlotIncluded ? rawCostOfPlot : 0;
   const costOfPlotH = resolveCostItem('cost_of_plot', calcCostOfPlot);
   costOfPlotH.is_included = isCostOfPlotIncluded;
+  costOfPlotH.rate_per_sqm = effectivePlotRate;
+  costOfPlotH.plot_area_sqm = plotAreaSqm;
   costOfPlotH.raw_amount = costOfPlotH.has_override ? costOfPlotH.override_val : rawCostOfPlot;
   if (!isCostOfPlotIncluded) {
     costOfPlotH.effective = 0;
   }
-
-  // D. Actual Civil Construction Cost (FR-15: decoupled strictly from Cost B; preserves 0)
-  const constRate = Math.max(0, parseNum(financial.cost_of_construction_rate, 0));
-  const calcConstCost = effectivePlineSqm * constRate;
-  const costOfConstructionD = resolveCostItem('cost_of_construction', calcConstCost);
 
   // E. Basement Construction
   const basementArea = Math.max(0, parseNum(financial.basement_area_sqm, 0));
@@ -1778,7 +1872,19 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
   const calcParkingCost = parkingSlots * parkingSlotCost;
   const stackedParkingCostG = resolveCostItem('stacked_parking_cost', calcParkingCost);
 
-  const costOfInfra = Math.max(0, parseNum(financial.cost_of_infrastructure, 0));
+  // Infrastructure Construction Cost = 2 × Single-Slab P-Line Area × Infrastructure Cost per Sq. Mtr.
+  const singleSlabPlineSqm = Math.max(0, parseNum(areaMetrics.singleSlabPlineSqm, 0));
+  const rawInfraRate = parseOptNum(financial.infrastructure_rate_per_sqm);
+  const legacyInfraCost = parseOptNum(financial.cost_of_infrastructure);
+  const effectiveInfraRate = rawInfraRate !== null
+    ? Math.max(0, rawInfraRate)
+    : (singleSlabPlineSqm > 0 && legacyInfraCost !== null ? roundTo(Math.max(0, legacyInfraCost) / (2 * singleSlabPlineSqm), 2) : 0);
+  const calcInfraCost = roundTo(2 * singleSlabPlineSqm * effectiveInfraRate, 2);
+  const costOfInfrastructureDetails = resolveCostItem('cost_of_infrastructure', calcInfraCost);
+  costOfInfrastructureDetails.rate_per_sqm = effectiveInfraRate;
+  costOfInfrastructureDetails.single_slab_pline_sqm = singleSlabPlineSqm;
+  const costOfInfra = costOfInfrastructureDetails.effective;
+
   const interestCost = Math.max(0, parseNum(financial.interest_amount, 0));
 
   const totalProjectCost =
@@ -1918,12 +2024,26 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     isConfigured,
     rrRate,
     tdrPurchaseFactor,
+    estimatedCostARate,
+    estimatedCostBRate,
     estimatedCostA,
     estimatedCostB,
     totalStatutoryDemandA: roundTo(totalStatutoryDemandA, 2),
     costOfTdrB: costOfTdrB.effective,
     costOfTdrB_details: costOfTdrB,
     totalExpensesC: roundTo(totalExpensesC, 2),
+    additionalExpensesDetails: {
+      minor_expenses: minorExpenses,
+      bpms_staff_charges: bpmsCharges,
+      airport_noc: airportNoc,
+      fire_noc: fireNoc,
+      entertainment_charges: entertainment,
+      consultants_fees: consultantsFeesDetails,
+      extra_stamp_duty: extraStampDuty,
+      advocate_fees: advocateFees
+    },
+    consultantsFees: consultantsFeesDetails.effective,
+    consultantsFees_details: consultantsFeesDetails,
     costOfPlotH: costOfPlotH.effective,
     costOfPlotH_details: costOfPlotH,
     isCostOfPlotIncluded: costOfPlotH.is_included !== false,
@@ -1940,6 +2060,7 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     stackedParkingCostG_details: stackedParkingCostG,
     stackedParkingG_details: stackedParkingCostG,
     costOfInfrastructure: roundTo(costOfInfra, 2),
+    costOfInfrastructure_details: costOfInfrastructureDetails,
     interestAmount: roundTo(interestCost, 2),
     totalProjectCost: roundTo(totalProjectCost, 2),
     totalReceipts: roundTo(totalReceipts, 2),
@@ -1960,6 +2081,121 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
   };
 }
 
+/**
+ * Evaluate persistent multi-plot Financial Statement of Redevelopment entries.
+ * - Strictly delegates cost components to authoritative financialMetrics (no duplicate engine).
+ * - Never duplicates parent-project costs across multiple plots (only source_mode === 'parent_project'
+ *   reads parentFinancialMetrics; 'linked_project' reads its own independent linked project's metrics;
+ *   'unattributed' marks calculated costs explicitly as unattributed).
+ * - Preserves manual expected_profit_salable (null = unconfigured, 0 = explicit zero, >0 = manual).
+ */
+function evaluateRedevelopmentPlots(redevRows = [], parentFinancialMetrics = {}, linkedMetricsByProjectId = {}) {
+  const activeRows = (Array.isArray(redevRows) ? redevRows : []).filter((r) => r && r.is_active !== false);
+
+  const plots = activeRows.map((row, idx) => {
+    const sourceMode = row.source_mode || 'unattributed';
+    const linkedProjectId = row.linked_project_id ? Number(row.linked_project_id) : null;
+
+    let fm = null;
+    let sourceLabel = 'Unattributed (No plot-level feasibility linked)';
+    if (sourceMode === 'parent_project') {
+      fm = parentFinancialMetrics || {};
+      sourceLabel = 'This Project (Parent Feasibility)';
+    } else if (sourceMode === 'linked_project' && linkedProjectId && linkedMetricsByProjectId[linkedProjectId]) {
+      fm = linkedMetricsByProjectId[linkedProjectId];
+      sourceLabel = row.linked_project_name
+        ? `Linked Project: ${row.linked_project_name}`
+        : `Linked Project #${linkedProjectId}`;
+    }
+
+    const manualProfit = parseOptNum(row.expected_profit_salable);
+    const expectedProfit = manualProfit !== null ? Math.max(0, roundTo(manualProfit, 2)) : null;
+    const expectedProfitStatus = expectedProfit === null
+      ? 'unconfigured'
+      : (expectedProfit === 0 ? 'explicit_zero' : 'manual');
+
+    const unattr = (note) => ({ amount: null, status: 'unattributed', source: note });
+
+    const costOfConstruction = fm
+      ? {
+          amount: roundTo(fm.costOfConstructionD || 0, 2),
+          status: 'calculated',
+          source: 'Project Development Costs — Section D (Cost of Construction)'
+        }
+      : unattr('No plot-level construction cost basis linked');
+
+    const costOfTdr = fm
+      ? {
+          amount: roundTo(fm.costOfTdrB || 0, 2),
+          status: 'calculated',
+          source: 'Section B — Cost of TDR (Acquisition Cost, not TDR Loading Charges)'
+        }
+      : unattr('No plot-level TDR acquisition basis linked');
+
+    const sanctioningCost = fm
+      ? {
+          amount: roundTo(fm.totalStatutoryDemandA || 0, 2),
+          status: 'calculated',
+          source: 'Section A — Statutory Charges & NMC Demand (Total A)'
+        }
+      : unattr('No plot-level statutory demand basis linked');
+
+    const manualLiaisoning = parseOptNum(row.liaisoning_cost);
+    const liaisoningVal = manualLiaisoning !== null ? Math.max(0, roundTo(manualLiaisoning, 2)) : null;
+    const liaisoningCost = liaisoningVal === null
+      ? {
+          amount: null,
+          status: 'unconfigured',
+          source: 'Manual per-plot input (Not Entered)'
+        }
+      : {
+          amount: liaisoningVal,
+          status: liaisoningVal === 0 ? 'explicit_zero' : 'manual',
+          source: liaisoningVal === 0 ? 'Manual per-plot input (Explicit Zero)' : 'Manual per-plot input'
+        };
+
+    const rentToBeGiven = fm
+      ? {
+          amount: roundTo(fm.rentCostF || 0, 2),
+          status: 'calculated',
+          source: 'Section F — Rent (Eligible Tenements × Monthly Rent × Months)'
+        }
+      : unattr('No plot-level rent obligation linked');
+
+    return {
+      id: row.id ?? null,
+      project_id: row.project_id ?? null,
+      plot_identifier: row.plot_identifier || `PLOT NO. ${String(idx + 1).padStart(2, '0')}`,
+      source_mode: sourceMode,
+      source_label: sourceLabel,
+      linked_project_id: linkedProjectId,
+      linked_project_name: row.linked_project_name || null,
+      order_index: row.order_index ?? idx,
+      engine_version: row.engine_version || ENGINE_VERSION,
+      business_rule_version: row.business_rule_version || BUSINESS_RULE_VERSION,
+      cost_of_construction: costOfConstruction,
+      cost_of_tdr: costOfTdr,
+      sanctioning_cost: sanctioningCost,
+      liaisoning_cost: liaisoningCost,
+      rent_to_be_given: rentToBeGiven,
+      expected_profit_salable: expectedProfit,
+      expected_profit_status: expectedProfitStatus
+    };
+  });
+
+  const totalProfitAllPlots = roundTo(
+    plots.reduce((sum, p) => sum + (p.expected_profit_salable !== null ? p.expected_profit_salable : 0), 0),
+    2
+  );
+
+  return {
+    plots,
+    plotCount: plots.length,
+    configuredProfitCount: plots.filter((p) => p.expected_profit_salable !== null).length,
+    totalProfitAllPlots
+  };
+}
+
 module.exports = {
   SQM_TO_SQFT,
   AREA_BALANCE_ROUNDING_TOLERANCE_SQM,
@@ -1971,8 +2207,14 @@ module.exports = {
   REGULATORY_PROFILES,
   parseNum,
   parseOptNum,
+  DEFAULT_LOBBY_AREA_PCT,
+  DEFAULT_ESTIMATED_COST_A_RATE,
+  DEFAULT_ESTIMATED_COST_B_RATE,
+  DEFAULT_CONSULTANTS_FEE_PCT,
+  DEFAULT_ADDITIONAL_EXPENSES,
   isHeightContributingFloor,
   isParkingOnlyFloor,
+  isGroundParkingFloor,
   validateAreaStatementInputs,
   deriveTdrSplit,
   resolvePermissibleTdr,
@@ -1980,5 +2222,6 @@ module.exports = {
   distributeFsiAndAncillary,
   calculateParkingRequirements,
   calculateAreaMetrics,
-  calculateFinancialMetrics
+  calculateFinancialMetrics,
+  evaluateRedevelopmentPlots
 };

@@ -10,12 +10,18 @@ const {
   ENGINE_VERSION,
   BUSINESS_RULE_VERSION,
   getConfigVersion,
+  DEFAULT_LOBBY_AREA_PCT,
+  DEFAULT_ESTIMATED_COST_A_RATE,
+  DEFAULT_ESTIMATED_COST_B_RATE,
+  DEFAULT_ADDITIONAL_EXPENSES,
   parseNum,
   parseOptNum,
   isParkingOnlyFloor,
+  isGroundParkingFloor,
   validateAreaStatementInputs,
   calculateAreaMetrics,
   calculateFinancialMetrics,
+  evaluateRedevelopmentPlots,
   ROAD_WIDTH_TDR_MAP,
   ROAD_WIDTH_TOTAL_TDR_MAP,
   deriveTdrSplit
@@ -56,8 +62,67 @@ const DEFAULT_STATUTORY_CATALOG = [
   { code: 'HERITAGE_FUND', name: 'HERITAGE FUND (2% OF DEV CHARGES)', basis: 'pct_of_dev', mult: 0.02, rr_pct: null },
   { code: 'LABOUR_WELFARE_CESS', name: 'LABOUR WELFARE CESS (1% OF RR CONST)', basis: 'pct_of_rr_cost_b', mult: 0.01, rr_pct: null },
   { code: 'TDR_LOADING_CHARGES', name: 'TDR LOADING CHARGES', basis: 'pct_of_rr', mult: 0.03, rr_pct: 3.00 },
-  { code: 'LABOUR_WELFARE_PARKING', name: 'LABOUR WELFARE ON PARKING AREA', basis: 'pct_of_parking_cost', mult: 0.01, rr_pct: null }
+  { code: 'LABOUR_WELFARE_PARKING', name: 'LABOUR WELFARE ON PARKING AREA', basis: 'pct_of_parking_cost', mult: 0.01, rr_pct: null },
+  { code: 'RAIN_WATER_HARVESTING', name: 'RAIN WATER HARVESTING CHARGES', basis: 'manual', mult: 0, rr_pct: null, amount: null },
+  { code: 'AMALGAMATION', name: 'AMALGAMATION CHARGES', basis: 'plot_area_rate_per_sqm', mult: 0, rr_pct: null }
 ];
+
+async function loadRedevelopmentPlotsEvaluated(clientOrPool, projectId, parentFinancialMetrics) {
+  const { rows: redevRows } = await clientOrPool.query(
+    `SELECT prp.*, lp.name AS linked_project_name
+     FROM project_redevelopment_plots prp
+     LEFT JOIN projects lp ON lp.id = prp.linked_project_id
+     WHERE prp.project_id = $1 AND prp.is_active = TRUE
+     ORDER BY prp.order_index ASC, prp.id ASC`,
+    [projectId]
+  );
+
+  const linkedIds = [...new Set(
+    redevRows
+      .filter((r) => r.source_mode === 'linked_project' && r.linked_project_id && Number(r.linked_project_id) !== Number(projectId))
+      .map((r) => Number(r.linked_project_id))
+  )];
+
+  const linkedMetricsByProjectId = {};
+  for (const lid of linkedIds) {
+    const linkedData = await getLinkedProjectFinancialMetrics(clientOrPool, lid);
+    if (linkedData) {
+      linkedMetricsByProjectId[lid] = linkedData;
+    }
+  }
+
+  return evaluateRedevelopmentPlots(redevRows, parentFinancialMetrics, linkedMetricsByProjectId);
+}
+
+async function getLinkedProjectFinancialMetrics(clientOrPool, linkedProjectId) {
+  const { rows: [stmt] } = await clientOrPool.query(
+    'SELECT * FROM project_area_statements WHERE project_id = $1',
+    [linkedProjectId]
+  );
+  if (!stmt) return null;
+  const { rows: fls } = await clientOrPool.query(
+    'SELECT * FROM project_area_floors WHERE area_statement_id = $1 AND is_active = TRUE ORDER BY floor_order ASC, id ASC',
+    [stmt.id]
+  );
+  const { rows: [fin] } = await clientOrPool.query(
+    'SELECT * FROM project_financial_viabilities WHERE project_id = $1',
+    [linkedProjectId]
+  );
+  const { rows: statCharges } = fin
+    ? await clientOrPool.query(
+        'SELECT * FROM project_statutory_charges WHERE financial_viability_id = $1 AND is_deleted = FALSE ORDER BY order_index ASC, id ASC',
+        [fin.id]
+      )
+    : { rows: [] };
+  const { rows: units } = fin
+    ? await clientOrPool.query(
+        'SELECT * FROM project_salable_units WHERE financial_viability_id = $1 ORDER BY order_index ASC, id ASC',
+        [fin.id]
+      )
+    : { rows: [] };
+  const am = calculateAreaMetrics(stmt, fls);
+  return calculateFinancialMetrics(fin || {}, statCharges, units, am);
+}
 
 async function getRecalculatedFeasibility(clientOrPool, projectId) {
   const { rows: [project] } = await clientOrPool.query(
@@ -106,6 +171,7 @@ async function getRecalculatedFeasibility(clientOrPool, projectId) {
 
   const areaMetrics = calculateAreaMetrics(statement, floors);
   const financialMetrics = calculateFinancialMetrics(financial || {}, statutoryCharges, salableUnits, areaMetrics);
+  const redevelopmentSummary = await loadRedevelopmentPlotsEvaluated(clientOrPool, projectId, financialMetrics);
 
   return {
     project,
@@ -115,7 +181,9 @@ async function getRecalculatedFeasibility(clientOrPool, projectId) {
     statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
     salableUnits: financialMetrics.evaluatedSalableUnits,
     areaMetrics,
-    financialMetrics
+    financialMetrics,
+    redevelopmentPlots: redevelopmentSummary.plots,
+    redevelopmentSummary
   };
 }
 
@@ -180,10 +248,19 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
     if (!financial) {
       const { rows: [newFin] } = await client.query(
         `INSERT INTO project_financial_viabilities
-          (project_id, rr_rate_per_sqm, estimated_cost_a_rate, estimated_cost_b_rate, cost_of_plot_rate_per_sqm, cost_of_construction_rate, basement_rate_per_sqm, rent_tenements, rent_per_tenement_per_month, rent_months, stacked_parking_slots, stacked_parking_cost_per_slot, minor_expenses, bpms_staff_charges, airport_noc, fire_noc, entertainment_charges, advocate_fees, extra_stamp_duty, interest_amount, tdr_purchase_factor, period_months, created_by)
-         VALUES ($1, 0.00, 15000.00, 26620.00, 0.00, 0.00, 0.00, 0, 0.00, 0, 0, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.55, '', $2)
+          (project_id, rr_rate_per_sqm, estimated_cost_a_rate, estimated_cost_b_rate, cost_of_plot_rate_per_sqm, cost_of_construction_rate, infrastructure_rate_per_sqm, basement_rate_per_sqm, rent_tenements, rent_per_tenement_per_month, rent_months, stacked_parking_slots, stacked_parking_cost_per_slot, minor_expenses, bpms_staff_charges, airport_noc, fire_noc, entertainment_charges, advocate_fees, extra_stamp_duty, interest_amount, tdr_purchase_factor, period_months, created_by)
+         VALUES ($1, 0.00, $2, $3, 0.00, 0.00, 0.00, 0.00, 0, 0.00, 0, 0, 0.00, NULL, $4, $5, $6, $7, NULL, NULL, 0.00, 0.55, '', $8)
          RETURNING *`,
-        [projectId, req.user.id]
+        [
+          projectId,
+          DEFAULT_ESTIMATED_COST_A_RATE,
+          DEFAULT_ESTIMATED_COST_B_RATE,
+          DEFAULT_ADDITIONAL_EXPENSES.bpms_staff_charges,
+          DEFAULT_ADDITIONAL_EXPENSES.airport_noc,
+          DEFAULT_ADDITIONAL_EXPENSES.fire_noc,
+          DEFAULT_ADDITIONAL_EXPENSES.entertainment_charges,
+          req.user.id
+        ]
       );
       financial = newFin;
 
@@ -191,10 +268,28 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
         const item = DEFAULT_STATUTORY_CATALOG[idx];
         await client.query(
           `INSERT INTO project_statutory_charges
-            (financial_viability_id, charge_code, charge_name, calculation_basis, rate_multiplier, max_cap, rr_percentage, order_index, is_enabled)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)`,
-          [financial.id, item.code, item.name, item.basis, item.mult, item.cap || null, item.rr_pct, idx + 1]
+            (financial_viability_id, charge_code, charge_name, calculation_basis, rate_multiplier, max_cap, rr_percentage, amount, order_index, is_enabled)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true)`,
+          [financial.id, item.code, item.name, item.basis, item.mult, item.cap || null, item.rr_pct, item.amount !== undefined ? item.amount : null, idx + 1]
         );
+      }
+    } else {
+      // Ensure newly restored statutory charges exist on legacy projects if never created
+      const { rows: existingCodes } = await client.query(
+        'SELECT charge_code FROM project_statutory_charges WHERE financial_viability_id = $1',
+        [financial.id]
+      );
+      const codeSet = new Set(existingCodes.map((r) => r.charge_code));
+      for (let idx = 0; idx < DEFAULT_STATUTORY_CATALOG.length; idx++) {
+        const item = DEFAULT_STATUTORY_CATALOG[idx];
+        if ((item.code === 'RAIN_WATER_HARVESTING' || item.code === 'AMALGAMATION') && !codeSet.has(item.code)) {
+          await client.query(
+            `INSERT INTO project_statutory_charges
+              (financial_viability_id, charge_code, charge_name, calculation_basis, rate_multiplier, max_cap, rr_percentage, amount, order_index, is_enabled)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true)`,
+            [financial.id, item.code, item.name, item.basis, item.mult, item.cap || null, item.rr_pct, item.amount !== undefined ? item.amount : null, idx + 1]
+          );
+        }
       }
     }
 
@@ -212,6 +307,7 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
 
     const areaMetrics = calculateAreaMetrics(statement, floors);
     const financialMetrics = calculateFinancialMetrics(financial, statutoryCharges, salableUnits, areaMetrics);
+    const redevelopmentSummary = await loadRedevelopmentPlotsEvaluated(pool, projectId, financialMetrics);
 
     res.json({
       project: projRows[0],
@@ -221,7 +317,9 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
       statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
       salableUnits: financialMetrics.evaluatedSalableUnits,
       areaMetrics,
-      financialMetrics
+      financialMetrics,
+      redevelopmentPlots: redevelopmentSummary.plots,
+      redevelopmentSummary
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -256,13 +354,16 @@ router.post('/preview', authenticate, checkProjectAccess(), requireFeasibilityAc
 
     const areaMetrics = calculateAreaMetrics(draftStatement, draftFloors);
     const financialMetrics = calculateFinancialMetrics(draftFinancial, draftStatutory, draftUnits, areaMetrics);
+    const redevelopmentSummary = await loadRedevelopmentPlotsEvaluated(pool, projectId, financialMetrics);
 
     res.json({
       floors: areaMetrics.evaluatedFloors,
       areaMetrics,
       financialMetrics,
       statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
-      salableUnits: financialMetrics.evaluatedSalableUnits
+      salableUnits: financialMetrics.evaluatedSalableUnits,
+      redevelopmentPlots: redevelopmentSummary.plots,
+      redevelopmentSummary
     });
   } catch (err) {
     console.error('Error computing live feasibility preview:', err);
@@ -301,6 +402,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     ancillary_residential_pct,
     proposed_residential_ancillary_sqm,
     proposed_commercial_ancillary_sqm,
+    lobby_area_pct,
     unit_display,
     total_proposed_pline_override_sqm,
     is_proposed_pline_overridden,
@@ -327,7 +429,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
   let pPlotArea, pCitySurvey, pSiteArea, pDp, pExistingBuiltup, pMargin, pDivFactor;
   let pBasicFsi, pPaidFsi, pProposedPaidFsi, pTdrFactor, pReqTotalTdr, pLegacyPropTdr;
   let pPropRegTdr, pPropSlumTdr, pPrimaryResPct, pPrimaryCommPct, pAncComm, pAncRes;
-  let pPropResAnc, pPropCommAnc;
+  let pPropResAnc, pPropCommAnc, pLobbyAreaPct;
 
   try {
     pPlotArea = parseNumParam(plot_area_sqm, 'plot_area_sqm');
@@ -351,8 +453,13 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     pAncRes = parseNumParam(ancillary_residential_pct, 'ancillary_residential_pct');
     pPropResAnc = parseNumParam(proposed_residential_ancillary_sqm, 'proposed_residential_ancillary_sqm');
     pPropCommAnc = parseNumParam(proposed_commercial_ancillary_sqm, 'proposed_commercial_ancillary_sqm');
+    pLobbyAreaPct = parseNumParam(lobby_area_pct, 'lobby_area_pct');
   } catch (validationErr) {
     return res.status(400).json({ error: validationErr.message });
+  }
+
+  if (pLobbyAreaPct !== null && (pLobbyAreaPct < 0 || pLobbyAreaPct > 100)) {
+    return res.status(400).json({ error: 'lobby_area_pct must be between 0 and 100' });
   }
 
   if (pPrimaryResPct !== null && (pPrimaryResPct < 0 || pPrimaryResPct > 100)) {
@@ -479,42 +586,20 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     const isSwitchedFromGunth = Boolean(existing.is_gunthewari) && !gunthFlag;
 
     if (gunthFlag) {
-      if (req.body.regular_tdr_factor !== undefined && req.body.regular_tdr_factor !== null && req.body.regular_tdr_factor !== '') {
-        const reqRegNum = parseFloat(req.body.regular_tdr_factor);
-        const existingStoredReg = parseOptNum(existing.regular_tdr_factor);
-        const defaultRoadHalf = parsedWidth && ROAD_WIDTH_TDR_MAP[parsedWidth] ? ROAD_WIDTH_TDR_MAP[parsedWidth].regular : 0;
-        const isTryingToEditReg = req.body.is_regular_tdr_overridden === true || (reqRegNum > 0.0001 && Math.abs(reqRegNum - (existingStoredReg ?? defaultRoadHalf)) > 0.0001 && existingStoredReg !== null);
-        if (isTryingToEditReg || (parsedWidth && Math.abs(reqRegNum - defaultRoadHalf) > 0.0001 && reqRegNum > 0.0001) || (reqRegNum > 0.0001 && existingStoredReg === null)) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({ error: 'Regular TDR is not permitted for Gunthewari plots (Slum TDR only).' });
-        }
-      }
-      if (pPropRegTdr !== null && pPropRegTdr > 0.0001) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'Proposed Regular TDR cannot be greater than 0 for Gunthewari plots.' });
-      }
-      eligibleRegLimit = 0;
-
       if (parsedWidth && ROAD_WIDTH_TOTAL_TDR_MAP[parsedWidth] !== undefined) {
         const roadTotalTdr = ROAD_WIDTH_TOTAL_TDR_MAP[parsedWidth];
-        const gunthSlumTier = ROAD_WIDTH_TDR_MAP[parsedWidth].gunthewari;
-        if (slum_tdr_factor !== undefined && slum_tdr_factor !== null && slum_tdr_factor !== '') {
-          const reqSlumNum = parseFloat(slum_tdr_factor);
-          const halfTotal = ROAD_WIDTH_TDR_MAP[parsedWidth].slum;
-          if (Math.abs(reqSlumNum - gunthSlumTier) > 0.0001 && Math.abs(reqSlumNum - halfTotal) > 0.0001) {
-            await client.query('ROLLBACK');
-            return res.status(400).json({
-              error: `Gunthewari Slum TDR is strictly road-width derived (${gunthSlumTier} for ${parsedWidth}m road); independent overrides are not permitted.`
-            });
-          }
-        }
-        if (pReqTotalTdr !== null && Math.abs(pReqTotalTdr - roadTotalTdr) > 0.0001 && Math.abs(pReqTotalTdr - gunthSlumTier) > 0.0001) {
+        const gunthTotal = ROAD_WIDTH_TDR_MAP[parsedWidth].gunthewari;
+        const gunthReg = ROAD_WIDTH_TDR_MAP[parsedWidth].gunthewari_regular;
+        const gunthSlum = ROAD_WIDTH_TDR_MAP[parsedWidth].gunthewari_slum;
+
+        if (pReqTotalTdr !== null && Math.abs(pReqTotalTdr - roadTotalTdr) > 0.0001 && Math.abs(pReqTotalTdr - gunthTotal) > 0.0001) {
           await client.query('ROLLBACK');
           return res.status(400).json({
-            error: `Total TDR for ${parsedWidth}m road is strictly ${roadTotalTdr} (Gunthewari Eligible Slum TDR = ${gunthSlumTier}).`
+            error: `Total TDR for ${parsedWidth}m road is strictly ${roadTotalTdr} (Gunthewari Eligible TDR = ${gunthTotal}).`
           });
         }
-        eligibleSlumLimit = gunthSlumTier;
+        eligibleRegLimit = gunthReg;
+        eligibleSlumLimit = gunthSlum;
 
         // Preserve underlying road split without overwriting when merely toggling classification
         const split = deriveTdrSplit(roadTotalTdr, isRoadWidthChanged ? null : (existing.is_regular_tdr_overridden ? existing.regular_tdr_factor : null));
@@ -523,10 +608,12 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         resolvedSlumTdr = split.slumTdrFactor;
         if (isRoadWidthChanged) nextIsRegOverridden = false;
       } else {
-        eligibleSlumLimit = parseOptNum(slum_tdr_factor) ?? parseNum(existing.slum_tdr_factor, 0);
-        resolvedTotalTdr = parseOptNum(existing.total_tdr_factor) ?? (eligibleSlumLimit > 0 ? Math.round(eligibleSlumLimit * 2 * 10000) / 10000 : 0);
-        resolvedSlumTdr = eligibleSlumLimit;
-        resolvedRegularTdr = parseOptNum(existing.regular_tdr_factor) ?? eligibleSlumLimit;
+        resolvedTotalTdr = parseOptNum(existing.total_tdr_factor) ?? 0;
+        const gunthTotal = Math.round(resolvedTotalTdr * 0.5 * 10000) / 10000;
+        eligibleRegLimit = Math.round(gunthTotal * 0.5 * 10000) / 10000;
+        eligibleSlumLimit = Math.round((gunthTotal - eligibleRegLimit) * 10000) / 10000;
+        resolvedRegularTdr = parseOptNum(existing.regular_tdr_factor) ?? eligibleRegLimit;
+        resolvedSlumTdr = parseOptNum(existing.slum_tdr_factor) ?? eligibleSlumLimit;
       }
     } else if (parsedWidth && ROAD_WIDTH_TOTAL_TDR_MAP[parsedWidth] !== undefined) {
       const roadTotalTdr = ROAD_WIDTH_TOTAL_TDR_MAP[parsedWidth];
@@ -585,7 +672,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         }
       }
 
-      if (slum_tdr_factor !== undefined && slum_tdr_factor !== null && slum_tdr_factor !== '' && !isSwitchedFromGunth) {
+      if (slum_tdr_factor !== undefined && slum_tdr_factor !== null && slum_tdr_factor !== '') {
         const reqSlum = parseFloat(slum_tdr_factor);
         if (!isNaN(reqSlum) && Math.abs(reqSlum - resolvedSlumTdr) > 0.0001) {
           await client.query('ROLLBACK');
@@ -624,18 +711,12 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
 
     const checkFinalPropReg = hasPropRegKey
       ? pPropRegTdr
-      : (req.body.reset_proposed ? (gunthFlag ? 0 : null) : parseOptNum(existing.proposed_regular_tdr_factor));
+      : (req.body.reset_proposed ? null : parseOptNum(existing.proposed_regular_tdr_factor));
     const checkFinalPropSlum = hasPropSlumKey
       ? pPropSlumTdr
       : (req.body.reset_proposed ? null : parseOptNum(existing.proposed_slum_tdr_factor));
 
-    if (gunthFlag && checkFinalPropReg !== null && checkFinalPropReg > 0.0001) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({
-        error: `Existing Proposed Regular TDR (${checkFinalPropReg}) exceeds Gunthewari eligibility (0). Reset or set proposed_regular_tdr_factor to 0 before switching to Gunthewari.`
-      });
-    }
-    if (!gunthFlag && checkFinalPropReg !== null && checkFinalPropReg > maxRegLimit + 0.0001) {
+    if (checkFinalPropReg !== null && checkFinalPropReg > maxRegLimit + 0.0001) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         error: `Proposed Regular TDR (${checkFinalPropReg}) cannot exceed Permissible Regular TDR (${maxRegLimit})`
@@ -657,7 +738,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     }
 
     const finalPropPaid = req.body.reset_proposed && !hasPropPaidKey ? null : pProposedPaidFsi;
-    const finalPropReg = gunthFlag ? 0 : (hasPropRegKey ? pPropRegTdr : (req.body.reset_proposed ? null : existing.proposed_regular_tdr_factor));
+    const finalPropReg = hasPropRegKey ? pPropRegTdr : (req.body.reset_proposed ? null : existing.proposed_regular_tdr_factor);
     const finalPropSlum = hasPropSlumKey ? pPropSlumTdr : (req.body.reset_proposed ? null : existing.proposed_slum_tdr_factor);
 
     const hasPropResAncKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_residential_ancillary_sqm');
@@ -681,6 +762,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
       primary_fsi_commercial_pct: finalPrimaryCommPct,
       ancillary_commercial_pct: pAncComm !== null ? pAncComm : existing.ancillary_commercial_pct,
       ancillary_residential_pct: pAncRes !== null ? pAncRes : existing.ancillary_residential_pct,
+      lobby_area_pct: pLobbyAreaPct !== null ? pLobbyAreaPct : existing.lobby_area_pct,
       proposed_paid_fsi_factor: hasPropPaidKey || req.body.reset_proposed ? finalPropPaid : existing.proposed_paid_fsi_factor,
       proposed_regular_tdr_factor: finalPropReg,
       proposed_slum_tdr_factor: finalPropSlum,
@@ -756,6 +838,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         proposed_pline_overridden_at = CASE WHEN $32 = TRUE THEN NOW() ELSE (CASE WHEN $32 = FALSE THEN NULL ELSE proposed_pline_overridden_at END) END,
         parking_config = COALESCE($36, parking_config),
         regulatory_profile = COALESCE($37, regulatory_profile),
+        lobby_area_pct = COALESCE($49, lobby_area_pct),
         version = version + 1,
         updated_at = NOW()
        WHERE project_id = $35
@@ -776,7 +859,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         pLegacyPropTdr,
         hasPropPaidKey || Boolean(req.body.reset_proposed),
         finalPropPaid,
-        hasPropRegKey || gunthFlag || Boolean(req.body.reset_proposed),
+        hasPropRegKey || Boolean(req.body.reset_proposed),
         finalPropReg,
         hasPropSlumKey || Boolean(req.body.reset_proposed),
         finalPropSlum,
@@ -808,7 +891,8 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         resAncValueChanged,
         nextResAncBasis,
         commAncValueChanged,
-        nextCommAncBasis
+        nextCommAncBasis,
+        pLobbyAreaPct
       ]
     );
 
@@ -860,7 +944,7 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
   } = req.body;
 
   try {
-    let { rows: [stmt] } = await pool.query('SELECT id FROM project_area_statements WHERE project_id = $1', [projectId]);
+    let { rows: [stmt] } = await pool.query('SELECT id, lobby_area_pct FROM project_area_statements WHERE project_id = $1', [projectId]);
     if (!stmt) {
       const { rows: projRows } = await pool.query('SELECT * FROM projects WHERE id = $1', [projectId]);
       if (!projRows[0]) return res.status(404).json({ error: 'Project not found' });
@@ -903,11 +987,15 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
     }
 
     const isHabitable = !isParking && resolvedFloorType !== 'terrace' && resolvedFloorType !== 'service';
+    const isGroundParking = isGroundParkingFloor({ floor_name: resolvedFloorName, floor_type: resolvedFloorType, usage_type: resolvedUsageType });
+    const lobbyRatio = parseNum(stmt.lobby_area_pct, DEFAULT_LOBBY_AREA_PCT) / 100;
     let pline = isHabitable ? (parseFloat(pline_area_sqm) || 0) : 0;
     const isOverride = isHabitable ? Boolean(is_lobby_overridden) : false;
     const isPlineOv = isHabitable ? Boolean(is_pline_overridden) : false;
     const plineOvReason = isHabitable ? (pline_override_reason || null) : null;
-    let lobby = !isHabitable ? 0 : (isOverride ? (parseFloat(lobby_area_sqm) || 0) : Math.round(pline * 0.15 * 100) / 100);
+    const calcLobby = isHabitable ? Math.round(pline * lobbyRatio * 100) / 100 : 0;
+    let lobby = !isHabitable ? 0 : (isOverride ? (parseFloat(lobby_area_sqm) || 0) : calcLobby);
+    const lobbyBasis = isOverride ? calcLobby : null;
     if (isHabitable && isOverride && lobby > pline + 0.0001) {
       return res.status(400).json({ error: `Lobby Area (${lobby} sq m) cannot exceed P-Line Area (${pline} sq m).` });
     }
@@ -925,17 +1013,18 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
 
     const { rows: [newFloor] } = await pool.query(
       `INSERT INTO project_area_floors
-        (area_statement_id, floor_name, floor_order, height_meters, pline_area_sqm, lobby_area_sqm, is_lobby_overridden, is_pline_overridden, pline_override_reason, builtup_for_owners_sqm, builtup_for_sale_sqm, usage_type, floor_type, no_of_units, area_for_1_unit, rate_per_sqm, cost_for_1_unit, remarks)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+        (area_statement_id, floor_name, floor_order, height_meters, pline_area_sqm, lobby_area_sqm, is_lobby_overridden, lobby_basis_sqm, is_pline_overridden, pline_override_reason, builtup_for_owners_sqm, builtup_for_sale_sqm, usage_type, floor_type, no_of_units, area_for_1_unit, rate_per_sqm, cost_for_1_unit, remarks)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
        RETURNING *`,
       [
         stmt.id,
         resolvedFloorName,
         floor_order || nextOrder,
-        parseNum(height_meters, 2.85),
+        isGroundParking ? 0 : parseNum(height_meters, 2.85),
         pline,
         lobby,
         isOverride,
+        lobbyBasis,
         isPlineOv,
         plineOvReason,
         builtup_for_owners_sqm !== undefined ? parseFloat(builtup_for_owners_sqm) : null,
@@ -975,11 +1064,12 @@ router.put('/area/floors/batch', authenticate, checkProjectAccess(), requireFeas
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows: [stmt] } = await client.query('SELECT id FROM project_area_statements WHERE project_id = $1 FOR UPDATE', [projectId]);
+    const { rows: [stmt] } = await client.query('SELECT id, lobby_area_pct FROM project_area_statements WHERE project_id = $1 FOR UPDATE', [projectId]);
     if (!stmt) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Area statement not found' });
     }
+    const lobbyRatio = parseNum(stmt.lobby_area_pct, DEFAULT_LOBBY_AREA_PCT) / 100;
 
     const { rows: existingFloors } = await client.query('SELECT * FROM project_area_floors WHERE area_statement_id = $1', [stmt.id]);
     const existingMap = new Map(existingFloors.map(ef => [ef.id, ef]));
@@ -1014,11 +1104,19 @@ router.put('/area/floors/batch', authenticate, checkProjectAccess(), requireFeas
       }
 
       const isHabitable = !isParking && floorRecord.floor_type !== 'terrace' && floorRecord.floor_type !== 'service';
+      const isGroundParking = isGroundParkingFloor(floorRecord);
       if (!isHabitable) {
         pline = 0;
       }
+      const effectiveHeight = isGroundParking ? 0 : height;
       const isLobbyOv = isHabitable ? Boolean(f.is_lobby_overridden) : false;
-      const lobby = !isHabitable ? 0 : (isLobbyOv ? parseNum(f.lobby_area_sqm, 0) : Math.round(pline * 0.15 * 100) / 100);
+      const calcLobby = isHabitable ? Math.round(pline * lobbyRatio * 100) / 100 : 0;
+      const lobby = !isHabitable ? 0 : (isLobbyOv ? parseNum(f.lobby_area_sqm, 0) : calcLobby);
+      let nextLobbyBasis = null;
+      if (isLobbyOv) {
+        const lobbyChanged = !existing?.is_lobby_overridden || Math.abs(lobby - parseNum(existing?.lobby_area_sqm, 0)) > 0.001;
+        nextLobbyBasis = lobbyChanged ? calcLobby : (existing?.lobby_basis_sqm ?? calcLobby);
+      }
       if (lobby < 0) {
         await client.query('ROLLBACK');
         return res.status(400).json({ error: `${f.floor_name || existing?.floor_name || 'Floor'}: Lobby Area cannot be negative.` });
@@ -1045,6 +1143,7 @@ router.put('/area/floors/batch', authenticate, checkProjectAccess(), requireFeas
           pline_area_sqm = $2,
           lobby_area_sqm = $3,
           is_lobby_overridden = $4,
+          lobby_basis_sqm = $14,
           builtup_for_sale_sqm = $5,
           usage_type = COALESCE($6, usage_type),
           no_of_units = $7,
@@ -1055,7 +1154,7 @@ router.put('/area/floors/batch', authenticate, checkProjectAccess(), requireFeas
           updated_at = NOW()
          WHERE id = $12 AND area_statement_id = $13`,
         [
-          height,
+          effectiveHeight,
           pline,
           lobby,
           isLobbyOv,
@@ -1067,7 +1166,8 @@ router.put('/area/floors/batch', authenticate, checkProjectAccess(), requireFeas
           f.pline_override_reason || null,
           f.remarks !== undefined ? f.remarks : null,
           parseInt(f.id, 10),
-          stmt.id
+          stmt.id,
+          nextLobbyBasis
         ]
       );
     }
@@ -1134,12 +1234,21 @@ router.put('/area/floors/:floorId', authenticate, checkProjectAccess(), requireF
       }
     }
 
+    const { rows: [stmtRow] } = await pool.query(
+      'SELECT lobby_area_pct FROM project_area_statements WHERE project_id = $1',
+      [projectId]
+    );
+    const lobbyRatio = parseNum(stmtRow?.lobby_area_pct, DEFAULT_LOBBY_AREA_PCT) / 100;
+
     const isHabitable = !isParking && targetFloorType !== 'terrace' && targetFloorType !== 'service';
+    const isGroundParking = isGroundParkingFloor(floorRecord);
     let pline = isHabitable ? (pline_area_sqm !== undefined ? parseNum(pline_area_sqm, 0) : parseNum(existing.pline_area_sqm, 0)) : 0;
     if (pline < 0) return res.status(400).json({ error: 'P-Line Area cannot be negative.' });
     const isOverride = isHabitable ? (is_lobby_overridden !== undefined ? Boolean(is_lobby_overridden) : Boolean(existing.is_lobby_overridden)) : false;
 
+    const calcLobby = isHabitable ? Math.round(pline * lobbyRatio * 100) / 100 : 0;
     let lobby = !isHabitable ? 0 : existing.lobby_area_sqm;
+    let nextLobbyBasis = null;
     if (isHabitable) {
       if (isOverride) {
         if (lobby_area_sqm !== undefined) lobby = parseNum(lobby_area_sqm, 0);
@@ -1147,8 +1256,10 @@ router.put('/area/floors/:floorId', authenticate, checkProjectAccess(), requireF
         if (lobby > pline + 0.0001) {
           return res.status(400).json({ error: `Lobby Area (${lobby} sq m) cannot exceed P-Line Area (${pline} sq m).` });
         }
+        const lobbyChanged = !existing.is_lobby_overridden || Math.abs(lobby - parseNum(existing.lobby_area_sqm, 0)) > 0.001;
+        nextLobbyBasis = lobbyChanged ? calcLobby : (existing.lobby_basis_sqm ?? calcLobby);
       } else {
-        lobby = Math.round(pline * 0.15 * 100) / 100;
+        lobby = calcLobby;
       }
     }
 
@@ -1186,13 +1297,14 @@ router.put('/area/floors/:floorId', authenticate, checkProjectAccess(), requireF
         is_pline_overridden = $15,
         pline_override_reason = CASE WHEN $15 = TRUE THEN $16 ELSE NULL END,
         remarks = COALESCE($17, remarks),
+        lobby_basis_sqm = $20,
         updated_at = NOW()
        WHERE id = $18 AND area_statement_id = (SELECT id FROM project_area_statements WHERE project_id = $19)
        RETURNING *`,
       [
         floor_name ? floor_name.trim() : null,
         floor_order !== undefined ? parseInt(floor_order, 10) : null,
-        height_meters !== undefined ? parseNum(height_meters, 3.0) : null,
+        isGroundParking ? 0 : (height_meters !== undefined ? parseNum(height_meters, 3.0) : null),
         pline,
         lobby,
         isOverride,
@@ -1208,7 +1320,8 @@ router.put('/area/floors/:floorId', authenticate, checkProjectAccess(), requireF
         pline_override_reason || null,
         remarks !== undefined ? remarks : null,
         floorId,
-        projectId
+        projectId,
+        nextLobbyBasis
       ]
     );
 
@@ -1450,6 +1563,7 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
     is_cost_of_plot_included,
     cost_of_construction_rate,
     cost_of_infrastructure,
+    infrastructure_rate_per_sqm,
     cost_of_basement,
     basement_area_sqm,
     basement_rate_per_sqm,
@@ -1487,7 +1601,7 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
     return parsed;
   };
 
-  let pRrRate, pTdrFactor, pCostARate, pCostBRate, pCostPlot, pCostPlotRate, pCostConstRate, pCostInfra;
+  let pRrRate, pTdrFactor, pCostARate, pCostBRate, pCostPlot, pCostPlotRate, pCostConstRate, pCostInfra, pInfraRate;
   let pCostBasement, pBasementArea, pBasementRate, pInterest, pRentAmt, pRentTenements, pRentPerMonth, pRentMonths;
   let pStackedCost, pStackedSlots, pStackedCostPerSlot, pMinorExp, pBpms, pAirport, pFire, pEntertainment, pExtraStamp, pAdvocate;
 
@@ -1500,6 +1614,7 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
     pCostPlotRate = parseFinParam(cost_of_plot_rate_per_sqm, 'cost_of_plot_rate_per_sqm');
     pCostConstRate = parseFinParam(cost_of_construction_rate, 'cost_of_construction_rate');
     pCostInfra = parseFinParam(cost_of_infrastructure, 'cost_of_infrastructure');
+    pInfraRate = parseFinParam(infrastructure_rate_per_sqm, 'infrastructure_rate_per_sqm');
     pCostBasement = parseFinParam(cost_of_basement, 'cost_of_basement');
     pBasementArea = parseFinParam(basement_area_sqm, 'basement_area_sqm');
     pBasementRate = parseFinParam(basement_rate_per_sqm, 'basement_rate_per_sqm');
@@ -1539,6 +1654,10 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
       return res.status(409).json({ error: 'Financial viability record was modified by another session. Please reload before saving.' });
     }
 
+    const hasMinorExpKey = Object.prototype.hasOwnProperty.call(req.body, 'minor_expenses');
+    const hasExtraStampKey = Object.prototype.hasOwnProperty.call(req.body, 'extra_stamp_duty');
+    const hasAdvocateKey = Object.prototype.hasOwnProperty.call(req.body, 'advocate_fees');
+
     const { rows: [updated] } = await client.query(
       `UPDATE project_financial_viabilities SET
         rr_rate_per_sqm = COALESCE($1, rr_rate_per_sqm),
@@ -1549,6 +1668,7 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
         cost_of_plot_rate_per_sqm = COALESCE($6, cost_of_plot_rate_per_sqm),
         cost_of_construction_rate = COALESCE($7, cost_of_construction_rate),
         cost_of_infrastructure = COALESCE($8, cost_of_infrastructure),
+        infrastructure_rate_per_sqm = COALESCE($34, infrastructure_rate_per_sqm),
         cost_of_basement = COALESCE($9, cost_of_basement),
         basement_area_sqm = COALESCE($10, basement_area_sqm),
         basement_rate_per_sqm = COALESCE($11, basement_rate_per_sqm),
@@ -1560,13 +1680,13 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
         stacked_parking_cost = COALESCE($17, stacked_parking_cost),
         stacked_parking_slots = COALESCE($18, stacked_parking_slots),
         stacked_parking_cost_per_slot = COALESCE($19, stacked_parking_cost_per_slot),
-        minor_expenses = COALESCE($20, minor_expenses),
+        minor_expenses = CASE WHEN $31::boolean THEN $20::numeric ELSE minor_expenses END,
         bpms_staff_charges = COALESCE($21, bpms_staff_charges),
         airport_noc = COALESCE($22, airport_noc),
         fire_noc = COALESCE($23, fire_noc),
         entertainment_charges = COALESCE($24, entertainment_charges),
-        extra_stamp_duty = COALESCE($25, extra_stamp_duty),
-        advocate_fees = COALESCE($26, advocate_fees),
+        extra_stamp_duty = CASE WHEN $32::boolean THEN $25::numeric ELSE extra_stamp_duty END,
+        advocate_fees = CASE WHEN $33::boolean THEN $26::numeric ELSE advocate_fees END,
         period_months = COALESCE($27, period_months),
         notes = COALESCE($28, notes),
         is_cost_of_plot_included = COALESCE($29, is_cost_of_plot_included),
@@ -1604,7 +1724,11 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
         pPeriodStr,
         notes !== undefined ? notes : null,
         is_cost_of_plot_included !== undefined ? Boolean(is_cost_of_plot_included) : null,
-        projectId
+        projectId,
+        hasMinorExpKey,
+        hasExtraStampKey,
+        hasAdvocateKey,
+        pInfraRate
       ]
     );
 
@@ -2030,7 +2154,7 @@ router.delete('/financial/salable-units/:unitId', authenticate, checkProjectAcce
 router.patch('/statutory/:chargeId', authenticate, checkProjectAccess(), requireFeasibilityEdit, async (req, res) => {
   const projectId = parseInt(req.params.projectId, 10);
   const chargeId = parseInt(req.params.chargeId, 10);
-  const { is_enabled, rr_percentage, amount, is_custom, charge_name } = req.body;
+  const { is_enabled, rr_percentage, rate_multiplier, amount, is_custom, charge_name } = req.body;
 
   const client = await pool.connect();
   try {
@@ -2047,10 +2171,11 @@ router.patch('/statutory/:chargeId', authenticate, checkProjectAccess(), require
       return res.status(404).json({ error: 'Statutory charge not found' });
     }
 
+    const hasAmountKey = Object.prototype.hasOwnProperty.call(req.body, 'amount');
     let parsedAmount = null;
     if (amount !== undefined) {
       if (amount === null || (typeof amount === 'string' && amount.trim() === '')) {
-        parsedAmount = 0;
+        parsedAmount = existing.charge_code === 'RAIN_WATER_HARVESTING' ? null : 0;
       } else {
         const p = parseFloat(amount);
         if (isNaN(p) || !isFinite(p)) {
@@ -2062,6 +2187,24 @@ router.patch('/statutory/:chargeId', authenticate, checkProjectAccess(), require
           return res.status(400).json({ error: 'Statutory charge amount cannot be negative' });
         }
         parsedAmount = p;
+      }
+    }
+
+    let parsedRateMult = null;
+    if (rate_multiplier !== undefined) {
+      if (rate_multiplier === null || (typeof rate_multiplier === 'string' && rate_multiplier.trim() === '')) {
+        parsedRateMult = 0;
+      } else {
+        const p = parseFloat(rate_multiplier);
+        if (isNaN(p) || !isFinite(p)) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Rate multiplier must be a valid number' });
+        }
+        if (p < 0) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Rate multiplier cannot be negative' });
+        }
+        parsedRateMult = p;
       }
     }
 
@@ -2084,16 +2227,22 @@ router.patch('/statutory/:chargeId', authenticate, checkProjectAccess(), require
     }
 
     // Only allow amount updates on manual/custom charges so calculated rows cannot drift via arbitrary amount writes
-    const isManualOrCustom = existing.charge_code === 'LABOUR_WELFARE_PARKING' || existing.is_custom || Boolean(is_custom);
+    const isManualOrCustom =
+      existing.charge_code === 'LABOUR_WELFARE_PARKING' ||
+      existing.charge_code === 'RAIN_WATER_HARVESTING' ||
+      existing.is_custom ||
+      Boolean(is_custom);
     const amountToWrite = isManualOrCustom ? parsedAmount : null;
+    const writeAmountFlag = isManualOrCustom && hasAmountKey;
 
     const { rows: [updated] } = await client.query(
       `UPDATE project_statutory_charges SET
         is_enabled = COALESCE($1, is_enabled),
         rr_percentage = CASE WHEN $2::numeric IS NOT NULL THEN $2::numeric ELSE rr_percentage END,
-        amount = COALESCE($3, amount),
+        amount = CASE WHEN $7::boolean THEN $3::numeric ELSE amount END,
         is_custom = COALESCE($4, is_custom),
-        charge_name = COALESCE($5, charge_name)
+        charge_name = COALESCE($5, charge_name),
+        rate_multiplier = COALESCE($8, rate_multiplier)
        WHERE id = $6
        RETURNING *`,
       [
@@ -2102,7 +2251,9 @@ router.patch('/statutory/:chargeId', authenticate, checkProjectAccess(), require
         amountToWrite,
         is_custom !== undefined ? Boolean(is_custom) : null,
         charge_name ? charge_name.trim() : null,
-        chargeId
+        chargeId,
+        writeAmountFlag,
+        parsedRateMult
       ]
     );
 
@@ -2209,7 +2360,9 @@ router.post('/snapshots', authenticate, checkProjectAccess(), requireFeasibility
           financial: recalc?.financial || {},
           statutoryCharges: recalc?.statutoryCharges || [],
           salableUnits: recalc?.salableUnits || [],
-          financialMetrics: recalc?.financialMetrics || {}
+          financialMetrics: recalc?.financialMetrics || {},
+          redevelopmentPlots: recalc?.redevelopmentPlots || [],
+          redevelopmentSummary: recalc?.redevelopmentSummary || { plots: [], plotCount: 0, configuredProfitCount: 0, totalProfitAllPlots: 0 }
         };
       }
     }
@@ -2278,46 +2431,170 @@ router.get('/snapshots/:snapshotId', authenticate, checkProjectAccess(), require
   }
 });
 
-async function resolveExportData(projectId, snapshotIdParam) {
-  const { rows: [project] } = await pool.query('SELECT id, name, area_sq_ft, type, location, client_name, status FROM projects WHERE id = $1', [projectId]);
+async function getReadOnlyFeasibility(client, projectId) {
+  const { rows: [project] } = await client.query(
+    'SELECT id, name, location, client_name, type, area_sq_ft, status FROM projects WHERE id = $1',
+    [projectId]
+  );
   if (!project) return null;
 
-  if (snapshotIdParam) {
-    const sid = parseInt(snapshotIdParam, 10);
-    const { rows: [snap] } = await pool.query(
-      'SELECT * FROM project_feasibility_snapshots WHERE id = $1 AND project_id = $2',
-      [sid, projectId]
-    );
-    if (!snap) return { notFoundSnapshot: true };
-    const areaSnap = snap.area_data_snapshot || {};
-    const finSnap = snap.financial_data_snapshot || {};
-    const statement = areaSnap.statement || {};
-    const floors = areaSnap.floors || [];
-    const financial = finSnap.financial || {};
-    const statutoryCharges = finSnap.statutoryCharges || [];
-    const salableUnits = finSnap.salableUnits || [];
-    const areaMetrics = areaSnap.areaMetrics || calculateAreaMetrics(statement, floors);
-    const financialMetrics = finSnap.financialMetrics || calculateFinancialMetrics(financial, statutoryCharges, salableUnits, areaMetrics);
-    return {
-      project,
-      statement,
-      floors: areaMetrics.evaluatedFloors || floors,
-      financial,
-      statutoryCharges: financialMetrics.evaluatedStatutoryCharges || statutoryCharges,
-      salableUnits: financialMetrics.evaluatedSalableUnits || salableUnits,
-      areaMetrics,
-      financialMetrics
-    };
+  const { rows: [rawStatement] } = await client.query(
+    'SELECT * FROM project_area_statements WHERE project_id = $1',
+    [projectId]
+  );
+  if (!rawStatement) return null;
+
+  const statement = { ...rawStatement };
+  if (project.area_sq_ft && !isNaN(parseFloat(project.area_sq_ft))) {
+    const canonicalPlotAreaSqm = Math.round((parseFloat(project.area_sq_ft) / SQM_TO_SQFT) * 10000) / 10000;
+    if (Math.abs(parseFloat(statement.plot_area_sqm || 0) - canonicalPlotAreaSqm) > 0.0001) {
+      statement.plot_area_sqm = canonicalPlotAreaSqm;
+    }
   }
 
-  return getRecalculatedFeasibility(pool, projectId);
+  const { rows: floors } = await client.query(
+    'SELECT * FROM project_area_floors WHERE area_statement_id = $1 AND is_active = TRUE ORDER BY floor_order ASC, id ASC',
+    [statement.id]
+  );
+  const { rows: [financial] } = await client.query(
+    'SELECT * FROM project_financial_viabilities WHERE project_id = $1',
+    [projectId]
+  );
+  const { rows: statutoryCharges } = financial
+    ? await client.query(
+        'SELECT * FROM project_statutory_charges WHERE financial_viability_id = $1 AND is_deleted = FALSE ORDER BY order_index ASC, id ASC',
+        [financial.id]
+      )
+    : { rows: [] };
+  const { rows: salableUnits } = financial
+    ? await client.query(
+        'SELECT * FROM project_salable_units WHERE financial_viability_id = $1 ORDER BY order_index ASC, id ASC',
+        [financial.id]
+      )
+    : { rows: [] };
+
+  const areaMetrics = calculateAreaMetrics(statement, floors);
+  const financialMetrics = calculateFinancialMetrics(financial || {}, statutoryCharges, salableUnits, areaMetrics);
+  const redevelopmentSummary = await loadRedevelopmentPlotsEvaluated(client, projectId, financialMetrics);
+
+  return {
+    project,
+    statement,
+    floors: areaMetrics.evaluatedFloors,
+    financial: financial || {},
+    statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
+    salableUnits: financialMetrics.evaluatedSalableUnits,
+    areaMetrics,
+    financialMetrics,
+    redevelopmentPlots: redevelopmentSummary.plots,
+    redevelopmentSummary
+  };
+}
+
+async function resolveExportData(projectId, snapshotIdParam, plotProjectIdsParam = null) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+
+    const { rows: [project] } = await client.query(
+      'SELECT id, name, area_sq_ft, type, location, client_name, status FROM projects WHERE id = $1',
+      [projectId]
+    );
+    if (!project) {
+      await client.query('COMMIT');
+      return null;
+    }
+
+    let baseData = null;
+
+    if (snapshotIdParam) {
+      const sid = parseInt(snapshotIdParam, 10);
+      const { rows: [snap] } = await client.query(
+        'SELECT * FROM project_feasibility_snapshots WHERE id = $1 AND project_id = $2',
+        [sid, projectId]
+      );
+      if (!snap) {
+        await client.query('COMMIT');
+        return { notFoundSnapshot: true };
+      }
+      const areaSnap = snap.area_data_snapshot || {};
+      const finSnap = snap.financial_data_snapshot || {};
+      const statement = areaSnap.statement || {};
+      const floors = areaSnap.floors || [];
+      const financial = finSnap.financial || {};
+      const statutoryCharges = finSnap.statutoryCharges || [];
+      const salableUnits = finSnap.salableUnits || [];
+      const areaMetrics = areaSnap.areaMetrics || calculateAreaMetrics(statement, floors);
+      const financialMetrics = finSnap.financialMetrics || calculateFinancialMetrics(financial, statutoryCharges, salableUnits, areaMetrics);
+      const redevelopmentPlots = Array.isArray(finSnap.redevelopmentPlots) ? finSnap.redevelopmentPlots : [];
+      const redevelopmentSummary = finSnap.redevelopmentSummary || {
+        plots: redevelopmentPlots,
+        plotCount: redevelopmentPlots.length,
+        configuredProfitCount: redevelopmentPlots.filter((p) => p.expected_profit_salable !== null && p.expected_profit_salable !== undefined).length,
+        totalProfitAllPlots: redevelopmentPlots.reduce((s, p) => s + (Number(p.expected_profit_salable) || 0), 0)
+      };
+      baseData = {
+        project,
+        statement,
+        floors: areaMetrics.evaluatedFloors || floors,
+        financial,
+        statutoryCharges: financialMetrics.evaluatedStatutoryCharges || statutoryCharges,
+        salableUnits: financialMetrics.evaluatedSalableUnits || salableUnits,
+        areaMetrics,
+        financialMetrics,
+        redevelopmentPlots,
+        redevelopmentSummary,
+        snapshotMeta: {
+          snapshotId: snap.id,
+          version: snap.version_number,
+          snapshotName: snap.snapshot_name
+        }
+      };
+    } else {
+      baseData = await getReadOnlyFeasibility(client, projectId);
+      if (!baseData) {
+        await client.query('COMMIT');
+        return null;
+      }
+      baseData.snapshotMeta = { snapshotId: null, version: 'live', snapshotName: null };
+    }
+
+    if (plotProjectIdsParam) {
+      const ids = String(plotProjectIdsParam)
+        .split(',')
+        .map((s) => parseInt(s.trim(), 10))
+        .filter((n) => Number.isInteger(n) && n > 0);
+      if (ids.length > 0) {
+        const plots = [];
+        for (const pid of ids) {
+          if (pid === projectId) {
+            plots.push(baseData);
+          } else {
+            const plotData = await getReadOnlyFeasibility(client, pid);
+            if (plotData) plots.push(plotData);
+          }
+        }
+        if (plots.length > 0) {
+          baseData.plots = plots;
+        }
+      }
+    }
+
+    await client.query('COMMIT');
+    return baseData;
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 // 14a. GET /api/projects/:projectId/feasibility/export/excel
 router.get('/export/excel', authenticate, checkProjectAccess(), requireFeasibilityAccess, async (req, res) => {
   const projectId = parseInt(req.params.projectId, 10);
   try {
-    const data = await resolveExportData(projectId, req.query.snapshotId);
+    const data = await resolveExportData(projectId, req.query.snapshotId, req.query.plotProjectIds);
     if (!data) return res.status(404).json({ error: 'Project or feasibility data not found' });
     if (data.notFoundSnapshot) return res.status(404).json({ error: 'Requested feasibility snapshot not found' });
 
@@ -2336,7 +2613,7 @@ router.get('/export/excel', authenticate, checkProjectAccess(), requireFeasibili
 router.get('/export/pdf', authenticate, checkProjectAccess(), requireFeasibilityAccess, async (req, res) => {
   const projectId = parseInt(req.params.projectId, 10);
   try {
-    const data = await resolveExportData(projectId, req.query.snapshotId);
+    const data = await resolveExportData(projectId, req.query.snapshotId, req.query.plotProjectIds);
     if (!data) return res.status(404).json({ error: 'Project or feasibility data not found' });
     if (data.notFoundSnapshot) return res.status(404).json({ error: 'Requested feasibility snapshot not found' });
 
@@ -2419,6 +2696,227 @@ router.get('/export', authenticate, checkProjectAccess(), requireFeasibilityAcce
   } catch (err) {
     console.error('Error generating feasibility export:', err);
     res.status(500).json({ error: 'Failed to generate feasibility export document' });
+  }
+});
+
+// 16. MULTI-PLOT FINANCIAL STATEMENT OF REDEVELOPMENT CRUD
+router.get('/redevelopment-plots', authenticate, checkProjectAccess(), requireFeasibilityAccess, async (req, res) => {
+  const projectId = parseInt(req.params.projectId, 10);
+  try {
+    const recalc = await getRecalculatedFeasibility(pool, projectId);
+    if (!recalc) return res.status(404).json({ error: 'Project or feasibility data not found' });
+
+    const { rows: availableLinkProjects } = await pool.query(
+      `SELECT p.id, p.name, p.location
+       FROM projects p
+       INNER JOIN project_area_statements pas ON pas.project_id = p.id
+       WHERE p.id <> $1
+       ORDER BY p.id DESC
+       LIMIT 100`,
+      [projectId]
+    );
+
+    res.json({
+      plots: recalc.redevelopmentPlots,
+      summary: recalc.redevelopmentSummary,
+      availableLinkProjects
+    });
+  } catch (err) {
+    console.error('Error fetching redevelopment plots:', err);
+    res.status(500).json({ error: 'Failed to load redevelopment plots' });
+  }
+});
+
+function parseNonNegOptMoney(rawVal, fieldLabel) {
+  if (rawVal === null || rawVal === undefined || rawVal === '') {
+    return { valid: true, value: null };
+  }
+  const parsed = Number(rawVal);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return { valid: false, error: `${fieldLabel} must be a non-negative number.` };
+  }
+  return { valid: true, value: Math.round((parsed + Number.EPSILON) * 100) / 100 };
+}
+
+router.post('/redevelopment-plots', authenticate, checkProjectAccess(), requireFeasibilityEdit, async (req, res) => {
+  const projectId = parseInt(req.params.projectId, 10);
+  const {
+    plot_identifier,
+    source_mode = 'unattributed',
+    linked_project_id = null,
+    expected_profit_salable = null,
+    liaisoning_cost = null,
+    order_index
+  } = req.body;
+
+  const cleanIdent = typeof plot_identifier === 'string' ? plot_identifier.trim() : '';
+  if (!cleanIdent) {
+    return res.status(400).json({ error: 'Plot Number / Identifier is required.' });
+  }
+  if (!['parent_project', 'linked_project', 'unattributed'].includes(source_mode)) {
+    return res.status(400).json({ error: 'Invalid source_mode.' });
+  }
+
+  const profitCheck = parseNonNegOptMoney(expected_profit_salable, 'Expected Profit from Salable Components');
+  if (!profitCheck.valid) return res.status(400).json({ error: profitCheck.error });
+  const parsedProfit = profitCheck.value;
+
+  const liaisonCheck = parseNonNegOptMoney(liaisoning_cost, 'Liaisoning Cost');
+  if (!liaisonCheck.valid) return res.status(400).json({ error: liaisonCheck.error });
+  const parsedLiaisoning = liaisonCheck.value;
+
+  let parsedLinkedId = null;
+  if (source_mode === 'linked_project') {
+    parsedLinkedId = parseInt(linked_project_id, 10);
+    if (!Number.isInteger(parsedLinkedId) || parsedLinkedId <= 0 || parsedLinkedId === projectId) {
+      return res.status(400).json({ error: 'A valid independent linked project ID is required for linked_project source mode.' });
+    }
+    const { rows: [lp] } = await pool.query('SELECT id FROM projects WHERE id = $1', [parsedLinkedId]);
+    if (!lp) return res.status(404).json({ error: 'Linked project not found.' });
+  }
+
+  try {
+    const { rows: [maxOrd] } = await pool.query(
+      'SELECT COALESCE(MAX(order_index), -1) + 1 AS next_ord FROM project_redevelopment_plots WHERE project_id = $1 AND is_active = TRUE',
+      [projectId]
+    );
+    const nextOrder = Number.isInteger(order_index) ? order_index : (maxOrd?.next_ord ?? 0);
+
+    const { rows: [created] } = await pool.query(
+      `INSERT INTO project_redevelopment_plots
+        (project_id, plot_identifier, source_mode, linked_project_id, expected_profit_salable, liaisoning_cost, order_index, engine_version, business_rule_version, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+       RETURNING *`,
+      [projectId, cleanIdent, source_mode, parsedLinkedId, parsedProfit, parsedLiaisoning, nextOrder, ENGINE_VERSION, BUSINESS_RULE_VERSION, req.user.id]
+    );
+
+    const recalc = await getRecalculatedFeasibility(pool, projectId);
+    res.status(201).json({
+      plot: created,
+      redevelopmentPlots: recalc?.redevelopmentPlots || [],
+      redevelopmentSummary: recalc?.redevelopmentSummary || {}
+    });
+  } catch (err) {
+    if (err.code === '23505') {
+      if (String(err.constraint || '').includes('single_parent_source')) {
+        return res.status(409).json({ error: 'Parent project cost attribution is already assigned to another plot. Choose an independent linked project or unattributed to avoid duplicating parent costs.' });
+      }
+      return res.status(409).json({ error: `Plot identifier "${cleanIdent}" already exists in this project.` });
+    }
+    console.error('Error creating redevelopment plot:', err);
+    res.status(500).json({ error: 'Failed to create redevelopment plot' });
+  }
+});
+
+router.patch('/redevelopment-plots/:plotId', authenticate, checkProjectAccess(), requireFeasibilityEdit, async (req, res) => {
+  const projectId = parseInt(req.params.projectId, 10);
+  const plotId = parseInt(req.params.plotId, 10);
+
+  try {
+    const { rows: [existing] } = await pool.query(
+      'SELECT * FROM project_redevelopment_plots WHERE id = $1 AND project_id = $2 AND is_active = TRUE',
+      [plotId, projectId]
+    );
+    if (!existing) return res.status(404).json({ error: 'Redevelopment plot not found.' });
+
+    const nextIdent = req.body.plot_identifier !== undefined
+      ? String(req.body.plot_identifier).trim()
+      : existing.plot_identifier;
+    if (!nextIdent) {
+      return res.status(400).json({ error: 'Plot Number / Identifier cannot be empty.' });
+    }
+
+    const nextSourceMode = req.body.source_mode !== undefined ? req.body.source_mode : existing.source_mode;
+    if (!['parent_project', 'linked_project', 'unattributed'].includes(nextSourceMode)) {
+      return res.status(400).json({ error: 'Invalid source_mode.' });
+    }
+
+    let nextLinkedId = req.body.linked_project_id !== undefined ? req.body.linked_project_id : existing.linked_project_id;
+    if (nextSourceMode === 'linked_project') {
+      nextLinkedId = parseInt(nextLinkedId, 10);
+      if (!Number.isInteger(nextLinkedId) || nextLinkedId <= 0 || nextLinkedId === projectId) {
+        return res.status(400).json({ error: 'A valid independent linked project ID is required.' });
+      }
+      const { rows: [lp] } = await pool.query('SELECT id FROM projects WHERE id = $1', [nextLinkedId]);
+      if (!lp) return res.status(404).json({ error: 'Linked project not found.' });
+    } else {
+      nextLinkedId = null;
+    }
+
+    let nextProfit = existing.expected_profit_salable;
+    if (req.body.expected_profit_salable !== undefined) {
+      const profitCheck = parseNonNegOptMoney(req.body.expected_profit_salable, 'Expected Profit from Salable Components');
+      if (!profitCheck.valid) return res.status(400).json({ error: profitCheck.error });
+      nextProfit = profitCheck.value;
+    }
+
+    let nextLiaisoning = existing.liaisoning_cost;
+    if (req.body.liaisoning_cost !== undefined) {
+      const liaisonCheck = parseNonNegOptMoney(req.body.liaisoning_cost, 'Liaisoning Cost');
+      if (!liaisonCheck.valid) return res.status(400).json({ error: liaisonCheck.error });
+      nextLiaisoning = liaisonCheck.value;
+    }
+
+    const nextOrder = req.body.order_index !== undefined ? parseInt(req.body.order_index, 10) : existing.order_index;
+
+    const { rows: [updated] } = await pool.query(
+      `UPDATE project_redevelopment_plots
+       SET plot_identifier = $1,
+           source_mode = $2,
+           linked_project_id = $3,
+           expected_profit_salable = $4,
+           liaisoning_cost = $5,
+           order_index = $6,
+           engine_version = $7,
+           business_rule_version = $8,
+           updated_by = $9,
+           updated_at = NOW()
+       WHERE id = $10 AND project_id = $11
+       RETURNING *`,
+      [nextIdent, nextSourceMode, nextLinkedId, nextProfit, nextLiaisoning, nextOrder, ENGINE_VERSION, BUSINESS_RULE_VERSION, req.user.id, plotId, projectId]
+    );
+
+    const recalc = await getRecalculatedFeasibility(pool, projectId);
+    res.json({
+      plot: updated,
+      redevelopmentPlots: recalc?.redevelopmentPlots || [],
+      redevelopmentSummary: recalc?.redevelopmentSummary || {}
+    });
+  } catch (err) {
+    if (err.code === '23505') {
+      if (String(err.constraint || '').includes('single_parent_source')) {
+        return res.status(409).json({ error: 'Parent project cost attribution is already assigned to another plot.' });
+      }
+      return res.status(409).json({ error: 'Plot identifier already exists in this project.' });
+    }
+    console.error('Error updating redevelopment plot:', err);
+    res.status(500).json({ error: 'Failed to update redevelopment plot' });
+  }
+});
+
+router.delete('/redevelopment-plots/:plotId', authenticate, checkProjectAccess(), requireFeasibilityEdit, async (req, res) => {
+  const projectId = parseInt(req.params.projectId, 10);
+  const plotId = parseInt(req.params.plotId, 10);
+
+  try {
+    const { rows: [deleted] } = await pool.query(
+      `UPDATE project_redevelopment_plots
+       SET is_active = FALSE, updated_by = $1, updated_at = NOW()
+       WHERE id = $2 AND project_id = $3 AND is_active = TRUE
+       RETURNING id`,
+      [req.user.id, plotId, projectId]
+    );
+    if (!deleted) return res.status(404).json({ error: 'Redevelopment plot not found.' });
+
+    const recalc = await getRecalculatedFeasibility(pool, projectId);
+    res.json({
+      deletedId: deleted.id,
+      redevelopmentPlots: recalc?.redevelopmentPlots || [],
+      redevelopmentSummary: recalc?.redevelopmentSummary || {}
+    });
+  } catch (err) {
+    console.error('Error removing redevelopment plot:', err);
+    res.status(500).json({ error: 'Failed to remove redevelopment plot' });
   }
 });
 

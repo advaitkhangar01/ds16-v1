@@ -36,28 +36,29 @@ describe('Financial Viability: Statutory Overrides, TDR Loading & Plot Rate Remo
   ];
 
   describe('1. Plot Acquisition Rate Removal & Lump-sum Land Cost', () => {
-    it('completely ignores cost_of_plot_rate_per_sqm even if present in payload', () => {
+    it('computes costOfPlotH from Plot Area (Sq. Mtr.) × cost_of_plot_rate_per_sqm', () => {
       const fin = {
         rr_rate_per_sqm: 40000,
-        cost_of_plot_rate_per_sqm: 50000, // legacy / unneeded rate
+        cost_of_plot_rate_per_sqm: 50000,
         cost_of_plot: 0
       };
 
       const res = calculateFinancialMetrics(fin, sampleCharges, [], baseAreaMetrics);
-      // costOfPlotH must be 0, not 1000 * 50000 = 50,000,000
-      expect(res.costOfPlotH).toBe(0);
+      // costOfPlotH = 1000 * 50000 = 50,000,000
+      expect(res.costOfPlotH).toBe(50000000);
+      expect(res.costOfPlotH_details.rate_per_sqm).toBe(50000);
     });
 
-    it('only populates costOfPlotH when explicit lump-sum cost_of_plot is > 0', () => {
+    it('falls back to legacy lump-sum cost_of_plot / plotAreaSqm when cost_of_plot_rate_per_sqm is not set', () => {
       const fin = {
         rr_rate_per_sqm: 40000,
-        cost_of_plot: 2500000.50
+        cost_of_plot: 2500000.00
       };
 
       const res = calculateFinancialMetrics(fin, sampleCharges, [], baseAreaMetrics);
-      expect(res.costOfPlotH).toBe(2500000.50);
+      expect(res.costOfPlotH).toBe(2500000.00);
       expect(res.costOfPlotH_details.is_included).toBe(true);
-      expect(res.costOfPlotH_details.raw_amount).toBe(2500000.50);
+      expect(res.costOfPlotH_details.raw_amount).toBe(2500000.00);
     });
 
     it('excludes Cost of Plot from totalProjectCost when is_cost_of_plot_included is false without erasing saved amount', () => {

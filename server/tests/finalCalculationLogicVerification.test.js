@@ -257,9 +257,11 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
         expect(mGunth.totalTdrFactor).toBe(total);
         expect(mGunth.regularTdrFactor).toBe(regular);
         expect(mGunth.slumTdrFactor).toBe(slum);
-        // But restricts eligibility
-        expect(mGunth.eligibleRegularTdrFactor).toBe(0);
-        expect(mGunth.eligibleSlumTdrFactor).toBe(gunthSlum);
+        // Gunthewari eligibility = 50% of Road Total TDR split equally into 25% Regular + 25% Slum
+        const halfGunth = Math.round((gunthSlum * 0.5) * 10000) / 10000;
+        const remGunth = Math.round((gunthSlum - halfGunth) * 10000) / 10000;
+        expect(mGunth.eligibleRegularTdrFactor).toBe(halfGunth);
+        expect(mGunth.eligibleSlumTdrFactor).toBe(remGunth);
         expect(mGunth.eligibleTdrFactor).toBe(gunthSlum);
       }
     );
@@ -329,18 +331,18 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
         proposed_slum_tdr_factor: 0.20
       });
       expect(vGunth.valid).toBe(false);
-      expect(vGunth.error).toMatch(/cannot exceed 0 for Gunthewari/i);
+      expect(vGunth.error).toMatch(/cannot exceed Gunthewari Regular TDR eligibility/i);
 
-      // 3. Gunthewari with 0 regular and 0.20 slum passes cleanly
+      // 3. Gunthewari with 0.16 regular and 0.16 slum passes cleanly
       const mGunth = calculateAreaMetrics({
         plot_area_sqm: 1000,
         road_width_m: 12,
         is_gunthewari: true,
-        proposed_regular_tdr_factor: 0,
-        proposed_slum_tdr_factor: 0.20
+        proposed_regular_tdr_factor: 0.16,
+        proposed_slum_tdr_factor: 0.16
       }, []);
-      expect(mGunth.effectiveProposedRegularTdrFactor).toBe(0);
-      expect(mGunth.effectiveProposedSlumTdrFactor).toBe(0.20);
+      expect(mGunth.effectiveProposedRegularTdrFactor).toBe(0.16);
+      expect(mGunth.effectiveProposedSlumTdrFactor).toBe(0.16);
       expect(mGunth.regularTdrFactor).toBe(0.325); // Underlying road split preserved!
     });
   });

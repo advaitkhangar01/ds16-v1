@@ -7,6 +7,7 @@
 const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 const { SQM_TO_SQFT, parseNum, isParkingOnlyFloor } = require('./feasibilityEngine');
+const { buildFeasibilityReportModel } = require('./feasibilityReportModel');
 
 const BORDER_THIN = {
   top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
@@ -95,7 +96,7 @@ function buildAreaSheets(wb, data) {
     ws.getRow(1).height = 24;
 
     ws.mergeCells('A2:G2');
-    ws.getCell('A2').value = `Project: ${projectTitle}  |  Building Use: ${areaMetrics.buildingUse || 'Residential'}  |  Classification: ${areaMetrics.isGunthewari ? 'Gunthewari (Slum TDR Only)' : 'Regular Development'}  |  Road Width: ${areaMetrics.roadWidth ? `${areaMetrics.roadWidth} m` : 'N/A'}`;
+    ws.getCell('A2').value = `Project: ${projectTitle}  |  Building Use: ${areaMetrics.buildingUse || 'Residential'}  |  Classification: ${areaMetrics.isGunthewari ? 'Gunthewari (50% TDR: 25% Regular + 25% Slum)' : 'Regular Development'}  |  Road Width: ${areaMetrics.roadWidth ? `${areaMetrics.roadWidth} m` : 'N/A'}`;
     ws.getCell('A2').font = FONT_SUBTITLE;
     ws.getCell('A2').fill = FILL_SUBHEADER;
     ws.getCell('A2').alignment = { vertical: 'middle', horizontal: 'left' };
@@ -171,8 +172,8 @@ function buildAreaSheets(wb, data) {
     { r: 9, sr: 'A', part: 'Plotable area', note: 'Plot Area - D.P. Deductions', permFormula: 'E5-E8', propFormula: 'E9', bold: true, fill: FILL_SUBHEADER, valPerm: areaMetrics.plotableAreaSqm, valProp: areaMetrics.plotableAreaSqm },
     { r: 10, sr: 'B', part: 'Basic Permissible FSI', note: `${basicFactor.toFixed(2)} of Plotable`, permFactor: basicFactor, propFactor: basicFactor, permFormula: 'E9*D10', propFormula: 'F9*G10', valPerm: areaMetrics.permissibleFsiSqm, valProp: areaMetrics.proposedBasicFsiSqm },
     { r: 11, sr: 'C', part: 'Paid FSI', note: `Max ${maxPaidFactor.toFixed(3)} / Auto ${parseNum(areaMetrics.suggestedPaidFsiFactor, 0).toFixed(3)} / Prop ${propPaidFactor.toFixed(3)}`, permFactor: maxPaidFactor, propFactor: propPaidFactor, permFormula: 'E9*D11', propFormula: 'F9*G11', valPerm: areaMetrics.permissiblePaidFsiSqm, valProp: areaMetrics.proposedPaidFsiSqm },
-    { r: 12, sr: 'D1', part: 'Regular TDR', note: areaMetrics.isGunthewari ? `Ineligible (Gunthewari = 0; Road Split ${underlyingRegTdr.toFixed(3)})` : `Regular TDR share (${underlyingRegTdr.toFixed(3)})`, permFactor: permRegFactor, propFactor: propRegFactor, permFormula: 'E9*D12', propFormula: 'F9*G12', valPerm: areaMetrics.permissibleRegularTdrSqm, valProp: areaMetrics.regularTdrSqm },
-    { r: 13, sr: 'D2', part: 'Slum TDR', note: areaMetrics.isGunthewari ? `Gunthewari Slum TDR only (${permSlumFactor.toFixed(3)})` : `Remaining balance (${underlyingSlumTdr.toFixed(3)})`, permFactor: permSlumFactor, propFactor: propSlumFactor, permFormula: 'E9*D13', propFormula: 'F9*G13', valPerm: areaMetrics.permissibleSlumTdrSqm, valProp: areaMetrics.slumTdrSqm },
+    { r: 12, sr: 'D1', part: 'Regular TDR', note: areaMetrics.isGunthewari ? `Gunthewari Regular TDR (25% of Total = ${permRegFactor.toFixed(3)})` : `Regular TDR share (${underlyingRegTdr.toFixed(3)})`, permFactor: permRegFactor, propFactor: propRegFactor, permFormula: 'E9*D12', propFormula: 'F9*G12', valPerm: areaMetrics.permissibleRegularTdrSqm, valProp: areaMetrics.regularTdrSqm },
+    { r: 13, sr: 'D2', part: 'Slum TDR', note: areaMetrics.isGunthewari ? `Gunthewari Slum TDR (25% of Total = ${permSlumFactor.toFixed(3)})` : `Remaining balance (${underlyingSlumTdr.toFixed(3)})`, permFactor: permSlumFactor, propFactor: propSlumFactor, permFormula: 'E9*D13', propFormula: 'F9*G13', valPerm: areaMetrics.permissibleSlumTdrSqm, valProp: areaMetrics.slumTdrSqm },
     { r: 14, sr: 'D', part: 'Total / Eligible TDR (D1 + D2)', note: `Road Total ${underlyingTotalTdr.toFixed(3)} | Rem Eligible ${(parseNum(areaMetrics.remainingTdrFactor, 0)).toFixed(3)}`, permFactorFormula: 'D12+D13', propFactorFormula: 'G12+G13', valFactorPerm: permRegFactor + permSlumFactor, valFactorProp: propRegFactor + propSlumFactor, permFormula: 'E12+E13', propFormula: 'F12+F13', bold: true, valPerm: areaMetrics.permissibleTdrSqm, valProp: areaMetrics.proposedTdrSqm },
     { r: 15, sr: 'E', part: 'Primary FSI / Total Builtup Area (B+C+D)', note: 'Base + Paid + Consumed TDR', permFormula: 'E10+E11+E14', propFormula: 'F10+F11+F14', bold: true, fill: FILL_SUBHEADER, valPerm: areaMetrics.permissibleTotalBuiltupSqm, valProp: areaMetrics.proposedTotalBuiltupSqm },
     { r: 16, sr: 'F', part: 'TOTAL FSI Ratio', note: 'Dimensionless FSI ratio', isRatio: true, permFormula: 'IF(E9>0,E15/E9,0)', propFormula: 'IF(F9>0,F15/F9,0)', valPerm: areaMetrics.permissibleTotalFsi, valProp: areaMetrics.proposedTotalFsi },
@@ -293,6 +294,7 @@ function buildAreaSheets(wb, data) {
   const startFloorRow = 23;
   const heightContributingRows = [];
   const floorRowById = {};
+  const lobbyRatio = parseNum(areaMetrics.lobbyAreaPct, 15) / 100;
 
   floors.forEach((fl, idx) => {
     const r = startFloorRow + idx;
@@ -319,7 +321,7 @@ function buildAreaSheets(wb, data) {
     mRow.getCell(1).value = fl.floor_name;
     mRow.getCell(3).value = contributesToHeight ? height : 0;
     mRow.getCell(4).value = pline;
-    mRow.getCell(5).value = isHabitable && !fl.is_lobby_overridden ? { formula: `D${r}*0.15`, result: lobby } : lobby;
+    mRow.getCell(5).value = isHabitable && !fl.is_lobby_overridden ? { formula: `D${r}*${lobbyRatio}`, result: lobby } : lobby;
     mRow.getCell(6).value = units;
     mRow.getCell(7).value = isHabitable
       ? { formula: `IF(F${r}>0,(D${r}-E${r})/F${r},"—")`, result: areaPerUnitSqm !== null ? areaPerUnitSqm : '—' }
@@ -417,10 +419,10 @@ function buildAreaSheets(wb, data) {
 /**
  * Populate 'FINANCIAL VIABILITY' worksheet strictly matching original Excel hierarchy with live formulas.
  */
-function buildFinancialSheet(wb, data, areaMeta) {
+function buildFinancialSheet(wb, data, areaMeta, reportModel = null) {
   const { project = {}, statement = {}, floors = [], financial = {}, statutoryCharges = [], salableUnits = [], areaMetrics = {}, financialMetrics = {} } = data;
   const ws = wb.addWorksheet('FINANCIAL VIABILITY', {
-    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:6' }
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:6' }
   });
 
   const colWidths = [8, 38, 16, 14, 15, 16, 14, 16, 18];
@@ -527,7 +529,7 @@ function buildFinancialSheet(wb, data, areaMeta) {
   ws.mergeCells('F12:H12');
   styleRowCells(ws, 12, 1, 9, { font: FONT_TH, fill: FILL_SUBHEADER, border: BORDER_THIN, align: { 1: { horizontal: 'center' }, 3: { horizontal: 'right' }, 4: { horizontal: 'right' }, 5: { horizontal: 'right' }, 9: { horizontal: 'right' } } });
 
-  const visibleStat = (statutoryCharges || []).filter((s) => !s.is_deleted && s.charge_code !== 'AMALGAMATION');
+  const visibleStat = (statutoryCharges || []).filter((s) => !s.is_deleted);
   let currRow = 13;
   const statStartRow = currRow;
   const rowIndexByCode = {};
@@ -609,6 +611,14 @@ function buildFinancialSheet(wb, data, areaMeta) {
       row.getCell(3).value = { formula: 'D6', result: areaMetrics.proposedTdrSqm || 0 };
       row.getCell(4).value = { formula: `${rrPctVal ?? 0.03}*C10`, result: (rrPctVal ?? 0.03) * rrRate };
       row.getCell(5).value = { formula: `C${currRow}*D${currRow}`, result: calcAmt };
+    } else if (sc.charge_code === 'AMALGAMATION') {
+      row.getCell(3).value = { formula: "'Area (SQ M)'!E5", result: parseNum(areaMetrics.plotAreaSqm, 0) };
+      row.getCell(4).value = parseNum(sc.rate_multiplier, 0);
+      row.getCell(5).value = { formula: `C${currRow}*D${currRow}`, result: calcAmt };
+    } else if (sc.charge_code === 'RAIN_WATER_HARVESTING') {
+      row.getCell(3).value = '-';
+      row.getCell(4).value = '-';
+      row.getCell(5).value = sc.amount !== null && sc.amount !== undefined ? parseNum(sc.amount, 0) : '-';
     } else {
       row.getCell(3).value = '-';
       row.getCell(4).value = '-';
@@ -670,15 +680,20 @@ function buildFinancialSheet(wb, data, areaMeta) {
   currRow++; // spacer
 
   // Section C: Additional Project Expenses (Rows matched cleanly to DB & Excel)
+  const addDet = financialMetrics.additionalExpensesDetails || {};
+  const consultantsAmt = addDet.consultants_fees ? parseNum(addDet.consultants_fees.effective, 0) : parseNum(financialMetrics.consultantsFees, 0);
   const secCItems = [
-    ['MINOR EXPENSES', parseNum(financial.minor_expenses, 0)],
-    ['BPMS - STAFF CHARGES', parseNum(financial.bpms_staff_charges, 0)],
-    ['AIRPORT NOC', parseNum(financial.airport_noc, 0)],
-    ['FIRE NOC', parseNum(financial.fire_noc, 0)],
-    ['ENTERTAINMENT CHARGES', parseNum(financial.entertainment_charges, 0)],
-    ['CONSULTANTS / ADVOCATE FEES', parseNum(financial.advocate_fees, 0)],
-    ['EXTRA STAMP DUTY ON POTENTIAL', parseNum(financial.extra_stamp_duty, 0)]
+    ['MINOR EXPENSES', parseNum(addDet.minor_expenses ?? financial.minor_expenses, 0)],
+    ['BPMS - STAFF CHARGES', parseNum(addDet.bpms_staff_charges ?? financial.bpms_staff_charges, 0)],
+    ['AIRPORT NOC', parseNum(addDet.airport_noc ?? financial.airport_noc, 0)],
+    ['FIRE NOC', parseNum(addDet.fire_noc ?? financial.fire_noc, 0)],
+    ['ENTERTAINMENT CHARGES', parseNum(addDet.entertainment_charges ?? financial.entertainment_charges, 0)],
+    ['CONSULTANTS FEES (2.5% OF CONST.)', consultantsAmt],
+    ['EXTRA STAMP DUTY ON POTENTIAL', parseNum(addDet.extra_stamp_duty ?? financial.extra_stamp_duty, 0)]
   ];
+  if (parseNum(addDet.advocate_fees ?? financial.advocate_fees, 0) > 0) {
+    secCItems.push(['ADVOCATE FEES', parseNum(addDet.advocate_fees ?? financial.advocate_fees, 0)]);
+  }
   const secCStart = currRow;
   for (const [label, amt] of secCItems) {
     const rObj = ws.getRow(currRow);
@@ -701,13 +716,22 @@ function buildFinancialSheet(wb, data, areaMeta) {
   const plotDet = financialMetrics.costOfPlotH_details || {};
   const isPlotInc = financialMetrics.isCostOfPlotIncluded !== false;
   const plotRaw = parseNum(plotDet.raw_amount ?? financial.cost_of_plot, 0);
+  const plotArea = parseNum(plotDet.plot_area_sqm ?? areaMetrics.plotAreaSqm, 0);
+  const plotRate = parseNum(plotDet.rate_per_sqm ?? financial.cost_of_plot_rate_per_sqm, 0);
   const plotRowNum = currRow++;
   const rPlot = ws.getRow(plotRowNum);
   rPlot.getCell(2).value = isPlotInc ? 'COST OF PLOT' : `COST OF PLOT (Excluded; Saved: ₹${fmtNumPdf(plotRaw)})`;
+  rPlot.getCell(3).value = plotArea;
+  rPlot.getCell(4).value = plotRate;
+  rPlot.getCell(5).value = { formula: `C${plotRowNum}*D${plotRowNum}`, result: plotRaw };
+  rPlot.getCell(6).value = isPlotInc ? 'per sq m' : 'Excluded';
   rPlot.getCell(8).value = 'H';
   rPlot.getCell(9).value = isPlotInc ? parseNum(financialMetrics.costOfPlotH, 0) : 0;
+  rPlot.getCell(3).numFmt = FMT_AREA2;
+  rPlot.getCell(4).numFmt = FMT_INR;
+  rPlot.getCell(5).numFmt = FMT_INR;
   rPlot.getCell(9).numFmt = FMT_INR;
-  styleRowCells(ws, plotRowNum, 1, 9, { font: FONT_TD, border: BORDER_THIN, align: { 8: { horizontal: 'center' }, 9: { horizontal: 'right' } } });
+  styleRowCells(ws, plotRowNum, 1, 9, { font: FONT_TD, border: BORDER_THIN, align: { 3: { horizontal: 'right' }, 4: { horizontal: 'right' }, 5: { horizontal: 'right' }, 8: { horizontal: 'center' }, 9: { horizontal: 'right' } } });
 
   const constDet = financialMetrics.costOfConstructionD_details || {};
   const constRate = parseNum(financial.cost_of_construction_rate, 0);
@@ -726,12 +750,22 @@ function buildFinancialSheet(wb, data, areaMeta) {
   rConst.getCell(9).numFmt = FMT_INR;
   styleRowCells(ws, constRowNum, 1, 9, { font: FONT_TD, border: BORDER_THIN, align: { 3: { horizontal: 'right' }, 4: { horizontal: 'right' }, 5: { horizontal: 'right' }, 8: { horizontal: 'center' }, 9: { horizontal: 'right' } } });
 
+  const infraDet = financialMetrics.costOfInfrastructure_details || {};
+  const infraTwoSlabArea = parseNum(infraDet.single_slab_pline_sqm ?? areaMetrics.singleSlabPlineSqm, 0) * 2;
+  const infraRate = parseNum(infraDet.rate_per_sqm ?? financial.infrastructure_rate_per_sqm, 0);
   const infraRowNum = currRow++;
   const rInfra = ws.getRow(infraRowNum);
   rInfra.getCell(2).value = 'COST OF INFRASTRUCTURE CONSTRUCTION';
-  rInfra.getCell(9).value = parseNum(financial.cost_of_infrastructure, 0);
+  rInfra.getCell(3).value = infraTwoSlabArea;
+  rInfra.getCell(4).value = infraRate;
+  rInfra.getCell(5).value = { formula: `C${infraRowNum}*D${infraRowNum}`, result: parseNum(infraDet.calculated, 0) };
+  rInfra.getCell(6).value = '2 × 1-Slab P-Line';
+  rInfra.getCell(9).value = parseNum(financialMetrics.costOfInfrastructure, 0);
+  rInfra.getCell(3).numFmt = FMT_AREA2;
+  rInfra.getCell(4).numFmt = FMT_INR;
+  rInfra.getCell(5).numFmt = FMT_INR;
   rInfra.getCell(9).numFmt = FMT_INR;
-  styleRowCells(ws, infraRowNum, 1, 9, { font: FONT_TD, border: BORDER_THIN, align: { 9: { horizontal: 'right' } } });
+  styleRowCells(ws, infraRowNum, 1, 9, { font: FONT_TD, border: BORDER_THIN, align: { 3: { horizontal: 'right' }, 4: { horizontal: 'right' }, 5: { horizontal: 'right' }, 9: { horizontal: 'right' } } });
 
   const intRowNum = currRow++;
   const rInt = ws.getRow(intRowNum);
@@ -808,7 +842,7 @@ function buildFinancialSheet(wb, data, areaMeta) {
   ws.getCell(`A${recBanner}`).border = BORDER_THIN;
 
   const recHdr = currRow++;
-  ws.getRow(recHdr).values = ['Sr. No.', 'Particular', 'Carpet Area (Sq ft)', 'Loading / Super B/Up', 'Total Units (Owner)', 'Dev Units', 'Rate / Sq ft', 'Unit Price', 'Amount (Rs.)'];
+  ws.getRow(recHdr).values = ['Sr. No.', 'Particular', 'Area (Sq fts)', 'Super B/Up Area', 'Total Units (Owner)', 'Units', 'Rate/ Sq ft', 'Unit Price', 'Amount (Rs.)'];
   styleRowCells(ws, recHdr, 1, 9, { font: FONT_TH, fill: FILL_SUBHEADER, border: BORDER_THIN, align: { 1: { horizontal: 'center' }, 3: { horizontal: 'right' }, 4: { horizontal: 'right' }, 5: { horizontal: 'center' }, 6: { horizontal: 'center' }, 7: { horizontal: 'right' }, 8: { horizontal: 'right' }, 9: { horizontal: 'right' } } });
 
   const perRow = currRow++;
@@ -866,7 +900,7 @@ function buildFinancialSheet(wb, data, areaMeta) {
   const recTotalRowNum = currRow++;
   const rRecTot = ws.getRow(recTotalRowNum);
   rRecTot.getCell(1).value = 3;
-  rRecTot.getCell(2).value = 'Total Developer Receipts';
+  rRecTot.getCell(2).value = 'Total Receipts';
   rRecTot.getCell(6).value = evaluatedUnits.length > 0 ? { formula: `SUM(F${uStart}:F${uEnd})`, result: financialMetrics.totalDeveloperUnits || 0 } : 0;
   rRecTot.getCell(9).value = evaluatedUnits.length > 0 ? { formula: `SUM(I${uStart}:I${uEnd})`, result: financialMetrics.totalReceipts || 0 } : 0;
   rRecTot.getCell(6).numFmt = FMT_INT;
@@ -892,7 +926,7 @@ function buildFinancialSheet(wb, data, areaMeta) {
 
   const vRecRow = currRow++;
   ws.getRow(vRecRow).getCell(1).value = 2;
-  ws.getRow(vRecRow).getCell(2).value = 'Receipts (Developer)';
+  ws.getRow(vRecRow).getCell(2).value = 'Total Receipts';
   ws.getRow(vRecRow).getCell(4).value = { formula: `I${recTotalRowNum}`, result: financialMetrics.totalReceipts || 0 };
   ws.getRow(vRecRow).getCell(4).numFmt = FMT_INR;
   styleRowCells(ws, vRecRow, 1, 4, { font: FONT_TD, border: BORDER_THIN, align: { 1: { horizontal: 'center' }, 4: { horizontal: 'right' } } });
@@ -904,7 +938,82 @@ function buildFinancialSheet(wb, data, areaMeta) {
   ws.getRow(vProfRow).getCell(4).numFmt = FMT_INR;
   styleRowCells(ws, vProfRow, 1, 4, { font: { ...FONT_TD_BOLD, size: 11 }, fill: FILL_ACCENT, border: BORDER_TOTAL, align: { 1: { horizontal: 'center' }, 4: { horizontal: 'right' } } });
 
-  ws.pageSetup.printArea = `A1:I${vProfRow}`;
+  let lastPrintRow = vProfRow;
+  const redev = reportModel?.redevelopmentSection;
+  if (redev && Array.isArray(redev.plots) && redev.plots.length > 0) {
+    currRow++; // spacer
+    const redevBanner = currRow++;
+    ws.mergeCells(`A${redevBanner}:D${redevBanner}`);
+    ws.getCell(`A${redevBanner}`).value = redev.heading || 'FINANCIAL STATEMENT OF REDEVELOPMENT';
+    ws.getCell(`A${redevBanner}`).font = FONT_TITLE;
+    ws.getCell(`A${redevBanner}`).fill = FILL_HEADER;
+    ws.getCell(`A${redevBanner}`).alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(redevBanner).height = 22;
+
+    const profitRefs = [];
+    redev.plots.forEach((plot) => {
+      const pHdr = currRow++;
+      ws.mergeCells(`A${pHdr}:D${pHdr}`);
+      ws.getCell(`A${pHdr}`).value = plot.projectName ? `${plot.plotLabel} — ${plot.projectName}` : plot.plotLabel;
+      ws.getCell(`A${pHdr}`).font = FONT_SUBTITLE;
+      ws.getCell(`A${pHdr}`).fill = FILL_SUBHEADER;
+      ws.getCell(`A${pHdr}`).border = BORDER_THIN;
+
+      const cHdr = currRow++;
+      ws.getRow(cHdr).getCell(1).value = 'Sr.';
+      ws.getRow(cHdr).getCell(2).value = 'Particulars';
+      ws.getRow(cHdr).getCell(3).value = 'Status';
+      ws.getRow(cHdr).getCell(4).value = 'Amount (Rs.)';
+      styleRowCells(ws, cHdr, 1, 4, {
+        font: FONT_TH,
+        fill: FILL_SUBHEADER,
+        border: BORDER_THIN,
+        align: { 1: { horizontal: 'center' }, 3: { horizontal: 'center' }, 4: { horizontal: 'right' } }
+      });
+
+      plot.rows.forEach((r, idx) => {
+        const rn = currRow++;
+        const rowObj = ws.getRow(rn);
+        rowObj.getCell(1).value = idx + 1;
+        rowObj.getCell(2).value = r.label;
+        rowObj.getCell(3).value = r.status === 'unresolved'
+          ? 'Unresolved'
+          : (r.status === 'unattributed' ? 'Unattributed' : (r.status === 'unconfigured' ? 'Not Entered' : r.status));
+        if (r.status === 'unresolved' || r.status === 'unattributed' || r.status === 'unconfigured' || r.amount === null || r.amount === undefined) {
+          rowObj.getCell(4).value = r.status === 'unattributed'
+            ? 'Unattributed'
+            : (r.status === 'unconfigured' ? 'Not Entered' : 'Unresolved');
+        } else {
+          rowObj.getCell(4).value = r.amount;
+          rowObj.getCell(4).numFmt = FMT_INR;
+        }
+        if (r.isProfitRow) profitRefs.push(`D${rn}`);
+        styleRowCells(ws, rn, 1, 4, {
+          font: r.isProfitRow ? FONT_TD_BOLD : FONT_TD,
+          fill: r.isProfitRow ? FILL_GREEN : null,
+          border: r.isProfitRow ? BORDER_TOTAL : BORDER_THIN,
+          align: { 1: { horizontal: 'center' }, 3: { horizontal: 'center' }, 4: { horizontal: 'right' } }
+        });
+      });
+    });
+
+    const combRow = currRow++;
+    ws.mergeCells(`A${combRow}:C${combRow}`);
+    ws.getCell(`A${combRow}`).value = redev.combinedTotalLabel;
+    ws.getCell(`D${combRow}`).value = profitRefs.length > 0
+      ? { formula: `SUM(${profitRefs.join(',')})`, result: redev.combinedProfit || 0 }
+      : 0;
+    ws.getCell(`D${combRow}`).numFmt = FMT_INR;
+    styleRowCells(ws, combRow, 1, 4, {
+      font: { ...FONT_TD_BOLD, size: 11 },
+      fill: FILL_ACCENT,
+      border: BORDER_TOTAL,
+      align: { 1: { horizontal: 'left' }, 4: { horizontal: 'right' } }
+    });
+    lastPrintRow = combRow;
+  }
+
+  ws.pageSetup.printArea = `A1:I${lastPrintRow}`;
 }
 
 function roundVal(v) {
@@ -912,33 +1021,149 @@ function roundVal(v) {
 }
 
 /**
+ * Populate 'REDEVELOPMENT STATEMENT' worksheet from the common report model.
+ */
+function buildRedevelopmentSheet(wb, reportModel) {
+  const redev = reportModel.redevelopmentSection;
+  if (!redev || !Array.isArray(redev.plots) || redev.plots.length === 0) return;
+
+  const ws = wb.addWorksheet('REDEVELOPMENT STATEMENT', {
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+  });
+
+  ws.getColumn(1).width = 10;
+  ws.getColumn(2).width = 48;
+  ws.getColumn(3).width = 24;
+  ws.getColumn(4).width = 22;
+
+  ws.mergeCells('A1:D1');
+  ws.getCell('A1').value = redev.heading || 'FINANCIAL STATEMENT OF REDEVELOPMENT';
+  ws.getCell('A1').font = FONT_TITLE;
+  ws.getCell('A1').fill = FILL_HEADER;
+  ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  ws.getRow(1).height = 24;
+
+  let currRow = 3;
+  const profitCellRefs = [];
+
+  redev.plots.forEach((plot) => {
+    ws.mergeCells(`A${currRow}:D${currRow}`);
+    ws.getCell(`A${currRow}`).value = plot.projectName ? `${plot.plotLabel} — ${plot.projectName}` : plot.plotLabel;
+    ws.getCell(`A${currRow}`).font = FONT_SUBTITLE;
+    ws.getCell(`A${currRow}`).fill = FILL_SUBHEADER;
+    ws.getCell(`A${currRow}`).border = BORDER_THIN;
+    ws.getRow(currRow).height = 20;
+    currRow++;
+
+    const hdrRow = ws.getRow(currRow);
+    hdrRow.getCell(1).value = 'Sr.';
+    hdrRow.getCell(2).value = 'Particulars';
+    hdrRow.getCell(3).value = 'Status / Source';
+    hdrRow.getCell(4).value = 'Amount (Rs.)';
+    styleRowCells(ws, currRow, 1, 4, {
+      font: FONT_TH,
+      fill: FILL_SUBHEADER,
+      border: BORDER_THIN,
+      align: { 1: { horizontal: 'center' }, 3: { horizontal: 'center' }, 4: { horizontal: 'right' } }
+    });
+    currRow++;
+
+    plot.rows.forEach((r, idx) => {
+      const row = ws.getRow(currRow);
+      row.getCell(1).value = idx + 1;
+      row.getCell(2).value = r.label;
+      row.getCell(3).value = r.status === 'unresolved'
+        ? 'Unresolved'
+        : (r.status === 'unattributed' ? 'Unattributed' : (r.status === 'unconfigured' ? 'Not Entered' : r.status));
+      if (r.status === 'unresolved' || r.status === 'unattributed' || r.status === 'unconfigured' || r.amount === null || r.amount === undefined) {
+        row.getCell(4).value = r.status === 'unattributed'
+          ? 'Unattributed'
+          : (r.status === 'unconfigured' ? 'Not Entered' : 'Unresolved');
+      } else {
+        row.getCell(4).value = r.amount;
+        row.getCell(4).numFmt = FMT_INR;
+      }
+      if (r.isProfitRow) {
+        profitCellRefs.push(`D${currRow}`);
+      }
+      styleRowCells(ws, currRow, 1, 4, {
+        font: r.isProfitRow ? FONT_TD_BOLD : FONT_TD,
+        fill: r.isProfitRow ? FILL_GREEN : null,
+        border: r.isProfitRow ? BORDER_TOTAL : BORDER_THIN,
+        align: { 1: { horizontal: 'center' }, 3: { horizontal: 'center' }, 4: { horizontal: 'right' } }
+      });
+      currRow++;
+    });
+
+    currRow++; // spacer
+  });
+
+  const totRow = ws.getRow(currRow);
+  ws.mergeCells(`A${currRow}:C${currRow}`);
+  totRow.getCell(1).value = redev.combinedTotalLabel;
+  totRow.getCell(4).value = profitCellRefs.length > 0
+    ? { formula: profitCellRefs.join('+'), result: redev.combinedProfit || 0 }
+    : 0;
+  totRow.getCell(4).numFmt = FMT_INR;
+  styleRowCells(ws, currRow, 1, 4, {
+    font: { ...FONT_TD_BOLD, size: 11 },
+    fill: FILL_ACCENT,
+    border: BORDER_TOTAL,
+    align: { 1: { horizontal: 'left' }, 4: { horizontal: 'right' } }
+  });
+  ws.pageSetup.printArea = `A1:D${currRow}`;
+}
+
+/**
  * Generate full genuine formula-driven XLSX buffer.
  */
-async function generateFeasibilityExcelBuffer(data) {
+async function generateFeasibilityExcelBuffer(data, options = {}) {
+  const reportModel = buildFeasibilityReportModel(data, options);
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Design Studio 16 (DS16)';
   wb.created = new Date();
   wb.calcProperties = { fullCalcOnLoad: true };
 
   const areaMeta = buildAreaSheets(wb, data);
-  buildFinancialSheet(wb, data, areaMeta);
+  buildFinancialSheet(wb, data, areaMeta, reportModel);
 
   return wb.xlsx.writeBuffer();
 }
 
-/**
- * Draw crisp tabular rows inside PDFKit with auto page-break & repeating table header.
- */
-function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = null, keepTogether = false }) {
-  const leftX = doc.page.margins.left;
-  const maxWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const pageBottom = doc.page.height - doc.page.margins.bottom - 20;
-  const currentLayout = doc.page.layout || 'portrait';
-  const currentMargins = { ...doc.page.margins };
+const PDF_PAGE_OPTIONS = {
+  size: 'A4',
+  layout: 'landscape',
+  margins: { top: 28, bottom: 38, left: 28, right: 28 }
+};
 
-  const addSameLayoutPage = () => {
-    doc.addPage({ size: 'A4', layout: currentLayout, margins: currentMargins });
-    return currentMargins.top;
+function drawPdfSectionBanner(doc, title, subtitle = '') {
+  const leftX = PDF_PAGE_OPTIONS.margins.left;
+  const pageW = doc.page.width - leftX - PDF_PAGE_OPTIONS.margins.right;
+  doc.rect(leftX, 28, pageW, 24).fill('#1E293B');
+  doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(10.5).text(title, leftX + 8, 35, { width: pageW - 16, lineBreak: false });
+  if (subtitle) {
+    doc.fillColor('#334155').font('Helvetica').fontSize(8).text(subtitle, leftX, 56, { width: pageW, lineBreak: false });
+    doc.y = 70;
+  } else {
+    doc.y = 58;
+  }
+  return doc.y;
+}
+
+/**
+ * Draw crisp tabular rows inside PDFKit with auto landscape page-break & repeating table header.
+ */
+function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = null, keepTogether = false, continuationBanner = null }) {
+  const leftX = PDF_PAGE_OPTIONS.margins.left;
+  const maxWidth = doc.page.width - leftX - PDF_PAGE_OPTIONS.margins.right;
+  const pageBottom = doc.page.height - PDF_PAGE_OPTIONS.margins.bottom - 6;
+
+  const addLandscapePage = () => {
+    doc.addPage(PDF_PAGE_OPTIONS);
+    if (continuationBanner) {
+      return drawPdfSectionBanner(doc, continuationBanner.title, continuationBanner.subtitle);
+    }
+    return PDF_PAGE_OPTIONS.margins.top;
   };
 
   let y = startY !== null ? startY : doc.y;
@@ -958,14 +1183,19 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
     return maxH;
   });
 
-  const minBlockH = (title ? 16 : 0) + 18 + (keepTogether ? rowHeights.reduce((s, h) => s + h, 0) + (totalRow ? 18 : 0) : 24);
-  if (y + minBlockH > pageBottom) {
-    y = addSameLayoutPage();
+  const firstRowH = rowHeights.length > 0 ? rowHeights[0] : 16;
+  const totalBlockH = (title ? 16 : 0) + 18 + rowHeights.reduce((s, h) => s + h, 0) + (totalRow ? 18 : 0);
+  const minBlockH = keepTogether
+    ? totalBlockH
+    : (title ? 16 : 0) + 18 + firstRowH + (rows.length <= 1 && totalRow ? 18 : 0);
+
+  if (y + minBlockH > pageBottom && y > PDF_PAGE_OPTIONS.margins.top + 45) {
+    y = addLandscapePage();
   }
 
   if (title) {
     doc.rect(leftX, y, maxWidth, 16).fillAndStroke('#F1F5F9', '#CBD5E1');
-    doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(8.5).text(title, leftX + 6, y + 4, { width: maxWidth - 12, lineBreak: false });
+    doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(8.2).text(title, leftX + 6, y + 4, { width: maxWidth - 12, lineBreak: false });
     y += 16;
   }
 
@@ -987,8 +1217,10 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
 
   rows.forEach((r, idx) => {
     const rowH = rowHeights[idx];
-    if (y + rowH > pageBottom) {
-      y = addSameLayoutPage();
+    const isLastRow = idx === rows.length - 1;
+    const neededH = rowH + (isLastRow && totalRow ? 18 : 0);
+    if (y + neededH > pageBottom) {
+      y = addLandscapePage();
       drawHeader();
     }
     const bg = r._highlight ? '#ECFDF5' : (r._bold ? '#F8FAFC' : (idx % 2 === 1 ? '#FAFAFA' : '#FFFFFF'));
@@ -996,7 +1228,7 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
     let cx = leftX;
     scaledCols.forEach((col, cIdx) => {
       const val = r[cIdx] !== undefined && r[cIdx] !== null ? String(r[cIdx]) : '';
-      doc.fillColor('#1E293B')
+      doc.fillColor(r._muted ? '#64748B' : '#1E293B')
         .font(r._bold ? 'Helvetica-Bold' : 'Helvetica')
         .fontSize(7.5)
         .text(val, cx + 4, y + 4, { width: col.width - 8, align: col.align || 'left' });
@@ -1007,7 +1239,7 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
 
   if (totalRow) {
     if (y + 18 > pageBottom) {
-      y = addSameLayoutPage();
+      y = addLandscapePage();
       drawHeader();
     }
     doc.rect(leftX, y, maxWidth, 18).fillAndStroke('#FFF7ED', '#94A3B8');
@@ -1028,17 +1260,26 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
   return doc.y;
 }
 
+function fmtOptionalInrPdf(fieldObj) {
+  if (!fieldObj || fieldObj.status === 'unconfigured') return '—';
+  return fmtInrPdf(fieldObj.effective);
+}
+
 /**
- * Generate structured vector PDF containing strictly Area Statement and Financial Viability.
+ * Generate structured all-Landscape vector PDF from the Common Report Data Model.
+ * Section order:
+ *   1. Area Statement
+ *   2. Financial Viability
+ *   3. Project Viability Summary
+ *   4. Financial Statement of Redevelopment (final section)
  */
-async function generateFeasibilityPdfBuffer(data) {
-  const { project = {}, statement = {}, floors = [], financial = {}, statutoryCharges = [], areaMetrics = {}, financialMetrics = {} } = data;
+async function generateFeasibilityPdfBuffer(data, options = {}) {
+  const reportModel = buildFeasibilityReportModel(data, options);
+  const { metadata, areaSection, financialSection, viabilitySection, redevelopmentSection } = reportModel;
 
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
-      size: 'A4',
-      layout: 'landscape',
-      margins: { top: 28, bottom: 28, left: 28, right: 28 },
+      ...PDF_PAGE_OPTIONS,
       bufferPages: true
     });
     const chunks = [];
@@ -1046,202 +1287,264 @@ async function generateFeasibilityPdfBuffer(data) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    // PAGE 1 (LANDSCAPE): AREA STATEMENT
-    const pageW = doc.page.width - 56;
-    doc.rect(28, 28, pageW, 24).fill('#1E293B');
-    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(11).text('DESIGN STUDIO 16 — AREA STATEMENT', 36, 35);
-    doc.font('Helvetica').fontSize(8.5).text(`Project: ${project.name || 'DS16 Project'}  |  Use: ${areaMetrics.buildingUse || 'Residential'}  |  ${areaMetrics.isGunthewari ? 'Gunthewari (Slum TDR Only)' : 'Regular Plot'}  |  Road: ${areaMetrics.roadWidth || '—'} m`, 28, 56);
-    doc.y = 72;
+    const versionTag = metadata.snapshotId
+      ? `Snapshot #${metadata.version} (ID: ${metadata.snapshotId})`
+      : `Live (${metadata.engineVersion})`;
 
-    const plotArea = parseNum(statement.plot_area_sqm, 0);
-    const surveyArea = parseNum(statement.city_survey_area_sqm, 0);
-    const siteArea = parseNum(statement.site_area_sqm, 0);
-    const dpDed = parseNum(statement.dp_deductions_sqm, 0);
+    // =========================================================================
+    // SECTION 1: AREA STATEMENT (LANDSCAPE)
+    // =========================================================================
+    const idInfo = areaSection.projectIdentity;
+    const areaSubtitle = `Project: ${idInfo.name}${idInfo.location ? ` (${idInfo.location})` : ''}  |  Use: ${idInfo.buildingUse}  |  ${idInfo.classificationLabel}  |  Road: ${idInfo.roadWidth || '—'} m  |  ${versionTag}`;
+    drawPdfSectionBanner(doc, 'DESIGN STUDIO 16 — AREA STATEMENT', areaSubtitle);
 
-    const areaTableRows = [
-      ['1', 'Area Of Plot', fmtNumPdf(plotArea, 3), '—', fmtNumPdf(plotArea * SQM_TO_SQFT, 2), '—'],
-      ['2', 'As Per City Survey Record', fmtNumPdf(surveyArea, 3), '—', fmtNumPdf(surveyArea * SQM_TO_SQFT, 2), '—'],
-      ['3', 'As per site', fmtNumPdf(siteArea, 3), '—', fmtNumPdf(siteArea * SQM_TO_SQFT, 2), '—'],
-      ['4', 'Deductions For Proposed D.P.', fmtNumPdf(dpDed, 3), '—', fmtNumPdf(dpDed * SQM_TO_SQFT, 2), '—'],
-      Object.assign(['A', 'Plotable area', fmtNumPdf(areaMetrics.plotableAreaSqm, 3), fmtNumPdf(areaMetrics.plotableAreaSqm, 3), fmtNumPdf((areaMetrics.plotableAreaSqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.plotableAreaSqm || 0) * SQM_TO_SQFT, 2)], { _bold: true }),
-      ['B', `Basic FSI (${parseNum(statement.basic_fsi_factor, 1.1).toFixed(2)})`, fmtNumPdf(areaMetrics.permissibleFsiSqm, 3), fmtNumPdf(areaMetrics.proposedBasicFsiSqm, 3), fmtNumPdf((areaMetrics.permissibleFsiSqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.proposedBasicFsiSqm || 0) * SQM_TO_SQFT, 2)],
-      ['C', `Paid FSI (Max ${parseNum(statement.paid_fsi_factor, 0.5).toFixed(2)} / Prop ${parseNum(areaMetrics.effectiveProposedPaidFsiFactor, 0).toFixed(2)})`, fmtNumPdf(areaMetrics.permissiblePaidFsiSqm, 3), fmtNumPdf(areaMetrics.proposedPaidFsiSqm, 3), fmtNumPdf((areaMetrics.permissiblePaidFsiSqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.proposedPaidFsiSqm || 0) * SQM_TO_SQFT, 2)],
-      ['D1', `Regular TDR (Elig ${parseNum(areaMetrics.eligibleRegularTdrFactor ?? areaMetrics.regularTdrFactor, 0).toFixed(3)} / Prop ${parseNum(areaMetrics.effectiveProposedRegularTdrFactor, 0).toFixed(3)})`, fmtNumPdf(areaMetrics.permissibleRegularTdrSqm, 3), fmtNumPdf(areaMetrics.regularTdrSqm, 3), fmtNumPdf((areaMetrics.permissibleRegularTdrSqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.regularTdrSqm || 0) * SQM_TO_SQFT, 2)],
-      ['D2', `Slum TDR (Elig ${parseNum(areaMetrics.eligibleSlumTdrFactor ?? areaMetrics.slumTdrFactor, 0).toFixed(3)} / Prop ${parseNum(areaMetrics.effectiveProposedSlumTdrFactor, 0).toFixed(3)})`, fmtNumPdf(areaMetrics.permissibleSlumTdrSqm, 3), fmtNumPdf(areaMetrics.slumTdrSqm, 3), fmtNumPdf((areaMetrics.permissibleSlumTdrSqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.slumTdrSqm || 0) * SQM_TO_SQFT, 2)],
-      Object.assign(['D', `Total TDR (Road ${parseNum(areaMetrics.totalTdrFactor, 0).toFixed(3)} / Elig ${parseNum(areaMetrics.eligibleTdrFactor ?? areaMetrics.totalTdrFactor, 0).toFixed(3)})`, fmtNumPdf(areaMetrics.permissibleTdrSqm, 3), fmtNumPdf(areaMetrics.proposedTdrSqm, 3), fmtNumPdf((areaMetrics.permissibleTdrSqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.proposedTdrSqm || 0) * SQM_TO_SQFT, 2)], { _bold: true }),
-      Object.assign(['E', 'Primary FSI / Total Builtup Area (B+C+D)', fmtNumPdf(areaMetrics.permissibleTotalBuiltupSqm, 3), fmtNumPdf(areaMetrics.proposedTotalBuiltupSqm, 3), fmtNumPdf((areaMetrics.permissibleTotalBuiltupSqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.proposedTotalBuiltupSqm || 0) * SQM_TO_SQFT, 2)], { _bold: true }),
-      ['F', 'TOTAL FSI Ratio', fmtNumPdf(areaMetrics.permissibleTotalFsi, 3), fmtNumPdf(areaMetrics.proposedTotalFsi, 3), 'Ratio', 'Ratio'],
-      ['G1', `Ancillary — Commercial (80% of ${parseNum(areaMetrics.primaryFsiCommercialPct, 0).toFixed(1)}%)`, fmtNumPdf(areaMetrics.permissibleCommercialAncillarySqm, 3), fmtNumPdf(areaMetrics.table1ProposedCommAncSqm ?? areaMetrics.proposedCommercialAncillarySqm, 3), fmtNumPdf((areaMetrics.permissibleCommercialAncillarySqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.table1ProposedCommAncSqm ?? areaMetrics.proposedCommercialAncillarySqm ?? 0) * SQM_TO_SQFT, 2)],
-      ['G2', `Ancillary — Residential (60% of ${parseNum(areaMetrics.primaryFsiResidentialPct, 100).toFixed(1)}%)`, fmtNumPdf(areaMetrics.permissibleResidentialAncillarySqm, 3), fmtNumPdf(areaMetrics.table1ProposedResAncSqm ?? areaMetrics.proposedResidentialAncillarySqm, 3), fmtNumPdf((areaMetrics.permissibleResidentialAncillarySqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.table1ProposedResAncSqm ?? areaMetrics.proposedResidentialAncillarySqm ?? 0) * SQM_TO_SQFT, 2)],
-      Object.assign(['H', 'Total Permissible / Proposed P-Line Area (E+G)', fmtNumPdf(areaMetrics.permissiblePlineTotalSqm, 3), fmtNumPdf(areaMetrics.proposedPlineTotalSqm, 3), fmtNumPdf((areaMetrics.permissiblePlineTotalSqm || 0) * SQM_TO_SQFT, 2), fmtNumPdf((areaMetrics.proposedPlineTotalSqm || 0) * SQM_TO_SQFT, 2)], { _bold: true, _highlight: true })
-    ];
+    const areaTableRows = areaSection.table1Rows.map((row) => {
+      const cells = [
+        row.sr,
+        row.particulars,
+        row.isRatio ? fmtNumPdf(row.permSqm, 3) : fmtNumPdf(row.permSqm, 3),
+        row.propSqm === null ? '—' : fmtNumPdf(row.propSqm, 3),
+        row.isRatio ? 'Ratio' : fmtNumPdf(row.permSqft, 2),
+        row.isRatio ? 'Ratio' : (row.propSqft === null ? '—' : fmtNumPdf(row.propSqft, 2))
+      ];
+      if (row.isBold) cells._bold = true;
+      if (row.isHighlight) cells._highlight = true;
+      return cells;
+    });
 
     drawPdfTable(doc, {
       title: 'TABLE 1: AREA STATEMENT (PERMISSIBLE VS PROPOSED)',
+      continuationBanner: { title: 'DESIGN STUDIO 16 — AREA STATEMENT (CONT.)', subtitle: areaSubtitle },
       columns: [
-        { label: 'Sr.', w: 30, align: 'center' },
-        { label: 'Particulars', w: 220 },
-        { label: 'Permissible (Sq.m)', w: 95, align: 'right' },
-        { label: 'Proposed (Sq.m)', w: 95, align: 'right' },
-        { label: 'Permissible (Sq.ft)', w: 95, align: 'right' },
-        { label: 'Proposed (Sq.ft)', w: 95, align: 'right' }
+        { label: 'Sr.', w: 32, align: 'center' },
+        { label: 'Particulars', w: 260 },
+        { label: 'Permissible (Sq.m)', w: 100, align: 'right' },
+        { label: 'Proposed (Sq.m)', w: 100, align: 'right' },
+        { label: 'Permissible (Sq.ft)', w: 100, align: 'right' },
+        { label: 'Proposed (Sq.ft)', w: 100, align: 'right' }
       ],
       rows: areaTableRows
     });
 
-    const floorPdfRows = floors.map((fl) => {
-      const isHab = !isParkingOnlyFloor(fl) && fl.floor_type !== 'terrace' && fl.floor_type !== 'service';
-      const units = isHab ? parseInt(parseNum(fl.no_of_units, 0), 10) : 0;
-      const area1Sqm = isHab && units > 0 ? (fl.area_for_1_unit_raw ?? parseNum(fl.area_for_1_unit, 0)) : null;
-      const heightDisplay = fl.contributes_to_height === false ? '0.00 (Excl.)' : fmtNumPdf(fl.height_meters, 2);
-      const plineDisplay = isHab ? parseNum(fl.pline_area_sqm, 0) : 0;
-      const lobbyDisplay = isHab ? parseNum(fl.lobby_area_sqm, 0) : 0;
-      return [
-        fl.floor_name,
-        heightDisplay,
-        fmtNumPdf(plineDisplay, 2),
-        fmtNumPdf(lobbyDisplay, 2),
-        String(units),
-        isHab && units > 0 && area1Sqm !== null ? fmtNumPdf(area1Sqm, 3) : '—'
-      ];
-    });
+    const floorPdfRows = areaSection.floorRows.map((fl) => [
+      fl.floorName,
+      fl.contributesToHeight ? fmtNumPdf(fl.heightMeters, 2) : '0.00 (Excl.)',
+      fmtNumPdf(fl.plineAreaSqm, 2),
+      fmtNumPdf(fl.lobbyAreaSqm, 2),
+      String(fl.noOfUnits),
+      fl.isHabitable && fl.noOfUnits > 0 && fl.builtupPerUnitSqm !== null ? fmtNumPdf(fl.builtupPerUnitSqm, 3) : '—'
+    ]);
 
-    const wtdAvgPdf = areaMetrics.weightedAverageAreaPerUnitRaw !== null && areaMetrics.weightedAverageAreaPerUnitRaw !== undefined
-      ? `Avg: ${fmtNumPdf(areaMetrics.weightedAverageAreaPerUnitRaw, 3)}`
+    const flTot = areaSection.floorTotals;
+    const wtdAvgPdf = flTot.weightedAverageAreaPerUnitRaw !== null && flTot.weightedAverageAreaPerUnitRaw !== undefined
+      ? `Avg: ${fmtNumPdf(flTot.weightedAverageAreaPerUnitRaw, 3)}`
       : '—';
 
     drawPdfTable(doc, {
-      title: `TABLE 2: FLOOR-WISE PROPOSED P-LINE AREA STATEMENT  (Saleable: ${fmtNumPdf(areaMetrics.totalBuiltupForSaleSqm, 2)} sq m | Area Balance: ${fmtNumPdf(areaMetrics.areaBalanceSqm, 2)} sq m | Margin H/5: ${fmtNumPdf(areaMetrics.marginHBy5Meters, 2)} m)`,
+      title: `TABLE 2: FLOOR-WISE PROPOSED P-LINE AREA STATEMENT  (Saleable: ${fmtNumPdf(flTot.totalBuiltupForSaleSqm, 2)} sq m | Area Balance: ${fmtNumPdf(flTot.areaBalanceSqm, 2)} sq m | Margin H/5: ${fmtNumPdf(flTot.marginHBy5Meters, 2)} m)`,
+      continuationBanner: { title: 'DESIGN STUDIO 16 — AREA STATEMENT (CONT.)', subtitle: areaSubtitle },
       columns: [
-        { label: '1. Floor', w: 190 },
-        { label: '2. Height (m)', w: 75, align: 'center' },
-        { label: '3. P-Line Area (m²)', w: 105, align: 'right' },
-        { label: '4. Lobby Area (m²)', w: 105, align: 'right' },
+        { label: '1. Floor', w: 210 },
+        { label: '2. Height (m)', w: 80, align: 'center' },
+        { label: '3. P-Line Area (m²)', w: 110, align: 'right' },
+        { label: '4. Lobby Area (m²)', w: 110, align: 'right' },
         { label: '5. No. of Units', w: 90, align: 'center' },
-        { label: '6. Built-up for Sale (1 Unit) (m²)', w: 130, align: 'right' }
+        { label: '6. Built-up for Sale (1 Unit) (m²)', w: 140, align: 'right' }
       ],
       rows: floorPdfRows,
       totalRow: [
         'TOTAL / WTD. AVG (COL 6)',
-        fmtNumPdf(areaMetrics.totalHeightMeters, 2),
-        fmtNumPdf(areaMetrics.totalProposedPlineSqm, 2),
-        fmtNumPdf(areaMetrics.totalLobbyAreaSqm, 2),
-        String(areaMetrics.totalUnitsCount || 0),
+        fmtNumPdf(flTot.totalHeightMeters, 2),
+        fmtNumPdf(flTot.totalProposedPlineSqm, 2),
+        fmtNumPdf(flTot.totalLobbyAreaSqm, 2),
+        String(flTot.totalUnitsCount || 0),
         wtdAvgPdf
       ]
     });
 
-    // NEXT DOCUMENT (PORTRAIT): FINANCIAL VIABILITY
-    doc.addPage({ size: 'A4', layout: 'portrait', margins: { top: 28, bottom: 28, left: 28, right: 28 } });
-    const pW = doc.page.width - 56;
-    doc.rect(28, 28, pW, 24).fill('#1E293B');
-    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(11).text('DESIGN STUDIO 16 — FINANCIAL VIABILITY', 36, 35);
-    doc.font('Helvetica').fontSize(8.5).text(`Project: ${project.name || 'DS16 Project'}  |  RR Rate: ${fmtInrPdf(financialMetrics.rrRate)} / sq m  |  Cost A: ${fmtInrPdf(financial.estimated_cost_a_rate)}  |  Cost B: ${fmtInrPdf(financial.estimated_cost_b_rate)}`, 28, 56);
-    doc.y = 72;
+    // =========================================================================
+    // SECTION 2: FINANCIAL VIABILITY (LANDSCAPE)
+    // =========================================================================
+    doc.addPage(PDF_PAGE_OPTIONS);
+    const ov = financialSection.overview;
+    const finSubtitle = `Project: ${metadata.projectName}  |  RR Rate: ${fmtInrPdf(ov.rrRate)} / sq m  |  Cost A Rate: ${fmtInrPdf(ov.estimatedCostARate)} (Total: ${fmtInrPdf(ov.estimatedCostA)})  |  Cost B Rate: ${fmtInrPdf(ov.estimatedCostBRate)} (Total: ${fmtInrPdf(ov.estimatedCostB)})`;
+    drawPdfSectionBanner(doc, 'DESIGN STUDIO 16 — FINANCIAL VIABILITY', finSubtitle);
 
-    const visibleStat = (statutoryCharges || []).filter((s) => !s.is_deleted && s.charge_code !== 'AMALGAMATION');
-    const statPdfRows = visibleStat.map((sc, i) => [
-      String(i + 1),
-      sc.charge_name,
-      sc.is_enabled === false ? 'Disabled' : (sc.is_manual ? 'Manual' : (sc.has_override ? 'Override' : 'Formula')),
-      sc.calculated_amount !== null && sc.calculated_amount !== undefined ? fmtInrPdf(sc.calculated_amount) : '—',
-      fmtInrPdf(sc.is_enabled === false ? 0 : sc.effective_amount)
+    const statPdfRows = financialSection.statutoryCharges.rows.map((sc) => [
+      String(sc.sr),
+      sc.particulars,
+      sc.type,
+      sc.calculatedAmount !== null ? fmtInrPdf(sc.calculatedAmount) : '—',
+      sc.isUnconfigured ? '—' : fmtInrPdf(sc.effectiveAmount)
     ]);
 
     drawPdfTable(doc, {
       title: 'SECTION A: STATUTORY CHARGES & NMC DEMAND',
+      continuationBanner: { title: 'DESIGN STUDIO 16 — FINANCIAL VIABILITY (CONT.)', subtitle: finSubtitle },
       columns: [
-        { label: 'Sr.', w: 30, align: 'center' },
-        { label: 'Particulars', w: 215 },
-        { label: 'Type', w: 70, align: 'center' },
-        { label: 'Calculated', w: 105, align: 'right' },
-        { label: 'Final Amount', w: 110, align: 'right' }
+        { label: 'Sr.', w: 36, align: 'center' },
+        { label: 'Particulars', w: 340 },
+        { label: 'Type', w: 100, align: 'center' },
+        { label: 'Calculated (Rs.)', w: 145, align: 'right' },
+        { label: 'Final Amount (Rs.)', w: 145, align: 'right' }
       ],
       rows: statPdfRows,
-      totalRow: ['A', 'NMC / DEMAND RS (TOTAL SECTION A)', '', '', fmtInrPdf(financialMetrics.totalStatutoryDemandA)]
+      totalRow: ['A', 'NMC / DEMAND RS (TOTAL SECTION A)', '', '', fmtInrPdf(financialSection.statutoryCharges.totalStatutoryDemandA)]
     });
 
+    const dc = financialSection.developmentCosts;
     const devRows = [
-      ['B', `Cost of TDR (${(parseNum(financial.tdr_purchase_factor, 0.55) * 100).toFixed(0)}% RR)`, fmtInrPdf(financialMetrics.costOfTdrB)],
-      ['C1', 'Minor Expenses', fmtInrPdf(financial.minor_expenses)],
-      ['C2', 'BPMS - Staff Charges', fmtInrPdf(financial.bpms_staff_charges)],
-      ['C3', 'Airport NOC', fmtInrPdf(financial.airport_noc)],
-      ['C4', 'Fire NOC', fmtInrPdf(financial.fire_noc)],
-      ['C5', 'Entertainment Charges', fmtInrPdf(financial.entertainment_charges)],
-      ['C6', 'Consultants / Advocate Fees', fmtInrPdf(financial.advocate_fees)],
-      ['C7', 'Extra Stamp Duty on Potential', fmtInrPdf(financial.extra_stamp_duty)],
-      Object.assign(['C', 'Total Additional Expenses (C)', fmtInrPdf(financialMetrics.totalExpensesC)], { _bold: true }),
-      ['H', financialMetrics.isCostOfPlotIncluded === false ? `Cost of Plot (Excluded; Saved ${fmtInrPdf(financialMetrics.costOfPlotH_details?.raw_amount)})` : 'Cost of Plot', fmtInrPdf(financialMetrics.costOfPlotH)],
-      ['D', `Cost of Construction (@ ${fmtInrPdf(financial.cost_of_construction_rate)} / sq m)`, fmtInrPdf(financialMetrics.costOfConstructionD)],
-      ['—', 'Cost of Infrastructure Construction', fmtInrPdf(financial.cost_of_infrastructure)],
-      ['—', 'Interest', fmtInrPdf(financial.interest_amount)],
-      ['E', 'Cost of Basement Construction', fmtInrPdf(financialMetrics.costOfBasementE)],
-      ['F', 'Rent', fmtInrPdf(financialMetrics.rentCostF)],
-      ['G', 'Stacked Parking', fmtInrPdf(financialMetrics.stackedParkingCostG)]
+      ['B', `Cost of TDR (${(dc.costOfTdrB.tdrPurchaseFactor * 100).toFixed(0)}% RR)`, fmtInrPdf(dc.costOfTdrB.effective)],
+      ...dc.additionalExpenses.map((exp) => [exp.code, exp.label, fmtOptionalInrPdf(exp)]),
+      Object.assign(['C', 'Total Additional Expenses (C)', fmtInrPdf(dc.totalExpensesC)], { _bold: true }),
+      [
+        'H',
+        dc.costOfPlotH.isIncluded
+          ? `Cost of Plot (${fmtNumPdf(dc.costOfPlotH.plotAreaSqm, 2)} m² × ${fmtInrPdf(dc.costOfPlotH.ratePerSqm)})`
+          : `Cost of Plot (Excluded; Saved ${fmtInrPdf(dc.costOfPlotH.rawAmount)})`,
+        fmtInrPdf(dc.costOfPlotH.effective)
+      ],
+      ['D', `Cost of Construction (@ ${fmtInrPdf(dc.costOfConstructionD.ratePerSqm)} / sq m)`, fmtInrPdf(dc.costOfConstructionD.effective)],
+      ['—', `Cost of Infrastructure Construction (2 × ${fmtNumPdf(dc.costOfInfrastructure.singleSlabPlineSqm, 2)} m² × ${fmtInrPdf(dc.costOfInfrastructure.ratePerSqm)})`, fmtInrPdf(dc.costOfInfrastructure.effective)],
+      ['—', 'Interest', fmtOptionalInrPdf(dc.interestAmount)],
+      ['E', 'Cost of Basement Construction', fmtInrPdf(dc.costOfBasementE.effective)],
+      ['F', 'Rent', fmtInrPdf(dc.rentCostF.effective)],
+      ['G', 'Stacked Parking', fmtInrPdf(dc.stackedParkingCostG.effective)]
     ];
 
     drawPdfTable(doc, {
       title: 'SECTIONS B THROUGH H: TDR, EXPENSES & PROJECT DEVELOPMENT COSTS',
+      continuationBanner: { title: 'DESIGN STUDIO 16 — FINANCIAL VIABILITY (CONT.)', subtitle: finSubtitle },
       columns: [
-        { label: 'Code', w: 40, align: 'center' },
-        { label: 'Cost Component', w: 360 },
-        { label: 'Amount (Rs.)', w: 130, align: 'right' }
+        { label: 'Code', w: 50, align: 'center' },
+        { label: 'Cost Component', w: 530 },
+        { label: 'Amount (Rs.)', w: 185, align: 'right' }
       ],
       rows: devRows,
-      totalRow: ['TOTAL', 'TOTAL PROJECT COST (A+B+C+D+E+F+G+H+Infra+Interest)', fmtInrPdf(financialMetrics.totalProjectCost)]
+      totalRow: ['TOTAL', 'TOTAL PROJECT COST (A+B+C+D+E+F+G+H+Infra+Interest)', fmtInrPdf(dc.totalProjectCost)]
     });
 
-    const unitPdfRows = (financialMetrics.evaluatedSalableUnits || []).map((u, idx) => [
-      String(idx + 1),
-      `${u.unit_name || 'Unit'} (${u.building_use || 'Res'})`,
-      fmtNumPdf(u.carpet_area_sqft, 2),
-      fmtNumPdf(u.super_buildup_area_sqft, 2),
-      u.landowner_unit_count > 0 ? `${u.developer_unit_count} (+${u.landowner_unit_count} Own)` : String(u.developer_unit_count),
-      fmtInrPdf(u.rate_per_sqft),
-      fmtInrPdf(u.developer_amount)
+    const rec = financialSection.receipts;
+    const unitPdfRows = rec.rows.map((u) => [
+      String(u.sr),
+      u.particular,
+      fmtNumPdf(u.carpetAreaSqft, 2),
+      fmtNumPdf(u.superBuildupAreaSqft, 2),
+      u.unitsDisplay,
+      fmtInrPdf(u.ratePerSqft),
+      fmtInrPdf(u.unitPrice),
+      fmtInrPdf(u.amount)
     ]);
 
     drawPdfTable(doc, {
-      title: `RECEIPTS — SALABLE UNITS COST  (Period Required: ${financial.period_months || '—'})`,
+      title: `RECEIPTS — SALABLE UNITS COST  (Period Required: ${rec.periodMonths || '—'})`,
+      continuationBanner: { title: 'DESIGN STUDIO 16 — FINANCIAL VIABILITY (CONT.)', subtitle: finSubtitle },
       columns: [
-        { label: 'Sr.', w: 26, align: 'center' },
-        { label: 'Particular', w: 150 },
-        { label: 'Carpet (ft²)', w: 62, align: 'right' },
-        { label: 'Super B/Up (ft²)', w: 72, align: 'right' },
-        { label: 'Dev Units', w: 62, align: 'center' },
-        { label: 'Rate/ft²', w: 68, align: 'right' },
-        { label: 'Developer Amount', w: 98, align: 'right' }
+        { label: 'Sr.', w: 30, align: 'center' },
+        { label: 'Particular', w: 190 },
+        { label: 'Area (Sq fts)', w: 78, align: 'right' },
+        { label: 'Super B/Up Area', w: 84, align: 'right' },
+        { label: 'Units', w: 82, align: 'center' },
+        { label: 'Rate/ Sq ft', w: 82, align: 'right' },
+        { label: 'Unit Price', w: 105, align: 'right' },
+        { label: 'Amount (Rs.)', w: 115, align: 'right' }
       ],
       rows: unitPdfRows,
-      totalRow: ['3', 'Total Developer Receipts', '', '', String(financialMetrics.totalDeveloperUnits || 0), '', fmtInrPdf(financialMetrics.totalReceipts)]
+      totalRow: ['3', 'Total Receipts', '', '', String(rec.totalUnits), '', '', fmtInrPdf(rec.totalReceipts)]
     });
 
+    // =========================================================================
+    // SECTION 3: PROJECT VIABILITY SUMMARY (LANDSCAPE, NO ROI)
+    // =========================================================================
     drawPdfTable(doc, {
       title: 'PROJECT VIABILITY SUMMARY',
       keepTogether: true,
+      continuationBanner: { title: 'DESIGN STUDIO 16 — PROJECT VIABILITY SUMMARY', subtitle: `Project: ${metadata.projectName}` },
       columns: [
-        { label: 'Sr.', w: 40, align: 'center' },
-        { label: 'Particular', w: 360 },
-        { label: 'Amount (Rs.)', w: 130, align: 'right' }
+        { label: 'Sr.', w: 50, align: 'center' },
+        { label: 'Particular', w: 530 },
+        { label: 'Amount (Rs.)', w: 185, align: 'right' }
       ],
       rows: [
-        ['1', 'Project Cost', fmtInrPdf(financialMetrics.totalProjectCost)],
-        ['2', 'Receipts (Developer)', fmtInrPdf(financialMetrics.totalReceipts)],
-        Object.assign(['3', 'Profit (Receipts - Cost)', fmtInrPdf(financialMetrics.netProfit)], { _bold: true, _highlight: true })
+        ['1', 'Project Cost', fmtInrPdf(viabilitySection.totalProjectCost)],
+        ['2', 'Total Receipts', fmtInrPdf(viabilitySection.totalReceipts)],
+        Object.assign(['3', 'Profit (Receipts - Cost)', fmtInrPdf(viabilitySection.netProfit)], { _bold: true, _highlight: true })
       ]
     });
 
-    // Stamp page numbers on every page (lineBreak: false prevents PDFKit from adding trailing blank pages)
+    // =========================================================================
+    // SECTION 4: FINANCIAL STATEMENT OF REDEVELOPMENT (FINAL SECTION, LANDSCAPE)
+    // =========================================================================
+    if (redevelopmentSection.plots && redevelopmentSection.plots.length > 0) {
+      doc.addPage(PDF_PAGE_OPTIONS);
+      const redevSubtitle = `Project: ${metadata.projectName}  |  Plots Included: ${redevelopmentSection.plots.length}  |  ${versionTag}`;
+      drawPdfSectionBanner(doc, redevelopmentSection.heading, redevSubtitle);
+
+      redevelopmentSection.plots.forEach((plot) => {
+        const plotTitle = plot.projectName ? `${plot.plotLabel}  (${plot.projectName})` : plot.plotLabel;
+        const plotRows = plot.rows.map((r) => {
+          let valStr;
+          const isUnavail = r.status === 'unresolved' || r.status === 'unattributed' || r.status === 'unconfigured' || r.amount === null || r.amount === undefined;
+          if (r.status === 'unresolved') {
+            valStr = 'Unresolved (Not Mapped)';
+          } else if (r.status === 'unattributed') {
+            valStr = 'Unattributed (No Plot Source)';
+          } else if (r.status === 'unconfigured' || r.amount === null || r.amount === undefined) {
+            valStr = 'Not Entered';
+          } else {
+            valStr = fmtInrPdf(r.amount);
+          }
+          const rowArr = [r.label, valStr];
+          if (r.isProfitRow) {
+            rowArr._bold = true;
+            rowArr._highlight = true;
+          }
+          if (isUnavail) {
+            rowArr._muted = true;
+          }
+          return rowArr;
+        });
+
+        drawPdfTable(doc, {
+          title: plotTitle,
+          keepTogether: true,
+          continuationBanner: { title: redevelopmentSection.heading, subtitle: redevSubtitle },
+          columns: [
+            { label: 'Particulars', w: 550 },
+            { label: 'Amount (Rs.)', w: 215, align: 'right' }
+          ],
+          rows: plotRows
+        });
+      });
+
+      drawPdfTable(doc, {
+        title: 'COMBINED REDEVELOPMENT PROFIT SUMMARY',
+        keepTogether: true,
+        continuationBanner: { title: redevelopmentSection.heading, subtitle: redevSubtitle },
+        columns: [
+          { label: 'Particulars', w: 550 },
+          { label: 'Amount (Rs.)', w: 215, align: 'right' }
+        ],
+        rows: [
+          Object.assign([redevelopmentSection.combinedTotalLabel, fmtInrPdf(redevelopmentSection.combinedProfit)], { _bold: true, _highlight: true })
+        ]
+      });
+    }
+
+    // Stamp page numbers on every page (reset bottom margin to 0 so PDFKit NEVER adds trailing blank pages)
     const range = doc.bufferedPageRange();
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
+      const prevBottom = doc.page.margins.bottom;
+      doc.page.margins.bottom = 0;
       const pw = doc.page.width - 56;
       doc.fillColor('#64748B').font('Helvetica').fontSize(7.5).text(
-        `Design Studio 16 (DS16) — Feasibility Report   |   Page ${i + 1} of ${range.count}`,
+        `Design Studio 16 — Feasibility Report   |   ${metadata.projectName}   |   Page ${i + 1} of ${range.count}`,
         28,
-        doc.page.height - 20,
+        doc.page.height - 22,
         { width: pw, align: 'center', lineBreak: false }
       );
+      doc.page.margins.bottom = prevBottom;
     }
 
     doc.end();

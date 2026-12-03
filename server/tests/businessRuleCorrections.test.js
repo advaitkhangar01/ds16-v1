@@ -250,9 +250,9 @@ describe('DS16 Controlled Business-Rule Corrections Verification', () => {
       // Verify Page 1 is Landscape [0 0 841.89 595.28] and all Financial Viability pages are Portrait [0 0 595.28 841.89]
       const landscapeBoxes = pdfText.match(/\/MediaBox \[0 0 841\.89 595\.28\]/g) || [];
       const portraitBoxes = pdfText.match(/\/MediaBox \[0 0 595\.28 841\.89\]/g) || [];
-      expect(landscapeBoxes.length).toBeGreaterThanOrEqual(1);
-      expect(portraitBoxes.length).toBeGreaterThanOrEqual(1);
-      expect(landscapeBoxes.length + portraitBoxes.length).toBeLessThanOrEqual(6);
+      expect(landscapeBoxes.length).toBeGreaterThanOrEqual(2);
+      expect(portraitBoxes.length).toBe(0);
+      expect(landscapeBoxes.length).toBeLessThanOrEqual(6);
     });
   });
 

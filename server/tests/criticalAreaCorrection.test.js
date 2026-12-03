@@ -196,24 +196,25 @@ describe('Critical Area Statement Correction Suite (Section 12)', () => {
       expect(intentionalOverride.isRegularTdrOverridden).toBe(true);
     });
 
-    test('Gunthewari restricts Eligible TDR to 50% Slum only WITHOUT modifying underlying 50/50 split', () => {
+    test('Gunthewari restricts Eligible TDR to 50% (25% Regular + 25% Slum) WITHOUT modifying underlying 50/50 split', () => {
       const g9 = calculateAreaMetrics({
         plot_area_sqm: 1000,
         road_width_m: 9,
         is_gunthewari: true,
-        proposed_slum_tdr_factor: 0.15
+        proposed_regular_tdr_factor: 0.05,
+        proposed_slum_tdr_factor: 0.08
       }, []);
       expect(g9.totalTdrFactor).toBe(0.40);
       expect(g9.regularTdrFactor).toBe(0.20);
       expect(g9.slumTdrFactor).toBe(0.20);
-      expect(g9.eligibleRegularTdrFactor).toBe(0);
-      expect(g9.eligibleSlumTdrFactor).toBe(0.20);
+      expect(g9.eligibleRegularTdrFactor).toBe(0.10);
+      expect(g9.eligibleSlumTdrFactor).toBe(0.10);
       expect(g9.eligibleTdrFactor).toBe(0.20);
-      expect(g9.effectiveProposedRegularTdrFactor).toBe(0);
-      expect(g9.effectiveProposedSlumTdrFactor).toBe(0.15);
-      expect(g9.remainingRegularTdrFactor).toBe(0);
-      expect(g9.remainingSlumTdrFactor).toBe(0.05);
-      expect(g9.remainingTdrFactor).toBe(0.05);
+      expect(g9.effectiveProposedRegularTdrFactor).toBe(0.05);
+      expect(g9.effectiveProposedSlumTdrFactor).toBe(0.08);
+      expect(g9.remainingRegularTdrFactor).toBe(0.05);
+      expect(g9.remainingSlumTdrFactor).toBe(0.02);
+      expect(g9.remainingTdrFactor).toBe(0.07);
     });
   });
 
@@ -354,10 +355,10 @@ describe('Critical Area Statement Correction Suite (Section 12)', () => {
       expect(m.totalUnitsCount).toBe(7);
       expect(m.weightedAverageAreaPerUnitRaw).toBeCloseTo(586.69 / 7, 6);
 
-      // Building Height H: excludes Basement 1 (3.00) and Terrace (3.00), includes Stilt + Upper Parking + 1st/2nd/3rd = 5 * 3 = 15.00m -> Margin H/5 = 3.00m
-      expect(m.totalHeightMeters).toBeCloseTo(15.00, 2);
-      expect(m.excludedHeightFloorsCount).toBe(2);
-      expect(m.marginHBy5Meters).toBeCloseTo(3.00, 2);
+      // Building Height H: excludes Basement 1 (3.00), Stilt Parking (0.00), and Terrace (3.00); includes Upper Parking + 1st/2nd/3rd = 4 * 3 = 12.00m -> Margin H/5 = 2.40m
+      expect(m.totalHeightMeters).toBeCloseTo(12.00, 2);
+      expect(m.excludedHeightFloorsCount).toBe(3);
+      expect(m.marginHBy5Meters).toBeCloseTo(2.40, 2);
     });
 
     test('rejects Lobby > P-Line, negative units, fractional units and documents Area Balance within ±0.05 tolerance', () => {
@@ -439,8 +440,8 @@ describe('Critical Area Statement Correction Suite (Section 12)', () => {
       expect(parseFloat(gunthOk.body.statement.total_tdr_factor)).toBe(0.40);
       expect(parseFloat(gunthOk.body.statement.regular_tdr_factor)).toBe(0.20);
       expect(parseFloat(gunthOk.body.statement.slum_tdr_factor)).toBe(0.20);
-      expect(gunthOk.body.areaMetrics.eligibleRegularTdrFactor).toBe(0);
-      expect(gunthOk.body.areaMetrics.eligibleSlumTdrFactor).toBe(0.20);
+      expect(gunthOk.body.areaMetrics.eligibleRegularTdrFactor).toBe(0.10);
+      expect(gunthOk.body.areaMetrics.eligibleSlumTdrFactor).toBe(0.10);
 
       // Switch back to Regular and keep clean 9m + 0.2/0.2 split
       const backToReg = await request(app)
