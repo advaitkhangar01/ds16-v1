@@ -27,12 +27,15 @@ function generateStandardFloorHierarchy(config = {}) {
   const basementCount = Math.max(0, parseInt(config.basement_count, 10) || 0);
   const upperParkingCount = Math.max(0, parseInt(config.upper_parking_count, 10) || 0);
 
-  const groundConfig = config.ground_floor_config || 'parking_and_rooms';
+  const groundConfig = String(config.ground_floor_config || 'parking_and_rooms').toLowerCase();
   const hasExplicitGroundConfig = config.ground_floor_config !== undefined && config.ground_floor_config !== null;
-  const isStiltByConfig = groundConfig === 'stilt';
+  const isStiltByConfig = groundConfig === 'stilt' || groundConfig === 'full_parking' || (groundConfig === 'parking_and_rooms' && config.has_stilt_parking === true);
   const isStiltByFlag = !hasExplicitGroundConfig && config.has_stilt_parking === true;
-  const isGroundHabitable = !isStiltByConfig && !isStiltByFlag && (groundConfig === 'parking_and_rooms' || groundConfig === 'habitable');
+  const isGroundHabitable = !isStiltByConfig && !isStiltByFlag && ['parking_and_rooms', 'habitable', 'mixed', 'commercial_shops', 'residential'].includes(groundConfig);
   const defaultUsage = resolveDefaultFloorUsage(config);
+  const groundUsage = groundConfig === 'commercial_shops'
+    ? 'Commercial'
+    : (groundConfig === 'residential' ? 'Residential' : defaultUsage);
 
   const floors = [];
   let order = 1;
@@ -57,8 +60,8 @@ function generateStandardFloorHierarchy(config = {}) {
     floor_name: isGroundHabitable ? 'Ground Floor' : 'Stilt Parking',
     floor_order: order++,
     floor_type: isGroundHabitable ? 'habitable' : 'parking',
-    usage_type: isGroundHabitable ? defaultUsage : 'Parking',
-    height_meters: isGroundHabitable ? (defaultUsage === 'Commercial' ? 3.60 : 3.00) : 0.00,
+    usage_type: isGroundHabitable ? groundUsage : 'Parking',
+    height_meters: isGroundHabitable ? (groundUsage === 'Commercial' ? 3.60 : 3.00) : 0.00,
     no_of_units: isGroundHabitable ? 1 : 0,
     is_habitable: isGroundHabitable
   });

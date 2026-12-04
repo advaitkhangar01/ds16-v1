@@ -196,7 +196,11 @@ export default function TimelineSetup({ projectId, config, onConfigSaved, onDraf
               <select
                 className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:border-[#E05A1E]"
                 value={formData.ground_floor_config}
-                onChange={(e) => setFormData({ ...formData, ground_floor_config: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const isStiltChoice = val === 'parking_and_rooms' || val === 'full_parking' || val === 'stilt';
+                  setFormData({ ...formData, ground_floor_config: val, has_stilt_parking: isStiltChoice });
+                }}
                 disabled={!isManagement}
               >
                 <option value="parking_and_rooms">Stilt Parking + Security / Guard Rooms</option>

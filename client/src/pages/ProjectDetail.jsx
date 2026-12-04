@@ -58,6 +58,9 @@ export default function ProjectDetail() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [showEditPlotAreaModal, setShowEditPlotAreaModal] = useState(false);
+  const [editPlotAreaInput, setEditPlotAreaInput] = useState('');
+  const [savingPlotArea, setSavingPlotArea] = useState(false);
 
   useEffect(() => {
     if (!isAdmin && !isAccounts && ['payments', 'finances', 'invoices'].includes(activeTab)) {
@@ -227,7 +230,21 @@ export default function ProjectDetail() {
               </div>
               <div className="flex items-center gap-3 text-xs text-muted flex-wrap">
                 {project.location && <span>📍 {project.location}</span>}
-                {project.area_sq_ft && <span>📏 {project.area_sq_ft} sq ft</span>}
+                <span className="inline-flex items-center gap-1.5">
+                  <span>📏 {project.area_sq_ft ? `${project.area_sq_ft} sq ft` : 'Plot Area not set'}</span>
+                  {isPrivileged && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditPlotAreaInput(project.area_sq_ft || '');
+                        setShowEditPlotAreaModal(true);
+                      }}
+                      className="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded hover:bg-blue-600 hover:text-white transition-colors font-semibold"
+                    >
+                      Edit Plot Area
+                    </button>
+                  )}
+                </span>
                 {project.structural_engineer && <span>🏗️ {project.structural_engineer}</span>}
               </div>
             </div>
@@ -653,6 +670,7 @@ export default function ProjectDetail() {
             isAdmin={isAdmin}
             isAccounts={isAccounts}
             isPrivileged={isPrivileged}
+            onProjectUpdated={(updated) => setProject((prev) => ({ ...prev, ...updated }))}
           />
         )}
         {activeTab === 'documents' && <DocumentsTab projectId={id} currentUser={user} />}
@@ -689,6 +707,72 @@ export default function ProjectDetail() {
         isOpen={isTaskModalOpen}
         onClose={() => { setIsTaskModalOpen(false); fetchProject(); }}
       />
+
+      {showEditPlotAreaModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onClick={() => !savingPlotArea && setShowEditPlotAreaModal(false)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const val = Number(editPlotAreaInput);
+              if (!Number.isFinite(val) || val <= 0) {
+                toast.error('Plot Area must be a positive number');
+                return;
+              }
+              setSavingPlotArea(true);
+              try {
+                const res = await api.patch(`/projects/${id}`, { area_sq_ft: String(editPlotAreaInput).trim() });
+                if (res.data?.project) {
+                  setProject((prev) => ({ ...prev, ...res.data.project }));
+                } else {
+                  await fetchProject();
+                }
+                setShowEditPlotAreaModal(false);
+                toast.success('Project Plot Area updated');
+              } catch (err) {
+                toast.error(err.response?.data?.error || 'Failed to update Plot Area');
+              } finally {
+                setSavingPlotArea(false);
+              }
+            }}
+            className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-sm p-5 space-y-4"
+          >
+            <h4 className="text-sm font-bold text-slate-900">Edit Project Plot Area</h4>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Plot Area (Sq. Ft.) *</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                value={editPlotAreaInput}
+                onChange={(e) => setEditPlotAreaInput(e.target.value)}
+                className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 font-mono focus:ring-1 focus:ring-blue-500 focus:outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={savingPlotArea}
+                onClick={() => setShowEditPlotAreaModal(false)}
+                className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingPlotArea}
+                className="px-3.5 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              >
+                {savingPlotArea ? 'Saving...' : 'Save Plot Area'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </AppLayout>
   );
 }

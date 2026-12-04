@@ -1072,6 +1072,185 @@ export default function AreaStatementForm({
         </div>
       </div>
 
+      {/* 2C. SEPARATE PERMISSIBLE vs PROPOSED ANCILLARY AREA TABLES */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        {/* Permissible Ancillary Area Table */}
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+          <div className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between">
+            <h3 className="text-xs font-bold tracking-wide uppercase">
+              Permissible Ancillary Area ({unitShort})
+            </h3>
+            <span className="text-[10px] text-slate-300">Max calculation-driven potential</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-[11px]">
+                  <th className="py-2 px-3 text-left border-r border-slate-200">Use</th>
+                  <th className="py-2 px-3 text-right border-r border-slate-200">Primary FSI</th>
+                  <th className="py-2 px-3 text-right border-r border-slate-200">Factor</th>
+                  <th className="py-2 px-3 text-right">Permissible Ancillary</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 font-mono">
+                <tr>
+                  <td className="py-1.5 px-3 font-sans border-r border-slate-200">Residential</td>
+                  <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleResidentialFsiSqm, unitDisplay, 3)}</td>
+                  <td className="py-1.5 px-3 text-right border-r border-slate-200">{Math.round(resAncPct * 100)}%</td>
+                  <td className="py-1.5 px-3 text-right font-semibold">{formatArea(areaMetrics.permissibleResidentialAncillarySqm, unitDisplay, 3)}</td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 px-3 font-sans border-r border-slate-200">Commercial</td>
+                  <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleCommercialFsiSqm, unitDisplay, 3)}</td>
+                  <td className="py-1.5 px-3 text-right border-r border-slate-200">{Math.round(commAncPct * 100)}%</td>
+                  <td className="py-1.5 px-3 text-right font-semibold">{formatArea(areaMetrics.permissibleCommercialAncillarySqm, unitDisplay, 3)}</td>
+                </tr>
+                <tr className="bg-slate-100 font-bold">
+                  <td className="py-2 px-3 font-sans border-r border-slate-200">Total</td>
+                  <td className="py-2 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.permissibleTotalBuiltupSqm, unitDisplay, 3)}</td>
+                  <td className="py-2 px-3 text-right border-r border-slate-200 text-slate-400">—</td>
+                  <td className="py-2 px-3 text-right text-slate-900">{formatArea(areaMetrics.permissibleTotalAncillarySqm, unitDisplay, 3)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Proposed Ancillary Area Table */}
+        <div className="bg-white border border-emerald-200 rounded-xl shadow-sm overflow-hidden">
+          <div className="bg-emerald-900 text-white px-4 py-2 flex items-center justify-between">
+            <h3 className="text-xs font-bold tracking-wide uppercase">
+              Proposed Ancillary Area ({unitShort})
+            </h3>
+            <span className="text-[10px] text-emerald-100">Independently editable vs permissible cap</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-emerald-50 text-slate-700 border-b border-emerald-200 text-[11px]">
+                  <th className="py-2 px-2.5 text-left border-r border-slate-200">Use</th>
+                  <th className="py-2 px-2.5 text-right border-r border-slate-200">Suggested</th>
+                  <th className="py-2 px-2.5 text-right border-r border-slate-200">Proposed (Editable)</th>
+                  <th className="py-2 px-2.5 text-right border-r border-slate-200">Max Permissible</th>
+                  <th className="py-2 px-2.5 text-right border-r border-slate-200">Balance</th>
+                  <th className="py-2 px-2.5 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 font-mono">
+                {[
+                  {
+                    key: 'res',
+                    label: 'Residential',
+                    enabled: (areaMetrics.primaryFsiResidentialPct ?? 100) > 0,
+                    suggested: areaMetrics.suggestedResidentialAncillarySqm || 0,
+                    effective: areaMetrics.proposedResidentialAncillarySqm || 0,
+                    maxPerm: areaMetrics.permissibleResidentialAncillarySqm || 0,
+                    rawVal: statement.proposed_residential_ancillary_sqm,
+                    basisVal: statement.proposed_res_ancillary_basis_sqm,
+                    hasOverride: areaMetrics.hasResAncillaryOverride,
+                    hasDrift: areaMetrics.hasResAncillaryBasisDrift,
+                    fieldKey: 'proposed_residential_ancillary_sqm',
+                    basisKey: 'proposed_res_ancillary_basis_sqm'
+                  },
+                  {
+                    key: 'comm',
+                    label: 'Commercial',
+                    enabled: (areaMetrics.primaryFsiCommercialPct ?? 0) > 0,
+                    suggested: areaMetrics.suggestedCommercialAncillarySqm || 0,
+                    effective: areaMetrics.proposedCommercialAncillarySqm || 0,
+                    maxPerm: areaMetrics.permissibleCommercialAncillarySqm || 0,
+                    rawVal: statement.proposed_commercial_ancillary_sqm,
+                    basisVal: statement.proposed_comm_ancillary_basis_sqm,
+                    hasOverride: areaMetrics.hasCommAncillaryOverride,
+                    hasDrift: areaMetrics.hasCommAncillaryBasisDrift,
+                    fieldKey: 'proposed_commercial_ancillary_sqm',
+                    basisKey: 'proposed_comm_ancillary_basis_sqm'
+                  }
+                ].map((row) => {
+                  const balance = row.maxPerm - row.effective;
+                  const exceeds = row.effective > row.maxPerm + 0.01;
+                  return (
+                    <tr key={row.key}>
+                      <td className="py-1.5 px-2.5 font-sans border-r border-slate-200 font-medium">{row.label}</td>
+                      <td className="py-1.5 px-2.5 text-right border-r border-slate-200 text-slate-600">
+                        {formatArea(row.suggested, unitDisplay, 2)}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-right border-r border-slate-200">
+                        {canEdit && row.enabled ? (
+                          <div className="inline-flex items-center gap-1 justify-end">
+                            <AreaUnitInput
+                              decimals={2}
+                              valueSqm={row.rawVal !== null && row.rawVal !== undefined ? row.rawVal : row.effective}
+                              unitDisplay={unitDisplay}
+                              className={`w-24 px-1.5 py-1 text-right text-xs border rounded font-mono ${
+                                exceeds
+                                  ? 'bg-rose-50 border-rose-400 text-rose-900 font-semibold'
+                                  : row.hasOverride
+                                    ? 'bg-amber-50 border-amber-400 text-amber-900 font-semibold'
+                                    : 'bg-white border-slate-300'
+                              }`}
+                              onChangeSqm={(sqm) =>
+                                onUpdateStatement({
+                                  [row.fieldKey]: sqm,
+                                  ...(row.basisVal === null || row.basisVal === undefined ? { [row.basisKey]: row.suggested } : {})
+                                })
+                              }
+                            />
+                            {row.hasOverride && (
+                              <button
+                                type="button"
+                                title={`Reset ${row.label} Ancillary to suggested`}
+                                onClick={() => onUpdateStatement({ [row.fieldKey]: null, [row.basisKey]: null }, true)}
+                                className="text-amber-700 hover:text-amber-950 p-0.5"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          formatArea(row.effective, unitDisplay, 2)
+                        )}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-right border-r border-slate-200">{formatArea(row.maxPerm, unitDisplay, 2)}</td>
+                      <td className={`py-1.5 px-2.5 text-right border-r border-slate-200 ${exceeds ? 'text-rose-700 font-bold' : 'text-emerald-800'}`}>
+                        {formatArea(balance, unitDisplay, 2)}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-center font-sans">
+                        {exceeds ? (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">Exceeds Max</span>
+                        ) : row.hasDrift ? (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">Basis Drift</span>
+                        ) : row.hasOverride ? (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">Override</span>
+                        ) : (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-medium">Valid</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                <tr className="bg-emerald-50 font-bold">
+                  <td className="py-2 px-2.5 font-sans border-r border-slate-200">Total</td>
+                  <td className="py-2 px-2.5 text-right border-r border-slate-200">
+                    {formatArea((areaMetrics.suggestedResidentialAncillarySqm || 0) + (areaMetrics.suggestedCommercialAncillarySqm || 0), unitDisplay, 2)}
+                  </td>
+                  <td className="py-2 px-2.5 text-right border-r border-slate-200">
+                    {formatArea((areaMetrics.proposedResidentialAncillarySqm || 0) + (areaMetrics.proposedCommercialAncillarySqm || 0), unitDisplay, 2)}
+                  </td>
+                  <td className="py-2 px-2.5 text-right border-r border-slate-200">
+                    {formatArea(areaMetrics.permissibleTotalAncillarySqm || 0, unitDisplay, 2)}
+                  </td>
+                  <td className="py-2 px-2.5 text-right border-r border-slate-200">
+                    {formatArea((areaMetrics.permissibleTotalAncillarySqm || 0) - ((areaMetrics.proposedResidentialAncillarySqm || 0) + (areaMetrics.proposedCommercialAncillarySqm || 0)), unitDisplay, 2)}
+                  </td>
+                  <td className="py-2 px-2.5 text-center font-sans text-[10px] text-slate-600">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       {/* 3. Authentic Excel Table 2: Exact 6-Column Proposed P-Line Area Statement */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         <div className="bg-slate-800 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">

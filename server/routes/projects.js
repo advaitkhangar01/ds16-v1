@@ -186,7 +186,17 @@ router.patch('/:id', authenticate, async (req, res) => {
     let paramIdx = 1;
 
     if (status !== undefined) { updates.push(`status = $${paramIdx++}`); values.push(status); }
-    if (area_sq_ft !== undefined) { updates.push(`area_sq_ft = $${paramIdx++}`); values.push(area_sq_ft); }
+    if (area_sq_ft !== undefined) {
+      if (area_sq_ft !== null && area_sq_ft !== '') {
+        const numericCheck = Number(area_sq_ft);
+        if (!Number.isFinite(numericCheck) || numericCheck <= 0) {
+          await db_client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Plot Area (Sq. Ft.) must be a positive number' });
+        }
+      }
+      updates.push(`area_sq_ft = $${paramIdx++}`);
+      values.push(area_sq_ft === '' ? null : String(area_sq_ft).trim());
+    }
     if (structural_engineer !== undefined) { updates.push(`structural_engineer = $${paramIdx++}`); values.push(structural_engineer); }
     if (type !== undefined) { updates.push(`type = $${paramIdx++}`); values.push(type); }
     if (location !== undefined) { updates.push(`location = $${paramIdx++}`); values.push(location); }

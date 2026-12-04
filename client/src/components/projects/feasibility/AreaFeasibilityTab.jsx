@@ -173,7 +173,55 @@ function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFlo
   return null;
 }
 
-export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccounts, isPrivileged }) {
+function buildAreaStatementPayload(stmt = {}, unitDisplay = 'sq_m') {
+  const hasRoadWidth = stmt.road_width_m !== null && stmt.road_width_m !== undefined && stmt.road_width_m !== '';
+  return {
+    plot_area_sqm: stmt.plot_area_sqm,
+    city_survey_area_sqm: stmt.city_survey_area_sqm,
+    site_area_sqm: stmt.site_area_sqm,
+    dp_deductions_sqm: stmt.dp_deductions_sqm,
+    existing_builtup_area_sqm: stmt.existing_builtup_area_sqm,
+    margin_meters: stmt.margin_meters,
+    dividing_factor: stmt.dividing_factor,
+    basic_fsi_factor: stmt.basic_fsi_factor,
+    paid_fsi_factor: stmt.paid_fsi_factor,
+    proposed_paid_fsi_factor: stmt.proposed_paid_fsi_factor,
+    ...(!hasRoadWidth ? {
+      tdr_factor: stmt.tdr_factor,
+      total_tdr_factor: stmt.total_tdr_factor,
+      slum_tdr_factor: stmt.slum_tdr_factor
+    } : {}),
+    ...(stmt.reset_regular_tdr
+      ? { reset_regular_tdr: true }
+      : stmt.is_gunthewari
+        ? {}
+        : {
+            regular_tdr_factor: stmt.regular_tdr_factor,
+            is_regular_tdr_overridden: stmt.is_regular_tdr_overridden
+          }),
+    proposed_regular_tdr_factor: stmt.proposed_regular_tdr_factor,
+    proposed_slum_tdr_factor: stmt.proposed_slum_tdr_factor,
+    is_gunthewari: stmt.is_gunthewari,
+    road_width_m: stmt.road_width_m,
+    building_use: stmt.building_use,
+    primary_fsi_residential_pct: stmt.primary_fsi_residential_pct,
+    primary_fsi_commercial_pct: stmt.primary_fsi_commercial_pct,
+    ancillary_commercial_pct: stmt.ancillary_commercial_pct,
+    ancillary_residential_pct: stmt.ancillary_residential_pct,
+    proposed_residential_ancillary_sqm: stmt.proposed_residential_ancillary_sqm,
+    proposed_commercial_ancillary_sqm: stmt.proposed_commercial_ancillary_sqm,
+    proposed_res_ancillary_basis_sqm: stmt.proposed_res_ancillary_basis_sqm,
+    proposed_comm_ancillary_basis_sqm: stmt.proposed_comm_ancillary_basis_sqm,
+    lobby_area_pct: stmt.lobby_area_pct,
+    unit_display: unitDisplay,
+    total_proposed_pline_override_sqm: stmt.total_proposed_pline_override_sqm,
+    is_proposed_pline_overridden: stmt.is_proposed_pline_overridden,
+    proposed_pline_override_reason: stmt.proposed_pline_override_reason,
+    expected_version: stmt.version
+  };
+}
+
+export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccounts, isPrivileged, onProjectUpdated }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawSubtab = searchParams.get('subtab');
   const initialTab = rawSubtab === 'financial-viability' ? 'financial-viability' : 'area-statement';
@@ -308,7 +356,11 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     const seq = ++previewSeqRef.current;
     setPreviewing(true);
     try {
-      const res = await api.post(`/projects/${projectId}/feasibility/preview`, payload);
+      const sanitizedPayload = {
+        ...payload,
+        statement: buildAreaStatementPayload(payload?.statement || {}, unitDisplay)
+      };
+      const res = await api.post(`/projects/${projectId}/feasibility/preview`, sanitizedPayload);
       if (!isMountedRef.current || seq !== previewSeqRef.current) return; // Discard stale response
       const data = res.data || {};
       if (data.areaMetrics) setAreaMetrics(data.areaMetrics);
@@ -323,7 +375,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     } finally {
       if (isMountedRef.current && seq === previewSeqRef.current) setPreviewing(false);
     }
-  }, [projectId]);
+  }, [projectId, unitDisplay]);
 
   const schedulePreview = useCallback((nextDraft, immediate = false) => {
     if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
@@ -443,49 +495,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
     try {
       // 1. Area Statement (omit manual total/slum TDR when road_width_m is selected so backend enforces road-width balance)
-      const hasRoadWidth = snap.statement.road_width_m !== null && snap.statement.road_width_m !== undefined && snap.statement.road_width_m !== '';
-      const stmtPayload = {
-        plot_area_sqm: snap.statement.plot_area_sqm,
-        city_survey_area_sqm: snap.statement.city_survey_area_sqm,
-        site_area_sqm: snap.statement.site_area_sqm,
-        dp_deductions_sqm: snap.statement.dp_deductions_sqm,
-        existing_builtup_area_sqm: snap.statement.existing_builtup_area_sqm,
-        margin_meters: snap.statement.margin_meters,
-        dividing_factor: snap.statement.dividing_factor,
-        basic_fsi_factor: snap.statement.basic_fsi_factor,
-        paid_fsi_factor: snap.statement.paid_fsi_factor,
-        proposed_paid_fsi_factor: snap.statement.proposed_paid_fsi_factor,
-        ...(!hasRoadWidth ? {
-          tdr_factor: snap.statement.tdr_factor,
-          total_tdr_factor: snap.statement.total_tdr_factor,
-          slum_tdr_factor: snap.statement.slum_tdr_factor
-        } : {}),
-        ...(snap.statement.reset_regular_tdr
-          ? { reset_regular_tdr: true }
-          : snap.statement.is_gunthewari
-            ? {}
-            : {
-                regular_tdr_factor: snap.statement.regular_tdr_factor,
-                is_regular_tdr_overridden: snap.statement.is_regular_tdr_overridden
-              }),
-        proposed_regular_tdr_factor: snap.statement.proposed_regular_tdr_factor,
-        proposed_slum_tdr_factor: snap.statement.proposed_slum_tdr_factor,
-        is_gunthewari: snap.statement.is_gunthewari,
-        road_width_m: snap.statement.road_width_m,
-        building_use: snap.statement.building_use,
-        primary_fsi_residential_pct: snap.statement.primary_fsi_residential_pct,
-        primary_fsi_commercial_pct: snap.statement.primary_fsi_commercial_pct,
-        ancillary_commercial_pct: snap.statement.ancillary_commercial_pct,
-        ancillary_residential_pct: snap.statement.ancillary_residential_pct,
-        proposed_residential_ancillary_sqm: snap.statement.proposed_residential_ancillary_sqm,
-        proposed_commercial_ancillary_sqm: snap.statement.proposed_commercial_ancillary_sqm,
-        lobby_area_pct: snap.statement.lobby_area_pct,
-        unit_display: unitDisplay,
-        total_proposed_pline_override_sqm: snap.statement.total_proposed_pline_override_sqm,
-        is_proposed_pline_overridden: snap.statement.is_proposed_pline_overridden,
-        proposed_pline_override_reason: snap.statement.proposed_pline_override_reason,
-        expected_version: snap.statement.version
-      };
+      const stmtPayload = buildAreaStatementPayload(snap.statement, unitDisplay);
       const areaRes = await api.put(`/projects/${projectId}/feasibility/area`, stmtPayload);
       const nextStmtVersion = areaRes.data?.statement?.version;
       if (nextStmtVersion && isMountedRef.current) {
@@ -730,10 +740,13 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       const res = await api.patch(`/projects/${projectId}`, { area_sq_ft: editPlotAreaSqft.trim() });
       const updatedProject = res.data?.project || { ...project, area_sq_ft: editPlotAreaSqft.trim() };
       setProject(updatedProject);
+      if (typeof onProjectUpdated === 'function') {
+        onProjectUpdated(updatedProject);
+      }
 
       const SQM_TO_SQFT = 10.7639104167;
       const newSqm = Math.round((val / SQM_TO_SQFT) * 10000) / 10000;
-      const nextStatement = { ...statement, plot_area_sqm: newSqm };
+      const nextStatement = { ...draftRef.current.statement, plot_area_sqm: newSqm };
       setStatement(nextStatement);
 
       setShowEditPlotModal(false);
