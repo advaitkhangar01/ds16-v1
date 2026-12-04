@@ -336,7 +336,8 @@ export default function FinancialViabilityForm({
                     <span className="text-slate-400">₹</span>
                     <NumInput
                       disabled={!canEdit}
-                      value={financial.estimated_cost_a_rate}
+                      value={financial.estimated_cost_a_rate ?? financialMetrics.estimatedCostARate ?? 15000}
+                      placeholder="15000.00"
                       className={inlineInputCls}
                       onChangeNum={(v) => onUpdateFinancial({ estimated_cost_a_rate: v })}
                     />
@@ -357,7 +358,8 @@ export default function FinancialViabilityForm({
                     <span className="text-slate-400">₹</span>
                     <NumInput
                       disabled={!canEdit}
-                      value={financial.estimated_cost_b_rate}
+                      value={financial.estimated_cost_b_rate ?? financialMetrics.estimatedCostBRate ?? 26620}
+                      placeholder="26620.00"
                       className={inlineInputCls}
                       onChangeNum={(v) => onUpdateFinancial({ estimated_cost_b_rate: v })}
                     />

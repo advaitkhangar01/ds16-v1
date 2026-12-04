@@ -571,13 +571,13 @@ function validateAreaStatementInputs(statement = {}, floors = [], options = {}) 
     if (propResAnc !== null && propResAnc > maxPermResAnc + 0.01) {
       return {
         valid: false,
-        error: `Proposed Residential Ancillary (${propResAnc} sq m) cannot exceed Permissible Residential Ancillary (${maxPermResAnc} sq m).`
+        error: `Proposed Residential Ancillary (${propResAnc} sq m) cannot exceed Permissible Residential Ancillary (${maxPermResAnc} sq m) (exceeded by ${roundTo(propResAnc - maxPermResAnc, 2)} sq m).`
       };
     }
     if (propCommAnc !== null && propCommAnc > maxPermCommAnc + 0.01) {
       return {
         valid: false,
-        error: `Proposed Commercial Ancillary (${propCommAnc} sq m) cannot exceed Permissible Commercial Ancillary (${maxPermCommAnc} sq m).`
+        error: `Proposed Commercial Ancillary (${propCommAnc} sq m) cannot exceed Permissible Commercial Ancillary (${maxPermCommAnc} sq m) (exceeded by ${roundTo(propCommAnc - maxPermCommAnc, 2)} sq m).`
       };
     }
   }

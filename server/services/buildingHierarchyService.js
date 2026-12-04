@@ -171,17 +171,78 @@ async function reconcileBuildingFloors(client, projectId, userId, config) {
     const existing = existingMap.get(cf.floor_key);
 
     if (existing) {
+      const wasParking = existing.floor_type === 'parking' || String(existing.usage_type || '').toLowerCase() === 'parking';
+      const isNowParking = cf.floor_type === 'parking';
+
+      let nextUsage = existing.usage_type || cf.usage_type;
+      let nextHeight = existing.height_meters;
+      let nextUnits = existing.no_of_units;
+      let nextPline = existing.pline_area_sqm;
+      let nextLobby = existing.lobby_area_sqm;
+      let nextPlineOv = existing.is_pline_overridden;
+      let nextLobbyOv = existing.is_lobby_overridden;
+
+      if (isNowParking) {
+        nextUsage = 'Parking';
+        nextUnits = 0;
+        nextPline = 0;
+        nextLobby = 0;
+        nextPlineOv = false;
+        nextLobbyOv = false;
+        if (cf.floor_key === 'ground_floor' || cf.floor_key.startsWith('basement_')) {
+          nextHeight = 0.00;
+        }
+      } else if (cf.floor_type === 'habitable') {
+        if (wasParking || !nextUsage || String(nextUsage).toLowerCase() === 'parking') {
+          nextUsage = cf.usage_type;
+        } else if (cf.floor_key === 'ground_floor') {
+          const gCfg = String(config.ground_floor_config || '').toLowerCase();
+          if (gCfg === 'commercial_shops') nextUsage = 'Commercial';
+          else if (gCfg === 'residential') nextUsage = 'Residential';
+        }
+        if (wasParking || nextHeight === null || nextHeight === undefined || Number(nextHeight) <= 0) {
+          nextHeight = cf.height_meters;
+        }
+        if (wasParking || nextUnits === null || nextUnits === undefined || Number(nextUnits) <= 0) {
+          nextUnits = cf.no_of_units;
+        }
+      } else {
+        // Terrace / service floor
+        nextUsage = cf.usage_type;
+        nextHeight = cf.height_meters;
+        nextUnits = 0;
+      }
+
       await client.query(
         `UPDATE project_area_floors
          SET floor_name = $1,
              floor_order = $2,
              floor_type = $3,
-             usage_type = COALESCE(usage_type, $4),
+             usage_type = $4,
+             height_meters = $5,
+             no_of_units = $6,
+             pline_area_sqm = $7,
+             lobby_area_sqm = $8,
+             is_pline_overridden = $9,
+             is_lobby_overridden = $10,
              is_active = TRUE,
-             floor_key = $5,
+             floor_key = $11,
              updated_at = NOW()
-         WHERE id = $6`,
-        [cf.floor_name, cf.floor_order, cf.floor_type, cf.usage_type, cf.floor_key, existing.id]
+         WHERE id = $12`,
+        [
+          cf.floor_name,
+          cf.floor_order,
+          cf.floor_type,
+          nextUsage,
+          nextHeight,
+          nextUnits,
+          nextPline,
+          nextLobby,
+          nextPlineOv,
+          nextLobbyOv,
+          cf.floor_key,
+          existing.id
+        ]
       );
     } else {
       await client.query(

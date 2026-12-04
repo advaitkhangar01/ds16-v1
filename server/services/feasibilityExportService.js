@@ -493,8 +493,8 @@ function buildFinancialSheet(wb, data, areaMeta, reportModel = null) {
   styleRowCells(ws, 6, 1, 9, { font: FONT_TD_BOLD, fill: FILL_ACCENT, border: BORDER_THIN });
 
   // Row 8..10: Cost Norms & Ready Reckoner Rate
-  const costARate = parseNum(financial.estimated_cost_a_rate, 0);
-  const costBRate = parseNum(financial.estimated_cost_b_rate, 0);
+  const costARate = parseNum(financial.estimated_cost_a_rate, financialMetrics.estimatedCostARate ?? 15000);
+  const costBRate = parseNum(financial.estimated_cost_b_rate, financialMetrics.estimatedCostBRate ?? 26620);
   const rrRate = parseNum(financial.rr_rate_per_sqm, 0);
 
   const rCostA = ws.getRow(8);
