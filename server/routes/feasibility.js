@@ -347,7 +347,8 @@ router.post('/preview', authenticate, checkProjectAccess(), requireFeasibilityAc
     const draftStatutory = Array.isArray(req.body.statutoryCharges) ? req.body.statutoryCharges : (saved?.statutoryCharges || []);
     const draftUnits = Array.isArray(req.body.salableUnits) ? req.body.salableUnits : (saved?.salableUnits || []);
 
-    const validation = validateAreaStatementInputs(draftStatement, draftFloors);
+    const skipMixedAllocValidation = Boolean(req.body.skipMixedAllocValidation);
+    const validation = validateAreaStatementInputs(draftStatement, draftFloors, { skipMixedAllocValidation });
     if (!validation.valid) {
       return res.status(400).json({ error: validation.error });
     }

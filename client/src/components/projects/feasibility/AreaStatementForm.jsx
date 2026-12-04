@@ -454,6 +454,20 @@ export default function AreaStatementForm({
                   />
                 </div>
               </div>
+              {(() => {
+                const mixedInvalid =
+                  primaryResPct <= 0 ||
+                  primaryCommPct <= 0 ||
+                  Math.abs(primaryResPct + primaryCommPct - 100) > 0.01;
+                if (!mixedInvalid) return null;
+                return (
+                  <p className="text-[10px] font-medium text-rose-700 mt-1" role="alert">
+                    {primaryResPct <= 0 || primaryCommPct <= 0
+                      ? 'For Mixed Use buildings, both Residential % and Commercial % must be greater than 0%.'
+                      : `Residential % + Commercial % must equal 100% (currently ${(primaryResPct + primaryCommPct).toFixed(1)}%).`}
+                  </p>
+                );
+              })()}
             </div>
           ) : (
             <div className="flex items-end pb-1">

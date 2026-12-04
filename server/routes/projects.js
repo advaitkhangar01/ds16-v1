@@ -176,7 +176,8 @@ router.patch('/:id', authenticate, async (req, res) => {
 
   const db_client = await pool.connect();
   try {
-    const { status, area_sq_ft, structural_engineer, type, location, name, client_id } = req.body;
+    const { status, area_sq_ft, plot_area_sqm, structural_engineer, type, location, name, client_id } = req.body;
+    const SQM_TO_SQFT = 10.7639104167;
     
     await db_client.query('BEGIN');
 
@@ -184,15 +185,35 @@ router.patch('/:id', authenticate, async (req, res) => {
     const updates = [];
     const values = [];
     let paramIdx = 1;
+    let resolvedCanonicalSqm = undefined;
 
     if (status !== undefined) { updates.push(`status = $${paramIdx++}`); values.push(status); }
-    if (area_sq_ft !== undefined) {
+    if (plot_area_sqm !== undefined) {
+      if (plot_area_sqm === null || plot_area_sqm === '') {
+        resolvedCanonicalSqm = null;
+        updates.push(`area_sq_ft = $${paramIdx++}`);
+        values.push(null);
+      } else {
+        const numericSqm = Number(plot_area_sqm);
+        if (!Number.isFinite(numericSqm) || numericSqm <= 0) {
+          await db_client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Plot Area (Sq. Mtr.) must be a positive number' });
+        }
+        resolvedCanonicalSqm = Math.round(numericSqm * 10000) / 10000;
+        const derivedSqft = Math.round(resolvedCanonicalSqm * SQM_TO_SQFT * 10000) / 10000;
+        updates.push(`area_sq_ft = $${paramIdx++}`);
+        values.push(String(derivedSqft));
+      }
+    } else if (area_sq_ft !== undefined) {
       if (area_sq_ft !== null && area_sq_ft !== '') {
         const numericCheck = Number(area_sq_ft);
         if (!Number.isFinite(numericCheck) || numericCheck <= 0) {
           await db_client.query('ROLLBACK');
           return res.status(400).json({ error: 'Plot Area (Sq. Ft.) must be a positive number' });
         }
+        resolvedCanonicalSqm = Math.round((numericCheck / SQM_TO_SQFT) * 10000) / 10000;
+      } else {
+        resolvedCanonicalSqm = null;
       }
       updates.push(`area_sq_ft = $${paramIdx++}`);
       values.push(area_sq_ft === '' ? null : String(area_sq_ft).trim());
@@ -232,18 +253,12 @@ router.patch('/:id', authenticate, async (req, res) => {
       return res.status(404).json({ error: 'Project not found' });
     }
 
-    if (area_sq_ft !== undefined) {
-      const SQM_TO_SQFT = 10.7639104167;
-      const numericArea = parseFloat(area_sq_ft);
-      const convertedPlotAreaSqm = (!isNaN(numericArea) && numericArea > 0)
-        ? Math.round((numericArea / SQM_TO_SQFT) * 10000) / 10000
-        : null;
-
+    if (resolvedCanonicalSqm !== undefined) {
       await db_client.query(
         `UPDATE project_area_statements 
          SET plot_area_sqm = $1, updated_at = NOW() 
          WHERE project_id = $2`,
-        [convertedPlotAreaSqm, req.params.id]
+        [resolvedCanonicalSqm, req.params.id]
       );
     }
 

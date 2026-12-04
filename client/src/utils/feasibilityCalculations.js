@@ -154,3 +154,61 @@ export function deriveTdrSplit(totalTdrFactor, requestedRegularTdr = null, isGun
     validationError: null
   };
 }
+
+/**
+ * Convert Square Metres to Square Feet using the single authoritative SQM_TO_SQFT constant.
+ */
+export function sqmToSqft(sqm) {
+  if (sqm === '' || sqm === null || sqm === undefined) return null;
+  const num = Number(sqm);
+  if (!Number.isFinite(num)) return null;
+  return num * SQM_TO_SQFT;
+}
+
+/**
+ * Convert Square Feet to Square Metres using the single authoritative SQM_TO_SQFT constant.
+ */
+export function sqftToSqm(sqft) {
+  if (sqft === '' || sqft === null || sqft === undefined) return null;
+  const num = Number(sqft);
+  if (!Number.isFinite(num)) return null;
+  return num / SQM_TO_SQFT;
+}
+
+/**
+ * Format a numeric area value for converter display up to `maxDecimals` without trailing zeros.
+ */
+export function formatConverterArea(val, maxDecimals = 4) {
+  if (val === '' || val === null || val === undefined) return '';
+  const num = Number(val);
+  if (!Number.isFinite(num)) return '';
+  const factor = Math.pow(10, maxDecimals);
+  const rounded = Math.round((num + Number.EPSILON) * factor) / factor;
+  return String(rounded);
+}
+
+/**
+ * Strict numeric parser for Plot Area converter inputs.
+ * Preserves empty vs explicit zero distinction and rejects malformed/negative strings.
+ */
+export function parseStrictAreaInput(raw, { allowZero = false, allowEmpty = false } = {}) {
+  const str = raw === undefined || raw === null ? '' : String(raw).trim();
+  if (str === '') {
+    if (allowEmpty) return { valid: true, isEmpty: true, value: null, error: null };
+    return { valid: false, isEmpty: true, value: null, error: 'Plot Area is required.' };
+  }
+  if (!/^-?\d+(\.\d+)?$/.test(str)) {
+    return { valid: false, isEmpty: false, value: null, error: 'Enter a valid numeric area value.' };
+  }
+  const num = Number(str);
+  if (!Number.isFinite(num)) {
+    return { valid: false, isEmpty: false, value: null, error: 'Enter a valid finite area value.' };
+  }
+  if (num < 0) {
+    return { valid: false, isEmpty: false, value: null, error: 'Plot Area cannot be negative.' };
+  }
+  if (!allowZero && num === 0) {
+    return { valid: false, isEmpty: false, value: null, error: 'Plot Area must be greater than zero.' };
+  }
+  return { valid: true, isEmpty: false, value: num, error: null };
+}

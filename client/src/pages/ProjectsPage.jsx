@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
 import { formatDateIST } from '../utils/time';
 import toast from 'react-hot-toast';
+import BidirectionalPlotAreaInput from '../components/projects/feasibility/BidirectionalPlotAreaInput';
 
 const PROJECT_TYPES = [
   'Apartment Residential',
@@ -76,6 +77,7 @@ function CreateProjectModal({ onClose, onCreated, initialClientId }) {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(false);
   const [fetchingClients, setFetchingClients] = useState(true);
+  const [areaValid, setAreaValid] = useState(true);
 
   useEffect(() => {
     const fetchClients = async () => {
@@ -95,6 +97,10 @@ function CreateProjectModal({ onClose, onCreated, initialClientId }) {
     e.preventDefault();
     if (!form.name.trim() || !form.client_id) {
       toast.error('Project name and client selection are required');
+      return;
+    }
+    if (!areaValid) {
+      toast.error('Please enter a valid positive Plot Area or leave it empty');
       return;
     }
     setLoading(true);
@@ -173,17 +179,24 @@ function CreateProjectModal({ onClose, onCreated, initialClientId }) {
               onChange={(e) => setForm({ ...form, location: e.target.value })} />
           </div>
           
-          <div className="grid grid-cols-2 gap-3">
-             <div>
-               <label className="label">Area (Sq. Ft.)</label>
-               <input className="input" placeholder="e.g. 1500" value={form.area_sq_ft}
-                 onChange={(e) => setForm({ ...form, area_sq_ft: e.target.value })} />
-             </div>
-             <div>
-               <label className="label">Structural Engineer</label>
-               <input className="input" placeholder="e.g. Str. Aman" value={form.structural_engineer}
-                 onChange={(e) => setForm({ ...form, structural_engineer: e.target.value })} />
-             </div>
+          <BidirectionalPlotAreaInput
+            allowEmpty={true}
+            required={false}
+            sqmLabel="Plot Area (Sq. Mtr.)"
+            sqftLabel="Plot Area (Sq. Ft.)"
+            inputClassName="input"
+            onChange={(res) => {
+              setAreaValid(res.valid);
+              setForm((prev) => ({
+                ...prev,
+                area_sq_ft: res.valid && res.sqft !== null ? String(Math.round(res.sqft * 10000) / 10000) : ''
+              }));
+            }}
+          />
+          <div>
+            <label className="label">Structural Engineer</label>
+            <input className="input" placeholder="e.g. Str. Aman" value={form.structural_engineer}
+              onChange={(e) => setForm({ ...form, structural_engineer: e.target.value })} />
           </div>
           <div>
             <label className="label">Start Date</label>

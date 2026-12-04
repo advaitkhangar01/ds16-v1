@@ -19,6 +19,7 @@ import ProjectFinancesTab from '../components/projects/ProjectFinancesTab';
 import InvoiceHistoryTab from '../components/projects/InvoiceHistoryTab';
 import ProjectTimelineTab from '../components/projects/timeline/ProjectTimelineTab';
 import AreaFeasibilityTab from '../components/projects/feasibility/AreaFeasibilityTab';
+import BidirectionalPlotAreaInput from '../components/projects/feasibility/BidirectionalPlotAreaInput';
 
 const STAGE_STATUS = {
   pending: { label: 'Pending', cls: 'badge-absent' },
@@ -59,7 +60,7 @@ export default function ProjectDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
   const [showEditPlotAreaModal, setShowEditPlotAreaModal] = useState(false);
-  const [editPlotAreaInput, setEditPlotAreaInput] = useState('');
+  const [editPlotAreaState, setEditPlotAreaState] = useState({ canonicalSqm: null, sqft: null, valid: false, isEmpty: true, error: null });
   const [savingPlotArea, setSavingPlotArea] = useState(false);
 
   useEffect(() => {
@@ -236,7 +237,6 @@ export default function ProjectDetail() {
                     <button
                       type="button"
                       onClick={() => {
-                        setEditPlotAreaInput(project.area_sq_ft || '');
                         setShowEditPlotAreaModal(true);
                       }}
                       className="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded hover:bg-blue-600 hover:text-white transition-colors font-semibold"
@@ -717,14 +717,13 @@ export default function ProjectDetail() {
             onClick={(e) => e.stopPropagation()}
             onSubmit={async (e) => {
               e.preventDefault();
-              const val = Number(editPlotAreaInput);
-              if (!Number.isFinite(val) || val <= 0) {
-                toast.error('Plot Area must be a positive number');
+              if (!editPlotAreaState.valid || !editPlotAreaState.canonicalSqm || editPlotAreaState.canonicalSqm <= 0) {
+                toast.error(editPlotAreaState.error || 'Plot Area must be a positive number');
                 return;
               }
               setSavingPlotArea(true);
               try {
-                const res = await api.patch(`/projects/${id}`, { area_sq_ft: String(editPlotAreaInput).trim() });
+                const res = await api.patch(`/projects/${id}`, { plot_area_sqm: editPlotAreaState.canonicalSqm });
                 if (res.data?.project) {
                   setProject((prev) => ({ ...prev, ...res.data.project }));
                 } else {
@@ -738,21 +737,14 @@ export default function ProjectDetail() {
                 setSavingPlotArea(false);
               }
             }}
-            className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-sm p-5 space-y-4"
+            className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-4"
           >
             <h4 className="text-sm font-bold text-slate-900">Edit Project Plot Area</h4>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Plot Area (Sq. Ft.) *</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                value={editPlotAreaInput}
-                onChange={(e) => setEditPlotAreaInput(e.target.value)}
-                className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 font-mono focus:ring-1 focus:ring-blue-500 focus:outline-none"
-              />
-            </div>
+            <BidirectionalPlotAreaInput
+              initialSqft={project?.area_sq_ft || null}
+              disabled={savingPlotArea}
+              onChange={setEditPlotAreaState}
+            />
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
@@ -764,7 +756,7 @@ export default function ProjectDetail() {
               </button>
               <button
                 type="submit"
-                disabled={savingPlotArea}
+                disabled={savingPlotArea || !editPlotAreaState.valid}
                 className="px-3.5 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
               >
                 {savingPlotArea ? 'Saving...' : 'Save Plot Area'}

@@ -353,7 +353,8 @@ function isParkingOnlyFloor(floor = {}) {
 /**
  * Authoritative validation of Area Statement and optional Floor inputs (never silently clamps invalid values).
  */
-function validateAreaStatementInputs(statement = {}, floors = []) {
+function validateAreaStatementInputs(statement = {}, floors = [], options = {}) {
+  const { skipMixedAllocValidation = false } = options;
   const plotArea = parseOptNum(statement.plot_area_sqm);
   const dpDed = parseOptNum(statement.dp_deductions_sqm);
   const basicFsi = parseOptNum(statement.basic_fsi_factor);
@@ -401,7 +402,7 @@ function validateAreaStatementInputs(statement = {}, floors = []) {
   }
 
   const rawUse = String(statement.building_use || 'Residential').trim().toLowerCase();
-  if (rawUse.includes('mixed')) {
+  if (!skipMixedAllocValidation && rawUse.includes('mixed')) {
     if (primaryResPct !== null && primaryCommPct !== null) {
       if (Math.abs((primaryResPct + primaryCommPct) - 100) > 0.01) {
         return {

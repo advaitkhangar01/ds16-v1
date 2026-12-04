@@ -23,8 +23,10 @@ import { ROAD_WIDTH_TOTAL_TDR_MAP, ROAD_WIDTH_TDR_MAP, isParkingOnlyFloor } from
 
 import AreaStatementForm from './AreaStatementForm';
 import FinancialViabilityForm from './FinancialViabilityForm';
+import BidirectionalPlotAreaInput from './BidirectionalPlotAreaInput';
 
-function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFloorsMap = null) {
+function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFloorsMap = null, options = {}) {
+  const { skipMixedAllocCheck = false } = options;
   const numOrNull = (v) => {
     if (v === undefined || v === null || v === '') return null;
     const p = parseFloat(v);
@@ -51,7 +53,7 @@ function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFlo
     return `Proposed Paid FSI (${propPaid}) cannot exceed Max Paid FSI (${paidMax}). Last valid data retained.`;
   }
 
-  if (stmt.building_use === 'Mixed Use') {
+  if (!skipMixedAllocCheck && stmt.building_use === 'Mixed Use') {
     const resPct = numOrNull(stmt.primary_fsi_residential_pct);
     const commPct =
       stmt.primary_fsi_commercial_pct !== undefined &&
@@ -261,7 +263,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
   // Project Plot Area Edit Modal State
   const [showEditPlotModal, setShowEditPlotModal] = useState(false);
-  const [editPlotAreaSqft, setEditPlotAreaSqft] = useState('');
+  const [editPlotAreaState, setEditPlotAreaState] = useState({ canonicalSqm: null, sqft: null, valid: false, isEmpty: true, error: null });
   const [savingPlotArea, setSavingPlotArea] = useState(false);
 
   const canEdit = Boolean(
@@ -352,13 +354,14 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
   }, [fetchData]);
 
   // Execute live calculation preview strictly on backend engine
-  const executePreview = useCallback(async (payload) => {
+  const executePreview = useCallback(async (payload, options = {}) => {
     const seq = ++previewSeqRef.current;
     setPreviewing(true);
     try {
       const sanitizedPayload = {
         ...payload,
-        statement: buildAreaStatementPayload(payload?.statement || {}, unitDisplay)
+        statement: buildAreaStatementPayload(payload?.statement || {}, unitDisplay),
+        ...(options.skipMixedAllocValidation ? { skipMixedAllocValidation: true } : {})
       };
       const res = await api.post(`/projects/${projectId}/feasibility/preview`, sanitizedPayload);
       if (!isMountedRef.current || seq !== previewSeqRef.current) return; // Discard stale response
@@ -377,13 +380,13 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     }
   }, [projectId, unitDisplay]);
 
-  const schedulePreview = useCallback((nextDraft, immediate = false) => {
+  const schedulePreview = useCallback((nextDraft, immediate = false, options = {}) => {
     if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
     if (immediate) {
-      executePreview(nextDraft);
+      executePreview(nextDraft, options);
     } else {
       previewTimerRef.current = setTimeout(() => {
-        executePreview(draftRef.current);
+        executePreview(draftRef.current, options);
       }, 220);
     }
   }, [executePreview]);
@@ -392,7 +395,13 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
   const handleUpdateStatement = useCallback((patch, immediate = false) => {
     const { is_mixed_alloc_edit: isMixedAllocEdit, ...cleanPatch } = patch || {};
     const candidate = { ...draftRef.current.statement, ...cleanPatch };
-    const err = validateAreaDraftClient(candidate);
+    const touchesAllocation = Boolean(
+      isMixedAllocEdit ||
+      Object.prototype.hasOwnProperty.call(cleanPatch, 'building_use') ||
+      Object.prototype.hasOwnProperty.call(cleanPatch, 'primary_fsi_residential_pct') ||
+      Object.prototype.hasOwnProperty.call(cleanPatch, 'primary_fsi_commercial_pct')
+    );
+    const err = validateAreaDraftClient(candidate, null, null, { skipMixedAllocCheck: !touchesAllocation });
     if (err) {
       setValidationError(err);
       if (isMixedAllocEdit) {
@@ -411,7 +420,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     setStatement(() => {
       const nextDraft = { ...draftRef.current, statement: candidate };
       draftRef.current = nextDraft;
-      schedulePreview(nextDraft, immediate);
+      schedulePreview(nextDraft, immediate, { skipMixedAllocValidation: !touchesAllocation });
       return candidate;
     });
     setIsDirty(true);
@@ -730,23 +739,21 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
   const submitEditPlotAreaModal = async (e) => {
     e.preventDefault();
-    const val = parseFloat(editPlotAreaSqft);
-    if (isNaN(val) || val <= 0) {
-      toast.error('Plot Area must be a positive number');
+    if (!editPlotAreaState.valid || !editPlotAreaState.canonicalSqm || editPlotAreaState.canonicalSqm <= 0) {
+      toast.error(editPlotAreaState.error || 'Plot Area must be a positive number');
       return;
     }
+    const canonicalSqm = Math.round(editPlotAreaState.canonicalSqm * 10000) / 10000;
     setSavingPlotArea(true);
     try {
-      const res = await api.patch(`/projects/${projectId}`, { area_sq_ft: editPlotAreaSqft.trim() });
-      const updatedProject = res.data?.project || { ...project, area_sq_ft: editPlotAreaSqft.trim() };
+      const res = await api.patch(`/projects/${projectId}`, { plot_area_sqm: canonicalSqm });
+      const updatedProject = res.data?.project || { ...project, area_sq_ft: String(Math.round(canonicalSqm * 10.7639104167 * 10000) / 10000) };
       setProject(updatedProject);
       if (typeof onProjectUpdated === 'function') {
         onProjectUpdated(updatedProject);
       }
 
-      const SQM_TO_SQFT = 10.7639104167;
-      const newSqm = Math.round((val / SQM_TO_SQFT) * 10000) / 10000;
-      const nextStatement = { ...draftRef.current.statement, plot_area_sqm: newSqm };
+      const nextStatement = { ...draftRef.current.statement, plot_area_sqm: canonicalSqm };
       setStatement(nextStatement);
 
       setShowEditPlotModal(false);
@@ -1027,7 +1034,6 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
           onUpdateFloor={handleUpdateFloor}
           onReconcileFloors={handleReconcileFloors}
           onEditProjectArea={() => {
-            setEditPlotAreaSqft(project?.area_sq_ft || '');
             setShowEditPlotModal(true);
           }}
         />
@@ -1172,26 +1178,12 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
               <div className="text-slate-500">Current Plot Area: <span className="font-medium text-slate-800">{project?.area_sq_ft ? `${project.area_sq_ft} Sq. Ft. (${(parseFloat(project.area_sq_ft) / 10.7639104167).toFixed(2)} m²)` : 'Not set'}</span></div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Plot Area (Sq. Ft.) *
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                value={editPlotAreaSqft}
-                onChange={(e) => setEditPlotAreaSqft(e.target.value)}
-                placeholder="e.g. 10000"
-                className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 font-mono focus:ring-1 focus:ring-blue-500 focus:outline-none"
-              />
-              {parseFloat(editPlotAreaSqft) > 0 && (
-                <p className="text-[11px] text-blue-600 mt-1 font-mono">
-                  ≈ {(parseFloat(editPlotAreaSqft) / 10.7639104167).toFixed(4)} Sq. Mtr.
-                </p>
-              )}
-            </div>
+            <BidirectionalPlotAreaInput
+              initialSqm={statement?.plot_area_sqm || null}
+              initialSqft={project?.area_sq_ft || null}
+              disabled={savingPlotArea}
+              onChange={setEditPlotAreaState}
+            />
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <button
@@ -1204,7 +1196,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
               </button>
               <button
                 type="submit"
-                disabled={savingPlotArea}
+                disabled={savingPlotArea || !editPlotAreaState.valid}
                 className="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg shadow-sm"
               >
                 {savingPlotArea ? 'Updating...' : 'Save & Update Feasibility'}
