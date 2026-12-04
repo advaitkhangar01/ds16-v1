@@ -1817,8 +1817,15 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
   const rawAdvocateFees = parseOptNum(financial.advocate_fees);
   const advocateFees = rawAdvocateFees !== null ? Math.max(0, rawAdvocateFees) : null;
 
-  const calcConsultantsFees = roundTo(costOfConstructionD.effective * DEFAULT_CONSULTANTS_FEE_PCT, 2);
-  const consultantsFeesDetails = resolveCostItem('consultants_fees', calcConsultantsFees);
+  const rawConsultantsFeePct = parseOptNum(financial.consultants_fee_pct);
+  const effectiveConsultantsFeePct = rawConsultantsFeePct !== null
+    ? Math.max(0, rawConsultantsFeePct)
+    : DEFAULT_CONSULTANTS_FEE_PCT * 100;
+  const calcConsultantsFees = roundTo(costOfConstructionD.effective * (effectiveConsultantsFeePct / 100), 2);
+  const consultantsFeesDetails = {
+    ...resolveCostItem('consultants_fees', calcConsultantsFees),
+    fee_pct: effectiveConsultantsFeePct
+  };
 
   const totalExpensesC =
     (minorExpenses ?? 0) +
@@ -1899,6 +1906,9 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     costOfPlotH.effective +
     costOfInfra +
     interestCost;
+
+  // Authoritative complete expense aggregate (non-duplicated sum of all approved project expense/cost components)
+  const totalExpenses = totalProjectCost;
 
   // 5. RECEIPTS & SALABLE UNITS (Unified model inside Receipts — FR-32 & Section 8.6 Floor-wise integration)
   let totalReceipts = 0;
@@ -2044,6 +2054,7 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
       advocate_fees: advocateFees
     },
     consultantsFees: consultantsFeesDetails.effective,
+    consultantsFeePct: effectiveConsultantsFeePct,
     consultantsFees_details: consultantsFeesDetails,
     costOfPlotH: costOfPlotH.effective,
     costOfPlotH_details: costOfPlotH,
@@ -2064,6 +2075,7 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     costOfInfrastructure_details: costOfInfrastructureDetails,
     interestAmount: roundTo(interestCost, 2),
     totalProjectCost: roundTo(totalProjectCost, 2),
+    totalExpenses: roundTo(totalExpenses, 2),
     totalReceipts: roundTo(totalReceipts, 2),
     totalGrossReceipts: roundTo(totalGrossReceipts, 2),
     totalLandownerReceipts: roundTo(totalLandownerReceipts, 2),

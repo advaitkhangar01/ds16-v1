@@ -1,0 +1,96 @@
+{
+  "generatedAt": "2026-12-04T11:24:18.711Z",
+  "entries": [
+    {
+      "page": "1, 4",
+      "currentTerm": "Live (ds16-engine-2.2.0)",
+      "issue": "Technically internal",
+      "recommendedTerm": "Date: 04 Dec 2026",
+      "action": "Replaced internal engine tag with report generation date"
+    },
+    {
+      "page": "1",
+      "currentTerm": "Plotable area",
+      "issue": "Incorrect spelling",
+      "recommendedTerm": "Plottable Area",
+      "action": "Corrected spelling and capitalization"
+    },
+    {
+      "page": "1",
+      "currentTerm": "Total Builtup Area",
+      "issue": "Incorrect spelling",
+      "recommendedTerm": "Total Built-up Area",
+      "action": "Corrected hyphenation"
+    },
+    {
+      "page": "1",
+      "currentTerm": "Ratio in Sq.ft columns on TOTAL FSI Ratio",
+      "issue": "Ratio placed under area unit columns",
+      "recommendedTerm": "— in Sq.ft columns + Dimensionless FSI Ratio callout",
+      "action": "Removed word Ratio from Sq.ft columns and added dimensionless FSI Ratio callout"
+    },
+    {
+      "page": "1",
+      "currentTerm": "Missing Use column & Terrace Floor",
+      "issue": "Missing client annotations",
+      "recommendedTerm": "7-column Table 2 with Use (Terrace blank) & Margin H/5: 36 m",
+      "action": "Added Use column, Terrace Floor (blank Use), and Margin H/5: 36 m"
+    },
+    {
+      "page": "2",
+      "currentTerm": "SECTION A: STATUTORY CHARGES & NMC DEMAND",
+      "issue": "Redundant local shorthand",
+      "recommendedTerm": "SECTION A: STATUTORY CHARGES",
+      "action": "Simplified heading"
+    },
+    {
+      "page": "2",
+      "currentTerm": "NMC / DEMAND RS (TOTAL SECTION A)",
+      "issue": "Unclear terminology",
+      "recommendedTerm": "TOTAL STATUTORY CHARGES (SECTION A)",
+      "action": "Renamed for clarity"
+    },
+    {
+      "page": "2",
+      "currentTerm": "Hardcoded 2.5% Consultants Fees",
+      "issue": "Static label",
+      "recommendedTerm": "Consultants Fees (2.5% of Construction) [Dynamic]",
+      "action": "Made percentage configurable in engine and dynamic in report model"
+    },
+    {
+      "page": "3",
+      "currentTerm": "Cost of Plot (Sec H) & Construction (Sec D) split",
+      "issue": "Split across pages",
+      "recommendedTerm": "Unified PROJECT DEVELOPMENT COSTS table",
+      "action": "Consolidated all project cost components into one table without duplication"
+    },
+    {
+      "page": "3",
+      "currentTerm": "RECEIPTS — SALABLE UNITS COST",
+      "issue": "Incorrect spelling & missing Sq. m column",
+      "recommendedTerm": "RECEIPTS — SALEABLE UNITS COST (9 columns with Area (Sq. m))",
+      "action": "Corrected spelling and added Area (Sq. m) column"
+    },
+    {
+      "page": "3",
+      "currentTerm": "Missing Concluding Statement",
+      "issue": "Requested by client",
+      "recommendedTerm": "Concluding Statement below Project Viability Summary",
+      "action": "Added dynamic concluding statement (no ROI/forecast)"
+    },
+    {
+      "page": "4",
+      "currentTerm": "Missing 4 Summary Boxes",
+      "issue": "Requested by client",
+      "recommendedTerm": "4 equal-width boxes (TOTAL PROJECT COST, TOTAL RECEIPTS, TOTAL EXPENSES, PROFIT)",
+      "action": "Added 4-box horizontal summary row; TOTAL EXPENSES sourced from financialMetrics.totalExpenses (= Total Project Cost)"
+    },
+    {
+      "page": "4",
+      "currentTerm": "Salable Components / Unresolved / Unattributed",
+      "issue": "Spelling & internal labels",
+      "recommendedTerm": "Saleable Components / Not Provided / Not Linked (or mapped Excel values)",
+      "action": "Corrected spelling and mapped Plot 01 & Plot 02 values"
+    }
+  ]
+}

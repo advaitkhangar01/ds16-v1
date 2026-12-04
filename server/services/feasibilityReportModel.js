@@ -156,7 +156,7 @@ function buildSinglePlotRedevelopmentEntry(plotData, plotIndex) {
     },
     {
       key: 'expected_profit_from_salable_components',
-      label: 'Expected Profit from Salable Components',
+      label: 'Expected Profit from Saleable Components',
       amount: expectedProfit,
       status: 'calculated',
       source: 'financialMetrics.netProfit',
@@ -216,13 +216,13 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
     { sr: '2', particulars: 'As Per City Survey Record', permSqm: surveyArea, propSqm: null, permSqft: surveyArea * SQM_TO_SQFT, propSqft: null, isRatio: false, isBold: false, isHighlight: false },
     { sr: '3', particulars: 'As per site', permSqm: siteArea, propSqm: null, permSqft: siteArea * SQM_TO_SQFT, propSqft: null, isRatio: false, isBold: false, isHighlight: false },
     { sr: '4', particulars: 'Deductions For Proposed D.P.', permSqm: dpDed, propSqm: null, permSqft: dpDed * SQM_TO_SQFT, propSqft: null, isRatio: false, isBold: false, isHighlight: false },
-    { sr: 'A', particulars: 'Plotable area', permSqm: areaMetrics.plotableAreaSqm || 0, propSqm: areaMetrics.plotableAreaSqm || 0, permSqft: (areaMetrics.plotableAreaSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.plotableAreaSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: true, isHighlight: false },
+    { sr: 'A', particulars: 'Plottable Area', permSqm: areaMetrics.plotableAreaSqm || 0, propSqm: areaMetrics.plotableAreaSqm || 0, permSqft: (areaMetrics.plotableAreaSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.plotableAreaSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: true, isHighlight: false },
     { sr: 'B', particulars: `Basic FSI (${parseNum(statement.basic_fsi_factor, 1.1).toFixed(2)})`, permSqm: areaMetrics.permissibleFsiSqm || 0, propSqm: areaMetrics.proposedBasicFsiSqm || 0, permSqft: (areaMetrics.permissibleFsiSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedBasicFsiSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
     { sr: 'C', particulars: `Paid FSI (Max ${parseNum(statement.paid_fsi_factor, 0.5).toFixed(2)} / Prop ${parseNum(areaMetrics.effectiveProposedPaidFsiFactor, 0).toFixed(2)})`, permSqm: areaMetrics.permissiblePaidFsiSqm || 0, propSqm: areaMetrics.proposedPaidFsiSqm || 0, permSqft: (areaMetrics.permissiblePaidFsiSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedPaidFsiSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
     { sr: 'D1', particulars: `Regular TDR (Elig ${parseNum(areaMetrics.eligibleRegularTdrFactor ?? areaMetrics.regularTdrFactor, 0).toFixed(3)} / Prop ${parseNum(areaMetrics.effectiveProposedRegularTdrFactor, 0).toFixed(3)})`, permSqm: areaMetrics.permissibleRegularTdrSqm || 0, propSqm: areaMetrics.regularTdrSqm || 0, permSqft: (areaMetrics.permissibleRegularTdrSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.regularTdrSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
     { sr: 'D2', particulars: `Slum TDR (Elig ${parseNum(areaMetrics.eligibleSlumTdrFactor ?? areaMetrics.slumTdrFactor, 0).toFixed(3)} / Prop ${parseNum(areaMetrics.effectiveProposedSlumTdrFactor, 0).toFixed(3)})`, permSqm: areaMetrics.permissibleSlumTdrSqm || 0, propSqm: areaMetrics.slumTdrSqm || 0, permSqft: (areaMetrics.permissibleSlumTdrSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.slumTdrSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
-    { sr: 'D', particulars: `Total TDR (Road ${parseNum(areaMetrics.totalTdrFactor, 0).toFixed(3)} / Elig ${parseNum(areaMetrics.eligibleTdrFactor ?? areaMetrics.totalTdrFactor, 0).toFixed(3)})`, permSqm: areaMetrics.permissibleTdrSqm || 0, propSqm: areaMetrics.proposedTdrSqm || 0, permSqft: (areaMetrics.permissibleTdrSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedTdrSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: true, isHighlight: false },
-    { sr: 'E', particulars: 'Primary FSI / Total Builtup Area (B+C+D)', permSqm: areaMetrics.permissibleTotalBuiltupSqm || 0, propSqm: areaMetrics.proposedTotalBuiltupSqm || 0, permSqft: (areaMetrics.permissibleTotalBuiltupSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedTotalBuiltupSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: true, isHighlight: false },
+    { sr: 'D', particulars: `Total TDR (Road ${parseNum(areaMetrics.totalTdrFactor, 0).toFixed(3)} / Elig ${parseNum(areaMetrics.eligibleTdrFactor ?? areaMetrics.totalTdrFactor, 0).toFixed(3)} / Prop ${parseNum(areaMetrics.totalProposedTdrFactor, 0).toFixed(3)})`, permSqm: areaMetrics.permissibleTdrSqm || 0, propSqm: areaMetrics.proposedTdrSqm || 0, permSqft: (areaMetrics.permissibleTdrSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedTdrSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: true, isHighlight: false },
+    { sr: 'E', particulars: 'Primary FSI / Total Built-up Area (B+C+D)', permSqm: areaMetrics.permissibleTotalBuiltupSqm || 0, propSqm: areaMetrics.proposedTotalBuiltupSqm || 0, permSqft: (areaMetrics.permissibleTotalBuiltupSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedTotalBuiltupSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: true, isHighlight: false },
     { sr: 'F', particulars: 'TOTAL FSI Ratio', permSqm: areaMetrics.permissibleTotalFsi || 0, propSqm: areaMetrics.proposedTotalFsi || 0, permSqft: null, propSqft: null, isRatio: true, isBold: false, isHighlight: false },
     { sr: 'G1', particulars: `Ancillary — Commercial (80% of ${parseNum(areaMetrics.primaryFsiCommercialPct, 0).toFixed(1)}%)`, permSqm: areaMetrics.permissibleCommercialAncillarySqm || 0, propSqm: areaMetrics.table1ProposedCommAncSqm ?? areaMetrics.proposedCommercialAncillarySqm ?? 0, permSqft: (areaMetrics.permissibleCommercialAncillarySqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.table1ProposedCommAncSqm ?? areaMetrics.proposedCommercialAncillarySqm ?? 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
     { sr: 'G2', particulars: `Ancillary — Residential (60% of ${parseNum(areaMetrics.primaryFsiResidentialPct, 100).toFixed(1)}%)`, permSqm: areaMetrics.permissibleResidentialAncillarySqm || 0, propSqm: areaMetrics.table1ProposedResAncSqm ?? areaMetrics.proposedResidentialAncillarySqm ?? 0, permSqft: (areaMetrics.permissibleResidentialAncillarySqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.table1ProposedResAncSqm ?? areaMetrics.proposedResidentialAncillarySqm ?? 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
@@ -231,18 +231,22 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
 
   const evaluatedFloors = areaMetrics.evaluatedFloors || floors || [];
   const floorRows = evaluatedFloors.map((fl) => {
-    const isHab = !isParkingOnlyFloor(fl) && fl.floor_type !== 'terrace' && fl.floor_type !== 'service';
+    const isTerrace = fl.floor_type === 'terrace' || fl.floor_key === 'terrace' || String(fl.floor_name || '').toLowerCase().includes('terrace');
+    const isParking = !isTerrace && isParkingOnlyFloor(fl);
+    const isHab = !isParking && !isTerrace && fl.floor_type !== 'service';
     const units = isHab ? parseInt(parseNum(fl.no_of_units, 0), 10) : 0;
     const area1Sqm = isHab && units > 0 ? (fl.area_for_1_unit_raw ?? parseNum(fl.area_for_1_unit, 0)) : null;
     const contributesToHeight = fl.contributes_to_height !== false;
     const heightMeters = contributesToHeight ? parseNum(fl.height_meters, 0) : 0;
     const plineSqm = isHab ? parseNum(fl.pline_area_sqm, 0) : 0;
     const lobbySqm = isHab ? parseNum(fl.lobby_area_sqm, 0) : 0;
+    const useLabel = isTerrace ? '' : (isParking ? 'Parking' : (fl.usage_type || 'Residential'));
 
     return {
       id: fl.id ?? null,
       floorName: fl.floor_name,
       floorType: fl.floor_type,
+      useLabel,
       contributesToHeight,
       heightMeters,
       plineAreaSqm: plineSqm,
@@ -272,7 +276,8 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
       weightedAverageAreaPerUnitRaw: areaMetrics.weightedAverageAreaPerUnitRaw ?? null,
       totalBuiltupForSaleSqm: areaMetrics.totalBuiltupForSaleSqm || 0,
       areaBalanceSqm: areaMetrics.areaBalanceSqm || 0,
-      marginHBy5Meters: areaMetrics.marginHBy5Meters || 0
+      marginHBy5Meters: areaMetrics.marginHBy5Meters || 0,
+      marginHBy5Display: statement.margin_display_override || options.marginDisplayText || null
     }
   };
 
@@ -312,6 +317,8 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
   const addDet = financialMetrics.additionalExpensesDetails || {};
   const consultantsDet = addDet.consultants_fees || financialMetrics.consultantsFees_details || {};
   const consultantsAmt = round2(consultantsDet.effective ?? financialMetrics.consultantsFees ?? 0);
+  const consultantsPctNum = parseNum(consultantsDet.fee_pct ?? financialMetrics.consultantsFeePct ?? financial.consultants_fee_pct, 2.5);
+  const consultantsPctStr = Number(consultantsPctNum.toFixed(2)).toString();
   const plotDet = financialMetrics.costOfPlotH_details || {};
   const infraDet = financialMetrics.costOfInfrastructure_details || {};
 
@@ -321,7 +328,7 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
     { code: 'C3', label: 'Airport NOC', ...classifyOptionalAmount(addDet.airport_noc ?? financial.airport_noc) },
     { code: 'C4', label: 'Fire NOC', ...classifyOptionalAmount(addDet.fire_noc ?? financial.fire_noc) },
     { code: 'C5', label: 'Entertainment Charges', ...classifyOptionalAmount(addDet.entertainment_charges ?? financial.entertainment_charges) },
-    { code: 'C6', label: 'Consultants Fees (2.5% of Construction)', raw: consultantsAmt, effective: consultantsAmt, status: classifyCostItem(consultantsDet, consultantsAmt).status },
+    { code: 'C6', label: `Consultants Fees (${consultantsPctStr}% of Construction)`, raw: consultantsAmt, effective: consultantsAmt, feePct: consultantsPctNum, status: classifyCostItem(consultantsDet, consultantsAmt).status },
     { code: 'C7', label: 'Extra Stamp Duty on Potential', ...classifyOptionalAmount(addDet.extra_stamp_duty ?? financial.extra_stamp_duty) }
   ];
   const advField = classifyOptionalAmount(addDet.advocate_fees ?? financial.advocate_fees);
@@ -332,10 +339,18 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
   const evaluatedUnits = (financialMetrics.evaluatedSalableUnits || salableUnits || []).map((u, idx) => {
     const unitsCount = parseInt(u.developer_unit_count ?? u.unit_count, 10) || 0;
     const ownerCount = parseInt(u.landowner_unit_count, 10) || 0;
+    const rawUnitName = String(u.unit_name || 'Unit').trim();
+    const useLabel = String(u.building_use || 'Residential').trim();
+    const particular = rawUnitName.toLowerCase().includes(useLabel.toLowerCase())
+      ? rawUnitName
+      : `${rawUnitName} (${useLabel})`;
+    const carpetSqftNum = parseNum(u.carpet_area_sqft, 0);
+    const carpetSqmNum = parseNum(u.carpet_area_sqm, 0) > 0 ? parseNum(u.carpet_area_sqm, 0) : (carpetSqftNum / SQM_TO_SQFT);
     return {
       sr: idx + 1,
-      particular: `${u.unit_name || 'Unit'} (${u.building_use || 'Residential'})`,
-      carpetAreaSqft: round2(u.carpet_area_sqft),
+      particular,
+      carpetAreaSqm: round2(carpetSqmNum),
+      carpetAreaSqft: round2(carpetSqftNum),
       superBuildupAreaSqft: round2(u.super_buildup_area_sqft),
       units: unitsCount,
       landownerUnits: ownerCount,
@@ -400,6 +415,7 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
   // --- SECTION 3: PROJECT VIABILITY SUMMARY ---
   const viabilitySection = {
     totalProjectCost: round2(financialMetrics.totalProjectCost),
+    totalExpenses: round2(financialMetrics.totalExpenses ?? financialMetrics.totalProjectCost),
     totalReceipts: round2(financialMetrics.totalReceipts),
     netProfit: round2(financialMetrics.netProfit),
     roiPct: null,
@@ -459,7 +475,7 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
           },
           {
             key: 'expected_profit_from_salable_components',
-            label: 'Expected Profit from Salable Components',
+            label: 'Expected Profit from Saleable Components',
             amount: profitVal,
             status: p.expected_profit_status || (profitVal === null ? 'unconfigured' : (profitVal === 0 ? 'explicit_zero' : 'manual')),
             source: 'Manual plot-level input',

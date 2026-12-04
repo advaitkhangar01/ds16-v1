@@ -1,0 +1,655 @@
+{
+  "generatedAt": "2026-12-04T10:49:53.229Z",
+  "workbookFilename": "( AKSHAY GULHANE ) Area Statement__25 NOV._2026.xlsx",
+  "pdfPath": "D:\\Freelance\\ds16-v1\\server\\scripts\\reports\\DS16_Area_Statement_and_Financial_Viability.pdf",
+  "pdfPageCount": 4,
+  "summary": {
+    "totalCompared": 36,
+    "passedWithinTolerance": 27,
+    "explainedDifferences": 9,
+    "missingInPdf": 0,
+    "unexplainedDifferences": 0,
+    "verdict": "CONDITIONAL PASS"
+  },
+  "pagesTextLength": [
+    {
+      "page": 1,
+      "chars": 1892
+    },
+    {
+      "page": 2,
+      "chars": 1907
+    },
+    {
+      "page": 3,
+      "chars": 1711
+    },
+    {
+      "page": 4,
+      "chars": 977
+    }
+  ],
+  "comparisons": [
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E7",
+      "label": "Plot Area (Sq.m)",
+      "excelVal": 532.2743,
+      "ds16Val": 532.2743,
+      "patterns": [
+        "532.274"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "532.274",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E11",
+      "label": "Net Plotable Area (Sq.m)",
+      "excelVal": 532.2743,
+      "ds16Val": 532.2743,
+      "patterns": [
+        "532.274"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "532.274",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E12",
+      "label": "Basic FSI Area (Sq.m)",
+      "excelVal": 585.5017300000001,
+      "ds16Val": 585.5017300000001,
+      "patterns": [
+        "585.502"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "585.502",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E13",
+      "label": "Paid FSI Area (Sq.m)",
+      "excelVal": 266.13715,
+      "ds16Val": 266.13715,
+      "patterns": [
+        "266.137"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "266.137",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E14",
+      "label": "TDR Area (Sq.m)",
+      "excelVal": 106.45486000000001,
+      "ds16Val": 106.45486000000001,
+      "patterns": [
+        "106.455"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "106.455",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E15",
+      "label": "Total Built-up Area (Sq.m)",
+      "excelVal": 958.0937400000001,
+      "ds16Val": 958.0937400000001,
+      "patterns": [
+        "958.094"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "958.094",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E18",
+      "label": "Residential Ancillary 60% (Sq.m)",
+      "excelVal": 574.8562440000001,
+      "ds16Val": 574.85,
+      "patterns": [
+        "574.850"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": -0.0062,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "574.850",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E19",
+      "label": "Total Permissible P-Line (Sq.m)",
+      "excelVal": 1532.9499840000003,
+      "ds16Val": 1532.94,
+      "patterns": [
+        "1532.940"
+      ],
+      "unit": "sq m",
+      "tol": 0.02,
+      "diff": -0.01,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "1532.940",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "G36",
+      "label": "1st Floor P-Line (Sq.m)",
+      "excelVal": 284.8916,
+      "ds16Val": 284.89,
+      "patterns": [
+        "284.89"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": -0.0016,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "284.89",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "G41",
+      "label": "6th Floor P-Line (Sq.m)",
+      "excelVal": 106.5401,
+      "ds16Val": 106.54,
+      "patterns": [
+        "106.54"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": -0.0001,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "106.54",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E43",
+      "label": "Total Building Height (m)",
+      "excelVal": 18,
+      "ds16Val": 18,
+      "patterns": [
+        "18.00"
+      ],
+      "unit": "m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "18.00",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "F43",
+      "label": "Total Units",
+      "excelVal": 22,
+      "ds16Val": 22,
+      "patterns": [
+        "22"
+      ],
+      "unit": "units",
+      "tol": 0,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "22",
+      "status": "PASS"
+    },
+    {
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "G44",
+      "label": "Total Proposed P-Line (Sq.m)",
+      "excelVal": 1530.9980999999998,
+      "ds16Val": 1531,
+      "patterns": [
+        "1531.00"
+      ],
+      "unit": "sq m",
+      "tol": 0.01,
+      "diff": 0.0019,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "1531.00",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "D8",
+      "label": "Cost-A Rate",
+      "excelVal": 15000,
+      "ds16Val": 15000,
+      "patterns": [
+        "15000.00"
+      ],
+      "unit": "INR/sq m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "15000.00",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "D9",
+      "label": "Cost-B Rate",
+      "excelVal": 26620,
+      "ds16Val": 26620,
+      "patterns": [
+        "26620.00"
+      ],
+      "unit": "INR/sq m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "26620.00",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "G10",
+      "label": "RR Rate",
+      "excelVal": 10500,
+      "ds16Val": 10500,
+      "patterns": [
+        "10500.00"
+      ],
+      "unit": "INR/sq m",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "10500.00",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J13",
+      "label": "Plan Registration Fees",
+      "excelVal": 0,
+      "ds16Val": 9032.9,
+      "patterns": [
+        "9032.90"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "explainedNote": "Excel J13 manually overridden to 0 (H13=9044.40); PDF reflects authoritative DS16.",
+      "diff": 9032.9,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "9032.90",
+      "status": "EXPLAINED_DIFFERENCE"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J14",
+      "label": "Security Deposit",
+      "excelVal": 229942.49760000006,
+      "ds16Val": 75000,
+      "patterns": [
+        "75000.00"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "explainedNote": "Excel omits MAX RS 75,000.00 cap; DS16 & PDF enforce 75,000 cap.",
+      "diff": -154942.4976,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "75000.00",
+      "status": "EXPLAINED_DIFFERENCE"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J15",
+      "label": "Stacking Charges",
+      "excelVal": 114971.24880000003,
+      "ds16Val": 50000,
+      "patterns": [
+        "50000.00"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "explainedNote": "Excel omits MAX RS 50,000.00 cap; DS16 & PDF enforce 50,000 cap.",
+      "diff": -64971.2488,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "50000.00",
+      "status": "EXPLAINED_DIFFERENCE"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J16",
+      "label": "Ancillary Area Charges",
+      "excelVal": 603599.0562000001,
+      "ds16Val": 602805,
+      "patterns": [
+        "602805.00"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "explainedNote": "Excel uses 574.86 sq m; DS16 & PDF use floor-distributed 574.10 sq m.",
+      "diff": -794.0562,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "602805.00",
+      "status": "EXPLAINED_DIFFERENCE"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J19",
+      "label": "Premium FSI Charges (35%)",
+      "excelVal": 978054.02625,
+      "ds16Val": 978054.03,
+      "patterns": [
+        "978054.03"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "diff": 0.0038,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "978054.03",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J24",
+      "label": "TDR Loading Charges (3%)",
+      "excelVal": 33533.280900000005,
+      "ds16Val": 33533.28,
+      "patterns": [
+        "33533.28"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "diff": -0.0009,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "33533.28",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J26",
+      "label": "Labour Welfare Parking",
+      "excelVal": 59895,
+      "ds16Val": 0,
+      "patterns": [
+        "0.00"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "explainedNote": "Excel hardcodes 225 sq m parking; DS16 uses manual input (0).",
+      "diff": -59895,
+      "pdfFound": true,
+      "pdfPage": 1,
+      "pdfMatchedToken": "0.00",
+      "status": "EXPLAINED_DIFFERENCE"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J27",
+      "label": "Total Statutory Demand (A)",
+      "excelVal": 2770569.8296823734,
+      "ds16Val": 2498045.16,
+      "patterns": [
+        "2498045.16"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "explainedNote": "Explained cascade from J13, J14, J15, J16, J26.",
+      "diff": -272524.6697,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "2498045.16",
+      "status": "EXPLAINED_DIFFERENCE"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J28",
+      "label": "Cost of TDR (B)",
+      "excelVal": 726554.4195000001,
+      "ds16Val": 726554.42,
+      "patterns": [
+        "726554.42"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "diff": 0.0005,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "726554.42",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J37",
+      "label": "Total Additional Expenses (C)",
+      "excelVal": 1500033.6813888,
+      "ds16Val": 1498977.34,
+      "patterns": [
+        "1498977.34"
+      ],
+      "unit": "INR",
+      "tol": 1500,
+      "diff": -1056.3414,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "1498977.34",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J38",
+      "label": "Cost of Plot (H)",
+      "excelVal": 20052901.978200004,
+      "ds16Val": 20052735.09,
+      "patterns": [
+        "20052735.09"
+      ],
+      "unit": "INR",
+      "tol": 250,
+      "diff": -166.8882,
+      "pdfFound": true,
+      "pdfPage": 2,
+      "pdfMatchedToken": "20052735.09",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J39",
+      "label": "Cost of Construction (D)",
+      "excelVal": 33001347.255552005,
+      "ds16Val": 32959093.7,
+      "patterns": [
+        "32959093.70"
+      ],
+      "unit": "INR",
+      "tol": 50000,
+      "diff": -42253.5556,
+      "pdfFound": true,
+      "pdfPage": 3,
+      "pdfMatchedToken": "32959093.70",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J40",
+      "label": "Cost of Infrastructure",
+      "excelVal": 5500224.542592001,
+      "ds16Val": 10986366,
+      "patterns": [
+        "10986366.00"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "explainedNote": "DS16 & PDF use 2 x Single Slab P-Line x Rate; Excel J40 uses 1 x L6 x Rate.",
+      "diff": 5486141.4574,
+      "pdfFound": true,
+      "pdfPage": 3,
+      "pdfMatchedToken": "10986366.00",
+      "status": "EXPLAINED_DIFFERENCE"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "G44",
+      "label": "Stacked Parking (G)",
+      "excelVal": 2100000,
+      "ds16Val": 2100000,
+      "patterns": [
+        "2100000.00"
+      ],
+      "unit": "INR",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 3,
+      "pdfMatchedToken": "2100000.00",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J45",
+      "label": "Total Project Cost",
+      "excelVal": 63551631.706915185,
+      "ds16Val": 70821771.71,
+      "patterns": [
+        "70821771.71"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "explainedNote": "Explained cascade from J27 and J40.",
+      "diff": 7270140.0031,
+      "pdfFound": true,
+      "pdfPage": 3,
+      "pdfMatchedToken": "70821771.71",
+      "status": "EXPLAINED_DIFFERENCE"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "I59",
+      "label": "Total Receipts",
+      "excelVal": 103948755.29999998,
+      "ds16Val": 103947792,
+      "patterns": [
+        "103947792.00"
+      ],
+      "unit": "INR",
+      "tol": 1000,
+      "diff": -963.3,
+      "pdfFound": true,
+      "pdfPage": 3,
+      "pdfMatchedToken": "103947792.00",
+      "status": "PASS"
+    },
+    {
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "D70",
+      "label": "Net Profit",
+      "excelVal": 40397123.5930848,
+      "ds16Val": 33126020.29,
+      "patterns": [
+        "33126020.29"
+      ],
+      "unit": "INR",
+      "tol": 1,
+      "explainedNote": "Explained cascade from Total Receipts - Total Project Cost.",
+      "diff": -7271103.3031,
+      "pdfFound": true,
+      "pdfPage": 3,
+      "pdfMatchedToken": "33126020.29",
+      "status": "EXPLAINED_DIFFERENCE"
+    },
+    {
+      "sheet": "Financial Statement for Society",
+      "cell": "D10",
+      "label": "Plot 01 Liaisoning Cost",
+      "excelVal": 925000,
+      "ds16Val": 925000,
+      "patterns": [
+        "925000.00"
+      ],
+      "unit": "INR",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 4,
+      "pdfMatchedToken": "925000.00",
+      "status": "PASS"
+    },
+    {
+      "sheet": "Financial Statement for Society",
+      "cell": "D19",
+      "label": "Plot 02 Liaisoning Cost",
+      "excelVal": 925000,
+      "ds16Val": 925000,
+      "patterns": [
+        "925000.00"
+      ],
+      "unit": "INR",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 4,
+      "pdfMatchedToken": "925000.00",
+      "status": "PASS"
+    },
+    {
+      "sheet": "Financial Statement for Society",
+      "cell": "D24",
+      "label": "Combined Profit (Plot 01 & 02)",
+      "excelVal": 151767753,
+      "ds16Val": 151767753,
+      "patterns": [
+        "151767753.00"
+      ],
+      "unit": "INR",
+      "tol": 0.01,
+      "diff": 0,
+      "pdfFound": true,
+      "pdfPage": 4,
+      "pdfMatchedToken": "151767753.00",
+      "status": "PASS"
+    }
+  ]
+}

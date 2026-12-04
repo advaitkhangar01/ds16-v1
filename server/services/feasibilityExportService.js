@@ -1153,7 +1153,7 @@ function drawPdfSectionBanner(doc, title, subtitle = '') {
 /**
  * Draw crisp tabular rows inside PDFKit with auto landscape page-break & repeating table header.
  */
-function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = null, keepTogether = false, continuationBanner = null }) {
+function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = null, keepTogether = false, compact = false, continuationBanner = null }) {
   const leftX = PDF_PAGE_OPTIONS.margins.left;
   const maxWidth = doc.page.width - leftX - PDF_PAGE_OPTIONS.margins.right;
   const pageBottom = doc.page.height - PDF_PAGE_OPTIONS.margins.bottom - 6;
@@ -1170,47 +1170,55 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
   const totalColW = columns.reduce((s, c) => s + c.w, 0);
   const scaledCols = columns.map((c) => ({ ...c, width: (c.w / totalColW) * maxWidth }));
 
+  const minRowH = compact ? 13.5 : 16;
+  const padV = compact ? 4.5 : 7;
+  const textPadY = compact ? 3 : 4;
+  const titleH = compact ? 14 : 16;
+  const headerH = compact ? 16 : 18;
+  const totalH = compact ? 16 : 18;
+  const fontSz = compact ? 7.2 : 7.5;
+
   // Pre-compute dynamic row heights so multi-line cells never clip
-  doc.font('Helvetica').fontSize(7.5);
+  doc.font('Helvetica').fontSize(fontSz);
   const rowHeights = rows.map((r) => {
     if (r._height) return r._height;
-    let maxH = 16;
+    let maxH = minRowH;
     scaledCols.forEach((col, cIdx) => {
       const val = r[cIdx] !== undefined && r[cIdx] !== null ? String(r[cIdx]) : '';
-      const h = doc.heightOfString(val, { width: Math.max(10, col.width - 8) }) + 7;
+      const h = doc.heightOfString(val, { width: Math.max(10, col.width - 8) }) + padV;
       if (h > maxH) maxH = h;
     });
     return maxH;
   });
 
-  const firstRowH = rowHeights.length > 0 ? rowHeights[0] : 16;
-  const totalBlockH = (title ? 16 : 0) + 18 + rowHeights.reduce((s, h) => s + h, 0) + (totalRow ? 18 : 0);
+  const firstRowH = rowHeights.length > 0 ? rowHeights[0] : minRowH;
+  const totalBlockH = (title ? titleH : 0) + headerH + rowHeights.reduce((s, h) => s + h, 0) + (totalRow ? totalH : 0);
   const minBlockH = keepTogether
     ? totalBlockH
-    : (title ? 16 : 0) + 18 + firstRowH + (rows.length <= 1 && totalRow ? 18 : 0);
+    : (title ? titleH : 0) + headerH + firstRowH + (rows.length <= 1 && totalRow ? totalH : 0);
 
   if (y + minBlockH > pageBottom && y > PDF_PAGE_OPTIONS.margins.top + 45) {
     y = addLandscapePage();
   }
 
   if (title) {
-    doc.rect(leftX, y, maxWidth, 16).fillAndStroke('#F1F5F9', '#CBD5E1');
-    doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(8.2).text(title, leftX + 6, y + 4, { width: maxWidth - 12, lineBreak: false });
-    y += 16;
+    doc.rect(leftX, y, maxWidth, titleH).fillAndStroke('#F1F5F9', '#CBD5E1');
+    doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(compact ? 7.8 : 8.2).text(title, leftX + 6, y + (compact ? 3.5 : 4), { width: maxWidth - 12, lineBreak: false });
+    y += titleH;
   }
 
   const drawHeader = () => {
-    doc.rect(leftX, y, maxWidth, 18).fillAndStroke('#E2E8F0', '#94A3B8');
+    doc.rect(leftX, y, maxWidth, headerH).fillAndStroke('#E2E8F0', '#94A3B8');
     let cx = leftX;
     scaledCols.forEach((col) => {
-      doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(7.5).text(col.label, cx + 4, y + 5, {
+      doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(fontSz).text(col.label, cx + 4, y + (compact ? 4 : 5), {
         width: col.width - 8,
         align: col.align || 'left',
         lineBreak: false
       });
       cx += col.width;
     });
-    y += 18;
+    y += headerH;
   };
 
   drawHeader();
@@ -1218,7 +1226,7 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
   rows.forEach((r, idx) => {
     const rowH = rowHeights[idx];
     const isLastRow = idx === rows.length - 1;
-    const neededH = rowH + (isLastRow && totalRow ? 18 : 0);
+    const neededH = rowH + (isLastRow && totalRow ? totalH : 0);
     if (y + neededH > pageBottom) {
       y = addLandscapePage();
       drawHeader();
@@ -1230,33 +1238,33 @@ function drawPdfTable(doc, { title, columns, rows, totalRow = null, startY = nul
       const val = r[cIdx] !== undefined && r[cIdx] !== null ? String(r[cIdx]) : '';
       doc.fillColor(r._muted ? '#64748B' : '#1E293B')
         .font(r._bold ? 'Helvetica-Bold' : 'Helvetica')
-        .fontSize(7.5)
-        .text(val, cx + 4, y + 4, { width: col.width - 8, align: col.align || 'left' });
+        .fontSize(fontSz)
+        .text(val, cx + 4, y + textPadY, { width: col.width - 8, align: col.align || 'left' });
       cx += col.width;
     });
     y += rowH;
   });
 
   if (totalRow) {
-    if (y + 18 > pageBottom) {
+    if (y + totalH > pageBottom) {
       y = addLandscapePage();
       drawHeader();
     }
-    doc.rect(leftX, y, maxWidth, 18).fillAndStroke('#FFF7ED', '#94A3B8');
+    doc.rect(leftX, y, maxWidth, totalH).fillAndStroke('#FFF7ED', '#94A3B8');
     let cx = leftX;
     scaledCols.forEach((col, cIdx) => {
       const val = totalRow[cIdx] !== undefined && totalRow[cIdx] !== null ? String(totalRow[cIdx]) : '';
-      doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(7.8).text(val, cx + 4, y + 5, {
+      doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(compact ? 7.4 : 7.8).text(val, cx + 4, y + (compact ? 4 : 5), {
         width: col.width - 8,
         align: col.align || 'left',
         lineBreak: false
       });
       cx += col.width;
     });
-    y += 18;
+    y += totalH;
   }
 
-  doc.y = y + 8;
+  doc.y = y + (compact ? 5 : 8);
   return doc.y;
 }
 
@@ -1287,9 +1295,14 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
+    const rawDateObj = metadata.generatedAt ? new Date(metadata.generatedAt) : new Date();
+    const reportDateObj = Number.isNaN(rawDateObj.getTime()) ? new Date() : rawDateObj;
+    const reportDatePart = reportDateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    const reportTimePart = reportDateObj.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const reportDateStr = `${reportDatePart}, ${reportTimePart}`;
     const versionTag = metadata.snapshotId
-      ? `Snapshot #${metadata.version} (ID: ${metadata.snapshotId})`
-      : `Live (${metadata.engineVersion})`;
+      ? `Snapshot #${metadata.version}  |  Generated: ${reportDateStr}`
+      : `Generated: ${reportDateStr}`;
 
     // =========================================================================
     // SECTION 1: AREA STATEMENT (LANDSCAPE)
@@ -1302,10 +1315,10 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
       const cells = [
         row.sr,
         row.particulars,
-        row.isRatio ? fmtNumPdf(row.permSqm, 3) : fmtNumPdf(row.permSqm, 3),
+        fmtNumPdf(row.permSqm, 3),
         row.propSqm === null ? '—' : fmtNumPdf(row.propSqm, 3),
-        row.isRatio ? 'Ratio' : fmtNumPdf(row.permSqft, 2),
-        row.isRatio ? 'Ratio' : (row.propSqft === null ? '—' : fmtNumPdf(row.propSqft, 2))
+        row.isRatio ? '—' : fmtNumPdf(row.permSqft, 2),
+        row.isRatio ? '—' : (row.propSqft === null ? '—' : fmtNumPdf(row.propSqft, 2))
       ];
       if (row.isBold) cells._bold = true;
       if (row.isHighlight) cells._highlight = true;
@@ -1314,6 +1327,7 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
 
     drawPdfTable(doc, {
       title: 'TABLE 1: AREA STATEMENT (PERMISSIBLE VS PROPOSED)',
+      compact: true,
       continuationBanner: { title: 'DESIGN STUDIO 16 — AREA STATEMENT (CONT.)', subtitle: areaSubtitle },
       columns: [
         { label: 'Sr.', w: 32, align: 'center' },
@@ -1326,8 +1340,24 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
       rows: areaTableRows
     });
 
+    const fsiRatioRow = areaSection.table1Rows.find((r) => r.isRatio);
+    if (fsiRatioRow) {
+      const leftX = PDF_PAGE_OPTIONS.margins.left;
+      const maxWidth = doc.page.width - leftX - PDF_PAGE_OPTIONS.margins.right;
+      const boxY = doc.y - 2;
+      doc.rect(leftX, boxY, maxWidth, 16).fillAndStroke('#F8FAFC', '#CBD5E1');
+      doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(7.5).text(
+        `TOTAL FSI RATIO (Dimensionless — Built-up Area / Plottable Area):   Permissible FSI Ratio: ${fmtNumPdf(fsiRatioRow.permSqm, 3)}   |   Proposed FSI Ratio: ${fsiRatioRow.propSqm !== null ? fmtNumPdf(fsiRatioRow.propSqm, 3) : '—'}`,
+        leftX + 6,
+        boxY + 4,
+        { width: maxWidth - 12, lineBreak: false }
+      );
+      doc.y = boxY + 22;
+    }
+
     const floorPdfRows = areaSection.floorRows.map((fl) => [
       fl.floorName,
+      fl.useLabel !== undefined && fl.useLabel !== null ? fl.useLabel : '',
       fl.contributesToHeight ? fmtNumPdf(fl.heightMeters, 2) : '0.00 (Excl.)',
       fmtNumPdf(fl.plineAreaSqm, 2),
       fmtNumPdf(fl.lobbyAreaSqm, 2),
@@ -1339,21 +1369,25 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
     const wtdAvgPdf = flTot.weightedAverageAreaPerUnitRaw !== null && flTot.weightedAverageAreaPerUnitRaw !== undefined
       ? `Avg: ${fmtNumPdf(flTot.weightedAverageAreaPerUnitRaw, 3)}`
       : '—';
+    const marginHBy5Display = flTot.marginHBy5Display || `${fmtNumPdf(flTot.marginHBy5Meters, 2)} m`;
 
     drawPdfTable(doc, {
-      title: `TABLE 2: FLOOR-WISE PROPOSED P-LINE AREA STATEMENT  (Saleable: ${fmtNumPdf(flTot.totalBuiltupForSaleSqm, 2)} sq m | Area Balance: ${fmtNumPdf(flTot.areaBalanceSqm, 2)} sq m | Margin H/5: ${fmtNumPdf(flTot.marginHBy5Meters, 2)} m)`,
+      title: `TABLE 2: FLOOR-WISE PROPOSED P-LINE AREA STATEMENT  (Saleable: ${fmtNumPdf(flTot.totalBuiltupForSaleSqm, 2)} sq. m | Area Balance: ${fmtNumPdf(flTot.areaBalanceSqm, 2)} sq. m | Margin H/5: ${marginHBy5Display})`,
+      compact: true,
       continuationBanner: { title: 'DESIGN STUDIO 16 — AREA STATEMENT (CONT.)', subtitle: areaSubtitle },
       columns: [
-        { label: '1. Floor', w: 210 },
-        { label: '2. Height (m)', w: 80, align: 'center' },
-        { label: '3. P-Line Area (m²)', w: 110, align: 'right' },
-        { label: '4. Lobby Area (m²)', w: 110, align: 'right' },
-        { label: '5. No. of Units', w: 90, align: 'center' },
-        { label: '6. Built-up for Sale (1 Unit) (m²)', w: 140, align: 'right' }
+        { label: '1. Floor', w: 165 },
+        { label: '2. Use', w: 85, align: 'center' },
+        { label: '3. Height (m)', w: 75, align: 'center' },
+        { label: '4. P-Line Area (m²)', w: 105, align: 'right' },
+        { label: '5. Lobby Area (m²)', w: 105, align: 'right' },
+        { label: '6. No. of Units', w: 85, align: 'center' },
+        { label: '7. Built-up for Sale (1 Unit) (m²)', w: 145, align: 'right' }
       ],
       rows: floorPdfRows,
       totalRow: [
-        'TOTAL / WTD. AVG (COL 6)',
+        'TOTAL / WTD. AVG (COL 7)',
+        '',
         fmtNumPdf(flTot.totalHeightMeters, 2),
         fmtNumPdf(flTot.totalProposedPlineSqm, 2),
         fmtNumPdf(flTot.totalLobbyAreaSqm, 2),
@@ -1379,7 +1413,7 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
     ]);
 
     drawPdfTable(doc, {
-      title: 'SECTION A: STATUTORY CHARGES & NMC DEMAND',
+      title: 'SECTION A: STATUTORY CHARGES',
       continuationBanner: { title: 'DESIGN STUDIO 16 — FINANCIAL VIABILITY (CONT.)', subtitle: finSubtitle },
       columns: [
         { label: 'Sr.', w: 36, align: 'center' },
@@ -1389,14 +1423,34 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
         { label: 'Final Amount (Rs.)', w: 145, align: 'right' }
       ],
       rows: statPdfRows,
-      totalRow: ['A', 'NMC / DEMAND RS (TOTAL SECTION A)', '', '', fmtInrPdf(financialSection.statutoryCharges.totalStatutoryDemandA)]
+      totalRow: ['A', 'TOTAL STATUTORY CHARGES (SECTION A)', '', '', fmtInrPdf(financialSection.statutoryCharges.totalStatutoryDemandA)]
     });
 
     const dc = financialSection.developmentCosts;
+    const addExpRows = dc.additionalExpenses.map((exp) => [exp.code, exp.label, fmtOptionalInrPdf(exp)]);
+
+    drawPdfTable(doc, {
+      title: 'SECTION C: ADDITIONAL EXPENSES',
+      continuationBanner: { title: 'DESIGN STUDIO 16 — FINANCIAL VIABILITY (CONT.)', subtitle: finSubtitle },
+      columns: [
+        { label: 'Code', w: 50, align: 'center' },
+        { label: 'Expense Component', w: 530 },
+        { label: 'Amount (Rs.)', w: 185, align: 'right' }
+      ],
+      rows: addExpRows,
+      totalRow: ['C', 'TOTAL ADDITIONAL EXPENSES (SECTION C)', fmtInrPdf(dc.totalExpensesC)]
+    });
+
+    // =========================================================================
+    // PAGE 3: UNIFIED PROJECT DEVELOPMENT COSTS, RECEIPTS & PROJECT VIABILITY
+    // =========================================================================
+    doc.addPage(PDF_PAGE_OPTIONS);
+    drawPdfSectionBanner(doc, 'DESIGN STUDIO 16 — PROJECT DEVELOPMENT COSTS & RECEIPTS', finSubtitle);
+
     const devRows = [
+      ['A', 'Statutory Charges (Total Section A)', fmtInrPdf(financialSection.statutoryCharges.totalStatutoryDemandA)],
       ['B', `Cost of TDR (${(dc.costOfTdrB.tdrPurchaseFactor * 100).toFixed(0)}% RR)`, fmtInrPdf(dc.costOfTdrB.effective)],
-      ...dc.additionalExpenses.map((exp) => [exp.code, exp.label, fmtOptionalInrPdf(exp)]),
-      Object.assign(['C', 'Total Additional Expenses (C)', fmtInrPdf(dc.totalExpensesC)], { _bold: true }),
+      ['C', 'Additional Expenses (Total Section C)', fmtInrPdf(dc.totalExpensesC)],
       [
         'H',
         dc.costOfPlotH.isIncluded
@@ -1406,15 +1460,16 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
       ],
       ['D', `Cost of Construction (@ ${fmtInrPdf(dc.costOfConstructionD.ratePerSqm)} / sq m)`, fmtInrPdf(dc.costOfConstructionD.effective)],
       ['—', `Cost of Infrastructure Construction (2 × ${fmtNumPdf(dc.costOfInfrastructure.singleSlabPlineSqm, 2)} m² × ${fmtInrPdf(dc.costOfInfrastructure.ratePerSqm)})`, fmtInrPdf(dc.costOfInfrastructure.effective)],
-      ['—', 'Interest', fmtOptionalInrPdf(dc.interestAmount)],
       ['E', 'Cost of Basement Construction', fmtInrPdf(dc.costOfBasementE.effective)],
       ['F', 'Rent', fmtInrPdf(dc.rentCostF.effective)],
-      ['G', 'Stacked Parking', fmtInrPdf(dc.stackedParkingCostG.effective)]
+      ['G', 'Stacked Parking', fmtInrPdf(dc.stackedParkingCostG.effective)],
+      ['—', 'Interest', fmtOptionalInrPdf(dc.interestAmount)]
     ];
 
     drawPdfTable(doc, {
-      title: 'SECTIONS B THROUGH H: TDR, EXPENSES & PROJECT DEVELOPMENT COSTS',
-      continuationBanner: { title: 'DESIGN STUDIO 16 — FINANCIAL VIABILITY (CONT.)', subtitle: finSubtitle },
+      title: 'PROJECT DEVELOPMENT COSTS',
+      compact: true,
+      continuationBanner: { title: 'DESIGN STUDIO 16 — PROJECT DEVELOPMENT COSTS (CONT.)', subtitle: finSubtitle },
       columns: [
         { label: 'Code', w: 50, align: 'center' },
         { label: 'Cost Component', w: 530 },
@@ -1428,6 +1483,7 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
     const unitPdfRows = rec.rows.map((u) => [
       String(u.sr),
       u.particular,
+      fmtNumPdf(u.carpetAreaSqm, 2),
       fmtNumPdf(u.carpetAreaSqft, 2),
       fmtNumPdf(u.superBuildupAreaSqft, 2),
       u.unitsDisplay,
@@ -1437,20 +1493,22 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
     ]);
 
     drawPdfTable(doc, {
-      title: `RECEIPTS — SALABLE UNITS COST  (Period Required: ${rec.periodMonths || '—'})`,
-      continuationBanner: { title: 'DESIGN STUDIO 16 — FINANCIAL VIABILITY (CONT.)', subtitle: finSubtitle },
+      title: `RECEIPTS — SALEABLE UNITS COST  (Period Required: ${rec.periodMonths || '—'})`,
+      compact: true,
+      continuationBanner: { title: 'DESIGN STUDIO 16 — PROJECT DEVELOPMENT COSTS & RECEIPTS (CONT.)', subtitle: finSubtitle },
       columns: [
-        { label: 'Sr.', w: 30, align: 'center' },
-        { label: 'Particular', w: 190 },
-        { label: 'Area (Sq fts)', w: 78, align: 'right' },
-        { label: 'Super B/Up Area', w: 84, align: 'right' },
-        { label: 'Units', w: 82, align: 'center' },
-        { label: 'Rate/ Sq ft', w: 82, align: 'right' },
-        { label: 'Unit Price', w: 105, align: 'right' },
-        { label: 'Amount (Rs.)', w: 115, align: 'right' }
+        { label: 'Sr.', w: 26, align: 'center' },
+        { label: 'Particular', w: 150 },
+        { label: 'Area (Sq. m)', w: 66, align: 'right' },
+        { label: 'Area (Sq. ft)', w: 68, align: 'right' },
+        { label: 'Super Built-up Area', w: 78, align: 'right' },
+        { label: 'Units', w: 54, align: 'center' },
+        { label: 'Rate/Sq. ft', w: 68, align: 'right' },
+        { label: 'Unit Price', w: 98, align: 'right' },
+        { label: 'Amount (Rs.)', w: 112, align: 'right' }
       ],
       rows: unitPdfRows,
-      totalRow: ['3', 'Total Receipts', '', '', String(rec.totalUnits), '', '', fmtInrPdf(rec.totalReceipts)]
+      totalRow: ['', 'Total Receipts', '', '', '', String(rec.totalUnits), '', '', fmtInrPdf(rec.totalReceipts)]
     });
 
     // =========================================================================
@@ -1459,6 +1517,7 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
     drawPdfTable(doc, {
       title: 'PROJECT VIABILITY SUMMARY',
       keepTogether: true,
+      compact: true,
       continuationBanner: { title: 'DESIGN STUDIO 16 — PROJECT VIABILITY SUMMARY', subtitle: `Project: ${metadata.projectName}` },
       columns: [
         { label: 'Sr.', w: 50, align: 'center' },
@@ -1472,6 +1531,24 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
       ]
     });
 
+    // Concluding Statement below Project Viability Summary
+    {
+      const leftX = PDF_PAGE_OPTIONS.margins.left;
+      const maxWidth = doc.page.width - leftX - PDF_PAGE_OPTIONS.margins.right;
+      const pageBottom = doc.page.height - PDF_PAGE_OPTIONS.margins.bottom - 6;
+      const stmtText = `Concluding Statement: Based on the above feasibility analysis, the Total Project Cost is ${fmtInrPdf(viabilitySection.totalProjectCost)} against Total Receipts of ${fmtInrPdf(viabilitySection.totalReceipts)}, resulting in a Profit of ${fmtInrPdf(viabilitySection.netProfit)}.`;
+      doc.font('Helvetica').fontSize(8);
+      const textH = doc.heightOfString(stmtText, { width: maxWidth - 16 }) + 12;
+      if (doc.y + textH > pageBottom) {
+        doc.addPage(PDF_PAGE_OPTIONS);
+        drawPdfSectionBanner(doc, 'DESIGN STUDIO 16 — PROJECT VIABILITY SUMMARY', `Project: ${metadata.projectName}`);
+      }
+      const boxY = doc.y - 2;
+      doc.rect(leftX, boxY, maxWidth, textH).fillAndStroke('#F8FAFC', '#CBD5E1');
+      doc.fillColor('#0F172A').font('Helvetica').fontSize(8).text(stmtText, leftX + 8, boxY + 6, { width: maxWidth - 16 });
+      doc.y = boxY + textH + 8;
+    }
+
     // =========================================================================
     // SECTION 4: FINANCIAL STATEMENT OF REDEVELOPMENT (FINAL SECTION, LANDSCAPE)
     // =========================================================================
@@ -1480,15 +1557,38 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
       const redevSubtitle = `Project: ${metadata.projectName}  |  Plots Included: ${redevelopmentSection.plots.length}  |  ${versionTag}`;
       drawPdfSectionBanner(doc, redevelopmentSection.heading, redevSubtitle);
 
+      // Four Financial Summary Boxes in one horizontal row
+      {
+        const leftX = PDF_PAGE_OPTIONS.margins.left;
+        const maxWidth = doc.page.width - leftX - PDF_PAGE_OPTIONS.margins.right;
+        const gap = 10;
+        const boxW = (maxWidth - gap * 3) / 4;
+        const boxH = 44;
+        const boxY = doc.y;
+        const summaryBoxes = [
+          { label: 'TOTAL PROJECT COST', value: fmtInrPdf(viabilitySection.totalProjectCost), bg: '#F8FAFC', border: '#94A3B8', valColor: '#0F172A' },
+          { label: 'TOTAL RECEIPTS', value: fmtInrPdf(viabilitySection.totalReceipts), bg: '#F8FAFC', border: '#94A3B8', valColor: '#0F172A' },
+          { label: 'TOTAL EXPENSES', value: fmtInrPdf(viabilitySection.totalExpenses), bg: '#F8FAFC', border: '#94A3B8', valColor: '#0F172A' },
+          { label: 'PROFIT', value: fmtInrPdf(viabilitySection.netProfit), bg: '#ECFDF5', border: '#059669', valColor: '#065F46' }
+        ];
+        summaryBoxes.forEach((b, idx) => {
+          const bx = leftX + idx * (boxW + gap);
+          doc.rect(bx, boxY, boxW, boxH).fillAndStroke(b.bg, b.border);
+          doc.fillColor('#475569').font('Helvetica-Bold').fontSize(7.2).text(b.label, bx + 8, boxY + 7, { width: boxW - 16, align: 'center', lineBreak: false });
+          doc.fillColor(b.valColor).font('Helvetica-Bold').fontSize(10.5).text(b.value, bx + 8, boxY + 21, { width: boxW - 16, align: 'center', lineBreak: false });
+        });
+        doc.y = boxY + boxH + 10;
+      }
+
       redevelopmentSection.plots.forEach((plot) => {
         const plotTitle = plot.projectName ? `${plot.plotLabel}  (${plot.projectName})` : plot.plotLabel;
         const plotRows = plot.rows.map((r) => {
           let valStr;
           const isUnavail = r.status === 'unresolved' || r.status === 'unattributed' || r.status === 'unconfigured' || r.amount === null || r.amount === undefined;
           if (r.status === 'unresolved') {
-            valStr = 'Unresolved (Not Mapped)';
+            valStr = 'Not Provided';
           } else if (r.status === 'unattributed') {
-            valStr = 'Unattributed (No Plot Source)';
+            valStr = 'Not Linked';
           } else if (r.status === 'unconfigured' || r.amount === null || r.amount === undefined) {
             valStr = 'Not Entered';
           } else {
@@ -1539,7 +1639,7 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
       doc.page.margins.bottom = 0;
       const pw = doc.page.width - 56;
       doc.fillColor('#64748B').font('Helvetica').fontSize(7.5).text(
-        `Design Studio 16 — Feasibility Report   |   ${metadata.projectName}   |   Page ${i + 1} of ${range.count}`,
+        `Design Studio 16 — Feasibility Report   |   ${metadata.projectName}   |   ${reportDateStr}   |   Page ${i + 1} of ${range.count}`,
         28,
         doc.page.height - 22,
         { width: pw, align: 'center', lineBreak: false }

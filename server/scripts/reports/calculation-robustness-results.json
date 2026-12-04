@@ -1,0 +1,1157 @@
+{
+  "summary": {
+    "generatedAt": "2026-12-04T10:46:42.865Z",
+    "workbookFilename": "( AKSHAY GULHANE ) Area Statement__25 NOV._2026.xlsx",
+    "workbookSha256": "3886B938F77A913B4B772395A37C38BA82222DB6706B8B24E9CD4FD6FC0B0D80",
+    "totalScenarios": 65,
+    "passed": 64,
+    "failed": 0,
+    "blocked": 1,
+    "skipped": 0,
+    "verdict": "CONDITIONAL PASS"
+  },
+  "scenarios": [
+    {
+      "id": "A-01",
+      "module": "A. Plot Area & DP",
+      "title": "Baseline plot area 532.2743 sq m -> Net Plotable 532.2743",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "plot_area_sqm": 532.2743,
+        "dp_deductions_sqm": 0
+      },
+      "expected": 532.2743,
+      "actual": 532.2743,
+      "diff": 0,
+      "tolerance": 0.0001,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "A-02",
+      "module": "A. Plot Area & DP",
+      "title": "Smaller plot (120.5) with partial DP deduction (20.5) -> Net 100.0",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "plot_area_sqm": 120.5,
+        "dp_deductions_sqm": 20.5
+      },
+      "expected": 100,
+      "actual": 100,
+      "diff": 0,
+      "tolerance": 0.0001,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "A-03",
+      "module": "A. Plot Area & DP",
+      "title": "Large plot (50,000) with DP (5,000) -> Net 45,000, Basic FSI 49,500",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "plot_area_sqm": 50000,
+        "dp_deductions_sqm": 5000
+      },
+      "expected": 49500,
+      "actual": 49500.00000000001,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "A-04",
+      "module": "A. Plot Area & DP",
+      "title": "DP deduction equal to plot area -> Net 0, Permissible FSI 0",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "plot_area_sqm": 500,
+        "dp_deductions_sqm": 500
+      },
+      "expected": 0,
+      "actual": 0,
+      "diff": 0,
+      "tolerance": 0,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "A-05",
+      "module": "A. Plot Area & DP",
+      "title": "DP deduction exceeding plot area rejected by validator",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "plot_area_sqm": 500,
+        "dp_deductions_sqm": 501
+      },
+      "expected": false,
+      "actual": false,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "A-06",
+      "module": "A. Plot Area & DP",
+      "title": "Negative plot area rejected by validator",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "plot_area_sqm": -10
+      },
+      "expected": false,
+      "actual": false,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "A-07",
+      "module": "A. Plot Area & DP",
+      "title": "Very small decimal plot area (0.05 - 0.01 = 0.04) preserved without clamping to 0",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "plot_area_sqm": 0.05,
+        "dp_deductions_sqm": 0.01
+      },
+      "expected": 0.04,
+      "actual": 0.04,
+      "diff": 0,
+      "tolerance": 0.0001,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "B-01",
+      "module": "B. FSI & TDR",
+      "title": "Zero Paid FSI & Zero TDR consumed -> Proposed FSI = 1.1 (not permissible 2.25)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "road_width_m": 12,
+        "proposed_paid_fsi_factor": 0,
+        "proposed_regular_tdr_factor": 0,
+        "proposed_slum_tdr_factor": 0
+      },
+      "expected": 1.1,
+      "actual": 1.1,
+      "diff": 0,
+      "tolerance": 0.0001,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "B-02",
+      "module": "B. FSI & TDR",
+      "title": "Max Road 24m (TDR 1.10 = 0.55 Reg + 0.55 Slum) -> Total FSI 2.70",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "road_width_m": 24,
+        "proposed_paid_fsi_factor": 0.5,
+        "proposed_regular_tdr_factor": 0.55,
+        "proposed_slum_tdr_factor": 0.55
+      },
+      "expected": 2.7,
+      "actual": 2.7,
+      "diff": 0,
+      "tolerance": 0.0001,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "B-03",
+      "module": "B. FSI & TDR",
+      "title": "Gunthewari 12m road -> Eligible TDR = 50% of 0.65 = 0.325 (0.1625 Reg + 0.1625 Slum)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "road_width_m": 12,
+        "is_gunthewari": true
+      },
+      "expected": 0.325,
+      "actual": 0.325,
+      "diff": 0,
+      "tolerance": 0.0001,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "B-04",
+      "module": "B. FSI & TDR",
+      "title": "Proposed TDR exceeding 12m road eligibility (0.65) rejected",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "road_width_m": 12,
+        "proposed_regular_tdr_factor": 0.5,
+        "proposed_slum_tdr_factor": 0.3
+      },
+      "expected": false,
+      "actual": false,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "B-05",
+      "module": "B. FSI & TDR",
+      "title": "TDR acquisition cost = proposedTdrSqm (1100) * 10000 * 0.75 = 8,250,000",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "proposedTdrSqm": 1100,
+        "rr_rate_per_sqm": 10000,
+        "tdr_purchase_factor": 0.75
+      },
+      "expected": 8250000,
+      "actual": 8250000,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "C-G+1",
+      "module": "C. Floor-Wise",
+      "title": "Stilt + 1 habitable floors -> Stilt P-Line=0, Height=0, Lobby=0, Units=0, habitable=1",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "floors_above_ground": 1,
+        "ground_floor_config": "stilt"
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "C-G+2",
+      "module": "C. Floor-Wise",
+      "title": "Stilt + 2 habitable floors -> Stilt P-Line=0, Height=0, Lobby=0, Units=0, habitable=2",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "floors_above_ground": 2,
+        "ground_floor_config": "stilt"
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "C-G+3",
+      "module": "C. Floor-Wise",
+      "title": "Stilt + 3 habitable floors -> Stilt P-Line=0, Height=0, Lobby=0, Units=0, habitable=3",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "floors_above_ground": 3,
+        "ground_floor_config": "stilt"
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "C-G+4",
+      "module": "C. Floor-Wise",
+      "title": "Stilt + 4 habitable floors -> Stilt P-Line=0, Height=0, Lobby=0, Units=0, habitable=4",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "floors_above_ground": 4,
+        "ground_floor_config": "stilt"
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "C-G+5",
+      "module": "C. Floor-Wise",
+      "title": "Stilt + 5 habitable floors -> Stilt P-Line=0, Height=0, Lobby=0, Units=0, habitable=5",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "floors_above_ground": 5,
+        "ground_floor_config": "stilt"
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "C-G+6",
+      "module": "C. Floor-Wise",
+      "title": "Stilt + 6 habitable floors -> Stilt P-Line=0, Height=0, Lobby=0, Units=0, habitable=6",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "floors_above_ground": 6,
+        "ground_floor_config": "stilt"
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "C-GF-COMM",
+      "module": "C. Floor-Wise",
+      "title": "Ground Floor Commercial -> habitable, usage=Commercial, height=3.6m, P-Line > 0",
+      "sourceFile": "server/services/buildingHierarchyService.js",
+      "fnName": "generateStandardFloorHierarchy",
+      "inputs": {
+        "ground_floor_config": "commercial_shops",
+        "has_stilt_parking": false
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "C-GF-RES",
+      "module": "C. Floor-Wise",
+      "title": "Ground Floor Residential -> habitable, usage=Residential, height=3.0m, P-Line > 0",
+      "sourceFile": "server/services/buildingHierarchyService.js",
+      "fnName": "generateStandardFloorHierarchy",
+      "inputs": {
+        "ground_floor_config": "residential",
+        "has_stilt_parking": false
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "C-BSMT-POD",
+      "module": "C. Floor-Wise",
+      "title": "Basement (0m) + Upper Parking (3m) -> both parking-only (P-Line=0), only Upper Parking adds to H",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "basement_count": 2,
+        "upper_parking_count": 1,
+        "floors_above_ground": 3
+      },
+      "expected": 12,
+      "actual": 12,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": "B1 P-Line=0, UP1 P-Line=0"
+    },
+    {
+      "id": "D-01",
+      "module": "D. Ancillary",
+      "title": "100% Residential (Perm FSI 2250) -> Perm Res Anc = 1350 (60%), Comm Anc = 0",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "building_use": "Residential",
+        "plot_area_sqm": 1000
+      },
+      "expected": 1350,
+      "actual": 1350,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-02",
+      "module": "D. Ancillary",
+      "title": "100% Commercial (Perm FSI 2250) -> Perm Comm Anc = 1800 (80%), Res Anc = 0",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "building_use": "Commercial",
+        "plot_area_sqm": 1000
+      },
+      "expected": 1800,
+      "actual": 1800,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-03",
+      "module": "D. Ancillary",
+      "title": "Mixed 60/40: Unused Res capacity does NOT compensate Commercial > 720",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "resAnc": 100,
+        "commAnc": 750,
+        "maxComm": 720
+      },
+      "expected": false,
+      "actual": false,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-04",
+      "module": "D. Ancillary",
+      "title": "Explicit zero Proposed Res Ancillary preserved as 0 (not suggested)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "proposed_residential_ancillary_sqm": 0
+      },
+      "expected": 0,
+      "actual": 0,
+      "diff": 0,
+      "tolerance": 0,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "E-01",
+      "module": "E. Lobby Area",
+      "title": "Lobby 0% -> Total Lobby = 0, Total Saleable = Total P-Line (1531.00)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "lobby_area_pct": 0
+      },
+      "expected": 1531,
+      "actual": 1531,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "E-02",
+      "module": "E. Lobby Area",
+      "title": "Lobby 15% -> 25% leaves TDR & FSI factors completely isolated",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "lobby_15_vs_25": true
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "E-03",
+      "module": "E. Lobby Area",
+      "title": "Manual Lobby (105) > Floor P-Line (100) rejected",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "pline": 100,
+        "lobby": 105
+      },
+      "expected": false,
+      "actual": false,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "F-01",
+      "module": "F. Parking",
+      "title": "UDCPR Parking Requirements Engine status (excludedFromScope)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateParkingRequirements",
+      "inputs": {},
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "F-02",
+      "module": "F. Parking",
+      "title": "Stacked parking 10 * 200,000 = 2,000,000",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "stacked_parking_slots": 10,
+        "stacked_parking_cost_per_slot": 200000
+      },
+      "expected": 2000000,
+      "actual": 2000000,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "F-03",
+      "module": "F. Parking",
+      "title": "Automated Labour Welfare Parking area derivation from UDCPR norms (Excel E26=225)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateParkingRequirements",
+      "inputs": {
+        "excel_parking_area_sqm": 225
+      },
+      "expected": "BUSINESS_RULE_REQUIRED",
+      "actual": "excludedFromScope (manual input)",
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "BLOCKED",
+      "failureClass": "Business Rule Ambiguity",
+      "note": "BLOCKED — BUSINESS RULE CONFIRMATION REQUIRED: Parking requirements excluded from DS16 scope; LABOUR_WELFARE_PARKING is manual amount."
+    },
+    {
+      "id": "G-01",
+      "module": "G. Construction & Infra",
+      "title": "3-floor building: Infrastructure = 2 * singleSlabPline * rate (not /6)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "floors": 3,
+        "totalPline": 1760,
+        "infraRate": 2000
+      },
+      "expected": 2346666.6666666665,
+      "actual": 2346666.8,
+      "diff": 0.133333,
+      "tolerance": 1,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "G-02",
+      "module": "G. Construction & Infra",
+      "title": "Unconfigured Cost-A & Cost-B default to 15,000 and 26,620",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {},
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "G-03",
+      "module": "G. Construction & Infra",
+      "title": "Explicit zero Cost-A & Cost-B remain 0 (not reverted to defaults)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "estimated_cost_a_rate": 0,
+        "estimated_cost_b_rate": 0
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "H-01",
+      "module": "H. Additional Expenses",
+      "title": "Default expenses (10k+15k+300k+350k) + 2.5% Consultants = 1,175,000",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "cost_of_construction_rate": 20000,
+        "totalPline": 1000
+      },
+      "expected": 1175000,
+      "actual": 1175000,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "H-02",
+      "module": "H. Additional Expenses",
+      "title": "Manual Consultants Fee override (123,456) preserved when Construction Cost increases",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "cost_of_construction_rate": 30000,
+        "consultants_override": 123456
+      },
+      "expected": 123456,
+      "actual": 123456,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-PLAN_REGISTRATION",
+      "module": "I. Statutory Charges",
+      "title": "PLAN_REGISTRATION calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "PLAN_REGISTRATION"
+      },
+      "expected": 11800,
+      "actual": 11800,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-SECURITY_DEPOSIT",
+      "module": "I. Statutory Charges",
+      "title": "SECURITY_DEPOSIT calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "SECURITY_DEPOSIT"
+      },
+      "expected": 75000,
+      "actual": 75000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-STACKING_CHARGES",
+      "module": "I. Statutory Charges",
+      "title": "STACKING_CHARGES calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "STACKING_CHARGES"
+      },
+      "expected": 50000,
+      "actual": 50000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-ANCILLARY_CHARGES",
+      "module": "I. Statutory Charges",
+      "title": "ANCILLARY_CHARGES calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "ANCILLARY_CHARGES"
+      },
+      "expected": 500000,
+      "actual": 500000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-SEWER_CONNECTION",
+      "module": "I. Statutory Charges",
+      "title": "SEWER_CONNECTION calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "SEWER_CONNECTION"
+      },
+      "expected": 5000,
+      "actual": 5000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-DEVELOPMENT_CHARGES",
+      "module": "I. Statutory Charges",
+      "title": "DEVELOPMENT_CHARGES calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "DEVELOPMENT_CHARGES"
+      },
+      "expected": 400000,
+      "actual": 400000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-PREMIUM_FSI",
+      "module": "I. Statutory Charges",
+      "title": "PREMIUM_FSI calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "PREMIUM_FSI"
+      },
+      "expected": 1600000,
+      "actual": 1600000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-TREE_PLANTATION",
+      "module": "I. Statutory Charges",
+      "title": "TREE_PLANTATION calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "TREE_PLANTATION"
+      },
+      "expected": 13455.33,
+      "actual": 13455.33,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-HERITAGE_FUND",
+      "module": "I. Statutory Charges",
+      "title": "HERITAGE_FUND calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "HERITAGE_FUND"
+      },
+      "expected": 8000,
+      "actual": 8000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-LABOUR_WELFARE_CESS",
+      "module": "I. Statutory Charges",
+      "title": "LABOUR_WELFARE_CESS calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "LABOUR_WELFARE_CESS"
+      },
+      "expected": 532400,
+      "actual": 532400,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-TDR_LOADING_CHARGES",
+      "module": "I. Statutory Charges",
+      "title": "TDR_LOADING_CHARGES calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "TDR_LOADING_CHARGES"
+      },
+      "expected": 90000,
+      "actual": 90000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-LABOUR_WELFARE_PARKING",
+      "module": "I. Statutory Charges",
+      "title": "LABOUR_WELFARE_PARKING calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "LABOUR_WELFARE_PARKING"
+      },
+      "expected": 15000,
+      "actual": 15000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-RAIN_WATER_HARVESTING",
+      "module": "I. Statutory Charges",
+      "title": "RAIN_WATER_HARVESTING calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "RAIN_WATER_HARVESTING"
+      },
+      "expected": 25000,
+      "actual": 25000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "I-AMALGAMATION",
+      "module": "I. Statutory Charges",
+      "title": "AMALGAMATION calculation & cap check",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "code": "AMALGAMATION"
+      },
+      "expected": 10000,
+      "actual": 10000,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "J-01",
+      "module": "J. Receipts",
+      "title": "Mixed Res/Comm receipts with landowner exclusion (18.75M + 12M = 30.75M)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "unit_count_total": 6,
+        "landowner_excluded": 1,
+        "developer_units": 5
+      },
+      "expected": 30750000,
+      "actual": 30750000,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "K-01",
+      "module": "K. Multi-Plot",
+      "title": "4 plots: Combined Profit = SUM(Expected Profit) = 4,000,000; Liaisoning NULL vs 0 vs positive preserved",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "evaluateRedevelopmentPlots",
+      "inputs": {
+        "plotCount": 4
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-INP-missing__undefined_",
+      "module": "Phase D. Input Integrity",
+      "title": "validateAreaStatementInputs(plot_area_sqm=missing (undefined)) -> valid=true",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {},
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-INP-null",
+      "module": "Phase D. Input Integrity",
+      "title": "validateAreaStatementInputs(plot_area_sqm=null) -> valid=true",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "plot_area_sqm": null
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-INP-empty_string___",
+      "module": "Phase D. Input Integrity",
+      "title": "validateAreaStatementInputs(plot_area_sqm=empty string \"\") -> valid=true",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "plot_area_sqm": ""
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-INP-numeric_0",
+      "module": "Phase D. Input Integrity",
+      "title": "validateAreaStatementInputs(plot_area_sqm=numeric 0) -> valid=true",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "plot_area_sqm": 0
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-INP-string__0_",
+      "module": "Phase D. Input Integrity",
+      "title": "validateAreaStatementInputs(plot_area_sqm=string \"0\") -> valid=true",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "plot_area_sqm": "0"
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-INP-negative__5",
+      "module": "Phase D. Input Integrity",
+      "title": "validateAreaStatementInputs(plot_area_sqm=negative -5) -> valid=false",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "plot_area_sqm": -5
+      },
+      "expected": false,
+      "actual": false,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-INP-tiny_0_0001",
+      "module": "Phase D. Input Integrity",
+      "title": "validateAreaStatementInputs(plot_area_sqm=tiny 0.0001) -> valid=true",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "plot_area_sqm": 0.0001
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-INP-large_1e7",
+      "module": "Phase D. Input Integrity",
+      "title": "validateAreaStatementInputs(plot_area_sqm=large 1e7) -> valid=true",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "validateAreaStatementInputs",
+      "inputs": {
+        "plot_area_sqm": 10000000
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "D-CONV-RT",
+      "module": "Phase D. Input Integrity",
+      "title": "Sq. Mtr. -> Sq. Ft. -> Sq. Mtr. round-trip precision (< 1e-9)",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "SQM_TO_SQFT",
+      "inputs": {
+        "origSqm": 2322.576,
+        "SQM_TO_SQFT": 10.7639104167
+      },
+      "expected": 2322.576,
+      "actual": 2322.576,
+      "diff": 0,
+      "tolerance": 1e-9,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "E-INT-01",
+      "module": "Phase E. Interactions",
+      "title": "Lobby % change updates Saleable Area without altering FSI, TDR, Ancillary, or Project Cost",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "lobby_area_pct": 25
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "E-INT-02",
+      "module": "Phase E. Interactions",
+      "title": "Plot Area (800) - DP (100) * Basic FSI (1.2) = 840",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateAreaMetrics",
+      "inputs": {
+        "plot": 800,
+        "dp": 100,
+        "basic": 1.2
+      },
+      "expected": 840,
+      "actual": 840,
+      "diff": 0,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "E-INT-03",
+      "module": "Phase E. Interactions",
+      "title": "Low Cost-A (1000) -> Security Deposit un-capped 15,310 without altering Cost-B",
+      "sourceFile": "server/services/feasibilityEngine.js",
+      "fnName": "calculateFinancialMetrics",
+      "inputs": {
+        "estimated_cost_a_rate": 1000
+      },
+      "expected": 15310,
+      "actual": 15310,
+      "diff": 0,
+      "tolerance": 0.05,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    },
+    {
+      "id": "G-EXP-01",
+      "module": "Phase G. Export Consistency",
+      "title": "Report Model, Excel Buffer, and PDF Buffer match backend Cost-A/B & Profit",
+      "sourceFile": "server/services/feasibilityExportService.js",
+      "fnName": "generateFeasibilityExcelBuffer / generateFeasibilityPdfBuffer",
+      "inputs": {
+        "exportType": "excel+pdf"
+      },
+      "expected": true,
+      "actual": true,
+      "diff": null,
+      "tolerance": 0.01,
+      "status": "PASS",
+      "failureClass": null,
+      "note": ""
+    }
+  ]
+}

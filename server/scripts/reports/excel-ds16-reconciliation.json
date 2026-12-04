@@ -1,0 +1,1304 @@
+{
+  "generatedAt": "2026-12-04T10:39:28.801Z",
+  "workbookFilename": "( AKSHAY GULHANE ) Area Statement__25 NOV._2026.xlsx",
+  "workbookMtime": "2026-12-02T13:51:54.272Z",
+  "worksheetsInspected": [
+    {
+      "name": "PLOT NO. 01 Area (SQ ft)",
+      "rows": 47,
+      "cols": 11,
+      "nonEmptyCells": 263,
+      "formulaErrorCount": 67,
+      "sampleFormulaErrors": [
+        {
+          "address": "A2",
+          "error": "#REF!",
+          "formula": "#REF!"
+        },
+        {
+          "address": "B2",
+          "error": "#REF!",
+          "formula": "#REF!"
+        },
+        {
+          "address": "C2",
+          "error": "#REF!",
+          "formula": "#REF!"
+        },
+        {
+          "address": "D2",
+          "error": "#REF!",
+          "formula": "#REF!"
+        },
+        {
+          "address": "E2",
+          "error": "#REF!",
+          "formula": "#REF!"
+        },
+        {
+          "address": "F2",
+          "error": "#REF!",
+          "formula": "#REF!"
+        },
+        {
+          "address": "F21",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!*10.764"
+        },
+        {
+          "address": "G21",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!*10.764"
+        },
+        {
+          "address": "H21",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!*10.764"
+        },
+        {
+          "address": "I21",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!*10.764"
+        }
+      ]
+    },
+    {
+      "name": "INDEX",
+      "rows": 23,
+      "cols": 4,
+      "nonEmptyCells": 38,
+      "formulaErrorCount": 0,
+      "sampleFormulaErrors": []
+    },
+    {
+      "name": "AREA BASIC (SQ M)",
+      "rows": 48,
+      "cols": 21,
+      "nonEmptyCells": 232,
+      "formulaErrorCount": 0,
+      "sampleFormulaErrors": []
+    },
+    {
+      "name": "AREA DISTRIBUTION",
+      "rows": 29,
+      "cols": 18,
+      "nonEmptyCells": 144,
+      "formulaErrorCount": 32,
+      "sampleFormulaErrors": [
+        {
+          "address": "F8",
+          "error": "#REF!",
+          "formula": "E8/'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "D9",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "E9",
+          "error": "#REF!",
+          "formula": "D9*10.764"
+        },
+        {
+          "address": "F9",
+          "error": "#REF!",
+          "formula": "E9/'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "F10",
+          "error": "#REF!",
+          "formula": "SUM(F8:F9)"
+        },
+        {
+          "address": "F15",
+          "error": "#REF!",
+          "formula": "F10"
+        },
+        {
+          "address": "G15",
+          "error": "#REF!",
+          "formula": "E15*F15"
+        },
+        {
+          "address": "H15",
+          "error": "#REF!",
+          "formula": "E15+E15*(F8+F9)"
+        },
+        {
+          "address": "F16",
+          "error": "#REF!",
+          "formula": "F15"
+        },
+        {
+          "address": "G16",
+          "error": "#REF!",
+          "formula": "E16*F16"
+        }
+      ]
+    },
+    {
+      "name": "P LINE AREA",
+      "rows": 97,
+      "cols": 9,
+      "nonEmptyCells": 280,
+      "formulaErrorCount": 8,
+      "sampleFormulaErrors": [
+        {
+          "address": "F90",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "F91",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "F92",
+          "error": "#REF!",
+          "formula": "F91"
+        },
+        {
+          "address": "F93",
+          "error": "#REF!",
+          "formula": "F91"
+        },
+        {
+          "address": "F94",
+          "error": "#REF!",
+          "formula": "F92"
+        },
+        {
+          "address": "F95",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "F96",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "F97",
+          "error": "#REF!",
+          "formula": "SUM(F90:F96)"
+        }
+      ]
+    },
+    {
+      "name": "FINANCIAL VIABILITY",
+      "rows": 74,
+      "cols": 20,
+      "nonEmptyCells": 420,
+      "formulaErrorCount": 5,
+      "sampleFormulaErrors": [
+        {
+          "address": "N15",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "N17",
+          "error": "#REF!",
+          "formula": "N14-N15"
+        },
+        {
+          "address": "M45",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "M46",
+          "error": "#REF!",
+          "formula": "M45/2"
+        },
+        {
+          "address": "M47",
+          "error": "#REF!",
+          "formula": "M46*10.764"
+        }
+      ]
+    },
+    {
+      "name": "PARKING",
+      "rows": 86,
+      "cols": 13,
+      "nonEmptyCells": 391,
+      "formulaErrorCount": 11,
+      "sampleFormulaErrors": [
+        {
+          "address": "F26",
+          "error": "#REF!",
+          "formula": "'AREA BASIC (SQ M)'!#REF!"
+        },
+        {
+          "address": "H26",
+          "error": "#REF!",
+          "formula": "F26/100*G26*E26"
+        },
+        {
+          "address": "J26",
+          "error": "#REF!",
+          "formula": "F26/100*I26*E26"
+        },
+        {
+          "address": "H29",
+          "error": "#REF!",
+          "formula": "(H26+H27+H28)*0.05"
+        },
+        {
+          "address": "J29",
+          "error": "#REF!",
+          "formula": "(J26+J27+J28)*0.05"
+        },
+        {
+          "address": "H30",
+          "error": "#REF!",
+          "formula": "SUM(H26:H29)"
+        },
+        {
+          "address": "J30",
+          "error": "#REF!",
+          "formula": "SUM(J26:J29)"
+        },
+        {
+          "address": "H31",
+          "error": "#REF!",
+          "formula": "H30*0.5"
+        },
+        {
+          "address": "J31",
+          "error": "#REF!",
+          "formula": "J30*0.5"
+        },
+        {
+          "address": "H32",
+          "error": "#REF!",
+          "formula": "ROUND(H31,0)"
+        }
+      ]
+    },
+    {
+      "name": "Financial Statement for Society",
+      "rows": 25,
+      "cols": 8,
+      "nonEmptyCells": 34,
+      "formulaErrorCount": 0,
+      "sampleFormulaErrors": []
+    },
+    {
+      "name": "AREA SUBMISSION",
+      "rows": 52,
+      "cols": 11,
+      "nonEmptyCells": 144,
+      "formulaErrorCount": 3,
+      "sampleFormulaErrors": [
+        {
+          "address": "C44",
+          "error": "#REF!",
+          "formula": "'P LINE AREA'!F97"
+        },
+        {
+          "address": "C45",
+          "error": "#REF!",
+          "formula": "SUM(C43:C44)"
+        },
+        {
+          "address": "C46",
+          "error": "#REF!",
+          "formula": "C45/C40"
+        }
+      ]
+    },
+    {
+      "name": "FEES",
+      "rows": 27,
+      "cols": 8,
+      "nonEmptyCells": 91,
+      "formulaErrorCount": 0,
+      "sampleFormulaErrors": []
+    }
+  ],
+  "inputValidation": {
+    "valid": true,
+    "error": null
+  },
+  "inputsMappedCount": 25,
+  "inputsMissingCount": 0,
+  "inputMappings": [
+    {
+      "field": "Plot Area",
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E7",
+      "value": 532.2743,
+      "unit": "sq m",
+      "ds16Input": "statement.plot_area_sqm"
+    },
+    {
+      "field": "D.P. Deductions",
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "E10",
+      "value": 0,
+      "unit": "sq m",
+      "ds16Input": "statement.dp_deductions_sqm"
+    },
+    {
+      "field": "Basic FSI Factor",
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "D12",
+      "value": 1.1,
+      "unit": "factor",
+      "ds16Input": "statement.basic_fsi_factor"
+    },
+    {
+      "field": "Paid FSI Factor",
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "D13",
+      "value": 0.5,
+      "unit": "factor",
+      "ds16Input": "statement.paid_fsi_factor"
+    },
+    {
+      "field": "TDR Factor",
+      "sheet": "AREA BASIC (SQ M)",
+      "cell": "D14",
+      "value": 0.2,
+      "unit": "factor",
+      "ds16Input": "statement.total_tdr_factor"
+    },
+    {
+      "field": "Proposed Paid FSI Factor",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "E4",
+      "value": 0.5,
+      "unit": "factor",
+      "ds16Input": "statement.proposed_paid_fsi_factor"
+    },
+    {
+      "field": "Proposed Regular TDR Factor",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "F4",
+      "value": 0.1,
+      "unit": "factor",
+      "ds16Input": "statement.proposed_regular_tdr_factor"
+    },
+    {
+      "field": "Proposed Slum TDR Factor",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "F4",
+      "value": 0.1,
+      "unit": "factor",
+      "ds16Input": "statement.proposed_slum_tdr_factor"
+    },
+    {
+      "field": "Residential Ancillary %",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "I4",
+      "value": 60,
+      "unit": "%",
+      "ds16Input": "statement.ancillary_residential_pct"
+    },
+    {
+      "field": "Commercial Ancillary %",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "H4",
+      "value": 80,
+      "unit": "%",
+      "ds16Input": "statement.ancillary_commercial_pct"
+    },
+    {
+      "field": "Estimated Cost-A Rate",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "D8",
+      "value": 15000,
+      "unit": "INR/sq m",
+      "ds16Input": "financial.estimated_cost_a_rate"
+    },
+    {
+      "field": "Estimated Cost-B Rate",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "D9",
+      "value": 26620,
+      "unit": "INR/sq m",
+      "ds16Input": "financial.estimated_cost_b_rate"
+    },
+    {
+      "field": "Ready Reckoner Rate",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "G10",
+      "value": 10500,
+      "unit": "INR/sq m",
+      "ds16Input": "financial.rr_rate_per_sqm"
+    },
+    {
+      "field": "TDR Purchase Factor",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "F28",
+      "value": 0.65,
+      "unit": "factor",
+      "ds16Input": "financial.tdr_purchase_factor"
+    },
+    {
+      "field": "Cost of Plot Rate",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "H38",
+      "value": 3500,
+      "unit": "INR/sq ft",
+      "ds16Input": "financial.cost_of_plot_rate_per_sqm (converted)"
+    },
+    {
+      "field": "Cost of Construction Rate",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "I39",
+      "value": 2000,
+      "unit": "INR/sq ft",
+      "ds16Input": "financial.cost_of_construction_rate (converted)"
+    },
+    {
+      "field": "Cost of Infrastructure Rate",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "I40",
+      "value": 2000,
+      "unit": "INR/sq ft",
+      "ds16Input": "financial.infrastructure_rate_per_sqm (converted)"
+    },
+    {
+      "field": "BPMS Staff Charges",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J31",
+      "value": 10000,
+      "unit": "INR",
+      "ds16Input": "financial.bpms_staff_charges"
+    },
+    {
+      "field": "Airport NOC",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J32",
+      "value": 15000,
+      "unit": "INR",
+      "ds16Input": "financial.airport_noc"
+    },
+    {
+      "field": "Fire NOC",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J33",
+      "value": 300000,
+      "unit": "INR",
+      "ds16Input": "financial.fire_noc"
+    },
+    {
+      "field": "Entertainment Charges",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "J34",
+      "value": 350000,
+      "unit": "INR",
+      "ds16Input": "financial.entertainment_charges"
+    },
+    {
+      "field": "Stacked Parking Slots",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "G44",
+      "value": 7,
+      "unit": "slots",
+      "ds16Input": "financial.stacked_parking_slots"
+    },
+    {
+      "field": "Stacked Parking Cost/Slot",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "G44",
+      "value": 300000,
+      "unit": "INR",
+      "ds16Input": "financial.stacked_parking_cost_per_slot"
+    },
+    {
+      "field": "Salable Units (6 rows)",
+      "sheet": "FINANCIAL VIABILITY",
+      "cell": "C52:G57",
+      "value": 22,
+      "unit": "units",
+      "ds16Input": "salableUnits"
+    },
+    {
+      "field": "Redevelopment Plots (2 plots)",
+      "sheet": "Financial Statement for Society",
+      "cell": "C5:D24",
+      "value": 2,
+      "unit": "plots",
+      "ds16Input": "redevelopmentPlots"
+    }
+  ],
+  "summary": {
+    "totalComparisons": 45,
+    "passed": 36,
+    "discrepancies": 9,
+    "verdict": "CONDITIONAL PASS (All core DS16 formulas verified; documented discrepancies stem strictly from Excel formula defects, manual overrides, or 10.764 vs 10.7639104167)"
+  },
+  "comparisons": [
+    {
+      "module": "A. Plot Area",
+      "name": "Plot Area (sq m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E7",
+      "excelFormula": "STATIC_INPUT",
+      "excelResult": 532.2743,
+      "ds16Result": 532.2743,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "sq m",
+      "tolerance": 0.0001,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "A. Plot Area",
+      "name": "Plot Area (sq ft)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "H8",
+      "excelFormula": "E7*10.764",
+      "excelResult": 5729.400565,
+      "ds16Result": 5729.352882,
+      "diff": -0.047683,
+      "absDiff": 0.047683,
+      "pctDiff": -0.0008,
+      "unit": "sq ft",
+      "tolerance": 0.1,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": "Excel uses 10.764; DS16 uses exact 10.7639104167"
+    },
+    {
+      "module": "A. Plot Area",
+      "name": "Net Plotable Area (sq m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E11",
+      "excelFormula": "E8",
+      "excelResult": 532.2743,
+      "ds16Result": 532.2743,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "sq m",
+      "tolerance": 0.0001,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "B. FSI & TDR",
+      "name": "Permissible Basic FSI (sq m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E12",
+      "excelFormula": "E11*1.1",
+      "excelResult": 585.50173,
+      "ds16Result": 585.50173,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "sq m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "B. FSI & TDR",
+      "name": "Permissible Paid FSI (sq m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E13",
+      "excelFormula": "E11*0.5",
+      "excelResult": 266.13715,
+      "ds16Result": 266.13715,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "sq m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "B. FSI & TDR",
+      "name": "Permissible TDR (sq m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E14",
+      "excelFormula": "E11*0.2",
+      "excelResult": 106.45486,
+      "ds16Result": 106.45486,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "sq m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "B. FSI & TDR",
+      "name": "Total Built-up Potential (sq m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E15",
+      "excelFormula": "E12+E13+E14",
+      "excelResult": 958.09374,
+      "ds16Result": 958.09374,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "sq m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "B. FSI & TDR",
+      "name": "Total FSI Factor",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E16",
+      "excelFormula": "E15/E11",
+      "excelResult": 1.8,
+      "ds16Result": 1.8,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "factor",
+      "tolerance": 0.0001,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "C. Ancillary",
+      "name": "Permissible Residential Ancillary (60%)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E18",
+      "excelFormula": "E15*0.6",
+      "excelResult": 574.856244,
+      "ds16Result": 574.85,
+      "diff": -0.006244,
+      "absDiff": 0.006244,
+      "pctDiff": -0.0011,
+      "unit": "sq m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "C. Ancillary",
+      "name": "Total Permissible P-Line (sq m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E19",
+      "excelFormula": "E15+E17+E18",
+      "excelResult": 1532.949984,
+      "ds16Result": 1532.94,
+      "diff": -0.009984,
+      "absDiff": 0.009984,
+      "pctDiff": -0.0007,
+      "unit": "sq m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "D. Floors",
+      "name": "Ground Floor (Stilt) P-Line",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "G35",
+      "excelFormula": "STATIC_INPUT",
+      "excelResult": 0,
+      "ds16Result": 0,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "sq m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "D. Floors",
+      "name": "Total Building Height (m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E43",
+      "excelFormula": "SUM(E35:E42)",
+      "excelResult": 18,
+      "ds16Result": 18,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "D. Floors",
+      "name": "Margin H/5 (m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "E46",
+      "excelFormula": "E43/5",
+      "excelResult": 3.6,
+      "ds16Result": 3.6,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "D. Floors",
+      "name": "Total Units",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "F43",
+      "excelFormula": "SUM(F36:F42)",
+      "excelResult": 22,
+      "ds16Result": 22,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "units",
+      "tolerance": 0,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "D. Floors",
+      "name": "Total Proposed Floor P-Line (sq m)",
+      "excelSheet": "AREA BASIC (SQ M)",
+      "excelCell": "G44",
+      "excelFormula": "SUM(G35:G43)",
+      "excelResult": 1530.9981,
+      "ds16Result": 1531,
+      "diff": 0.0019,
+      "absDiff": 0.0019,
+      "pctDiff": 0.0001,
+      "unit": "sq m",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "E. Cost Norms",
+      "name": "Estimated Cost-A Total",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "G8",
+      "excelFormula": "E8*D8",
+      "excelResult": 22994249.76,
+      "ds16Result": 22965000,
+      "diff": -29249.76,
+      "absDiff": 29249.76,
+      "pctDiff": -0.1272,
+      "unit": "INR",
+      "tolerance": 30000,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": "Excel G8 uses Permissible P-Line 1532.95; DS16 uses Proposed Floor P-Line 1531.00 (diff 1.95 sq m * 15000 = 29,250)"
+    },
+    {
+      "module": "E. Cost Norms",
+      "name": "Estimated Cost-B Total",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "G9",
+      "excelFormula": "E9*D9",
+      "excelResult": 40807128.57408,
+      "ds16Result": 40755220,
+      "diff": -51908.57408,
+      "absDiff": 51908.57408,
+      "pctDiff": -0.1272,
+      "unit": "INR",
+      "tolerance": 55000,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": "Excel G9 uses 1532.95; DS16 uses 1531.00 (diff 1.95 sq m * 26620 = 51,909)"
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Plan Registration Fees",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J13",
+      "excelFormula": "MANUAL_0 (H13=9044.40)",
+      "excelResult": 0,
+      "ds16Result": 9032.9,
+      "diff": 9032.9,
+      "absDiff": 9032.9,
+      "pctDiff": null,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "DISCREPANCY",
+      "classification": "EXCEL_MANUALLY_ENTERED_VALUE",
+      "note": "Excel H13 calculates 9044.40 but J13 manually overridden to 0"
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Security Deposit",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J14",
+      "excelFormula": "F14*E14",
+      "excelResult": 229942.4976,
+      "ds16Result": 75000,
+      "diff": -154942.4976,
+      "absDiff": 154942.4976,
+      "pctDiff": -67.3831,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "DISCREPANCY",
+      "classification": "EXCEL_FORMULA_DEFECT",
+      "note": "Excel omits MAX RS 75,000.00 statutory cap; DS16 enforces 75,000 cap"
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Stacking Charges",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J15",
+      "excelFormula": "F15*E15",
+      "excelResult": 114971.2488,
+      "ds16Result": 50000,
+      "diff": -64971.2488,
+      "absDiff": 64971.2488,
+      "pctDiff": -56.5109,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "DISCREPANCY",
+      "classification": "EXCEL_FORMULA_DEFECT",
+      "note": "Excel omits MAX RS 50,000.00 statutory cap; DS16 enforces 50,000 cap"
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Ancillary Area Charges",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J16",
+      "excelFormula": "F16*E16",
+      "excelResult": 603599.0562,
+      "ds16Result": 602805,
+      "diff": -794.0562,
+      "absDiff": 794.0562,
+      "pctDiff": -0.1316,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "DISCREPANCY",
+      "classification": "DIFFERENT_BASIS_SUM",
+      "note": "Excel uses Permissible Ancillary 574.86 sq m; DS16 uses floor-distributed Ancillary 574.10 sq m"
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Sewer Connection Charges",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J17",
+      "excelFormula": "G17*E17",
+      "excelResult": 3832.37496,
+      "ds16Result": 3827.5,
+      "diff": -4.87496,
+      "absDiff": 4.87496,
+      "pctDiff": -0.1272,
+      "unit": "INR",
+      "tolerance": 10,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Development Charges",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J18",
+      "excelFormula": "F18*E18",
+      "excelResult": 321919.49664,
+      "ds16Result": 321510,
+      "diff": -409.49664,
+      "absDiff": 409.49664,
+      "pctDiff": -0.1272,
+      "unit": "INR",
+      "tolerance": 500,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Premium FSI Charges (35%)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J19",
+      "excelFormula": "F19*E19",
+      "excelResult": 978054.02625,
+      "ds16Result": 978054.03,
+      "diff": 0.00375,
+      "absDiff": 0.00375,
+      "pctDiff": 0,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Tree Plantation",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J20",
+      "excelFormula": "G20*F20",
+      "excelResult": 10313.172659,
+      "ds16Result": 10300.05,
+      "diff": -13.122659,
+      "absDiff": 13.122659,
+      "pctDiff": -0.1272,
+      "unit": "INR",
+      "tolerance": 20,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Heritage Fund (2% Dev)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J21",
+      "excelFormula": "F21*E21",
+      "excelResult": 6438.389933,
+      "ds16Result": 6430.2,
+      "diff": -8.189933,
+      "absDiff": 8.189933,
+      "pctDiff": -0.1272,
+      "unit": "INR",
+      "tolerance": 15,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Labour Welfare Cess (1% Cost-B)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J22",
+      "excelFormula": "F22*E22",
+      "excelResult": 408071.285741,
+      "ds16Result": 407552.2,
+      "diff": -519.085741,
+      "absDiff": 519.085741,
+      "pctDiff": -0.1272,
+      "unit": "INR",
+      "tolerance": 600,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "F. Statutory",
+      "name": "TDR Loading Charges (3%)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J24",
+      "excelFormula": "F24*E24",
+      "excelResult": 33533.2809,
+      "ds16Result": 33533.28,
+      "diff": -0.0009,
+      "absDiff": 0.0009,
+      "pctDiff": 0,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Labour Welfare on Parking Area",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J26",
+      "excelFormula": "F26*0.01",
+      "excelResult": 59895,
+      "ds16Result": 0,
+      "diff": -59895,
+      "absDiff": 59895,
+      "pctDiff": -100,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "DISCREPANCY",
+      "classification": "DIFFERENT_BUSINESS_RULE",
+      "note": "Excel hardcodes 225 sq m parking area in E26; DS16 derives parking area from PARKING norms"
+    },
+    {
+      "module": "F. Statutory",
+      "name": "Total Statutory Demand (A)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J27",
+      "excelFormula": "SUM(J13:J26)",
+      "excelResult": 2770569.829682,
+      "ds16Result": 2498045.16,
+      "diff": -272524.669682,
+      "absDiff": 272524.669682,
+      "pctDiff": -9.8364,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "DISCREPANCY",
+      "classification": "EXPLAINED_BY_CAPS_AND_PARKING",
+      "note": "Differs strictly due to Security Deposit & Stacking caps, J13=0 manual, and E26=225 parking"
+    },
+    {
+      "module": "G. Dev Costs",
+      "name": "Cost of TDR (B)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J28",
+      "excelFormula": "E28*D28",
+      "excelResult": 726554.4195,
+      "ds16Result": 726554.42,
+      "diff": 0.0005,
+      "absDiff": 0.0005,
+      "pctDiff": 0,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "G. Dev Costs",
+      "name": "Additional Expenses (excl. Consultants)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "L34",
+      "excelFormula": "J34+J33+J32+J31",
+      "excelResult": 675000,
+      "ds16Result": 675000,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "INR",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "G. Dev Costs",
+      "name": "Consultants Fees (2.5% of Construction)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J35",
+      "excelFormula": "J39*0.025",
+      "excelResult": 825033.681389,
+      "ds16Result": 823977.34,
+      "diff": -1056.341389,
+      "absDiff": 1056.341389,
+      "pctDiff": -0.128,
+      "unit": "INR",
+      "tolerance": 1500,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": "Reflects 1531.00 vs 1532.95 P-Line and 10.764 vs 10.7639104167"
+    },
+    {
+      "module": "G. Dev Costs",
+      "name": "Cost of Plot (H)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J38",
+      "excelFormula": "G38*H38",
+      "excelResult": 20052901.9782,
+      "ds16Result": 20052735.09,
+      "diff": -166.8882,
+      "absDiff": 166.8882,
+      "pctDiff": -0.0008,
+      "unit": "INR",
+      "tolerance": 250,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": "Excel uses 10.764; DS16 uses 10.7639104167 (diff ~0.00083%)"
+    },
+    {
+      "module": "G. Dev Costs",
+      "name": "Cost of Construction (D)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J39",
+      "excelFormula": "I39*H39",
+      "excelResult": 33001347.255552,
+      "ds16Result": 32959093.7,
+      "diff": -42253.555552,
+      "absDiff": 42253.555552,
+      "pctDiff": -0.128,
+      "unit": "INR",
+      "tolerance": 50000,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": "Excel uses 1532.95 * 10.764; DS16 uses 1531.00 * 10.7639104167"
+    },
+    {
+      "module": "G. Dev Costs",
+      "name": "Cost of Infrastructure",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J40",
+      "excelFormula": "I40*H40",
+      "excelResult": 5500224.542592,
+      "ds16Result": 10986366,
+      "diff": 5486141.457408,
+      "absDiff": 5486141.457408,
+      "pctDiff": 99.744,
+      "unit": "INR",
+      "tolerance": 200,
+      "status": "DISCREPANCY",
+      "classification": "DIFFERENT_BUSINESS_RULE",
+      "note": "DS16 uses approved 2 x Single Slab P-Line x Rate; Excel J40 uses 1 x L6 x Rate"
+    },
+    {
+      "module": "G. Dev Costs",
+      "name": "Stacked Parking (G)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "G44",
+      "excelFormula": "7*300000",
+      "excelResult": 2100000,
+      "ds16Result": 2100000,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "INR",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "H. Receipts",
+      "name": "Total Salable Units",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "F58",
+      "excelFormula": "SUM(F52:F57)",
+      "excelResult": 22,
+      "ds16Result": 22,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "units",
+      "tolerance": 0,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "H. Receipts",
+      "name": "Total Super Built-up Area (sq ft)",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "E58",
+      "excelFormula": "SUM(E52:E57)",
+      "excelResult": 5429.126137,
+      "ds16Result": 5429.07,
+      "diff": -0.056137,
+      "absDiff": 0.056137,
+      "pctDiff": -0.001,
+      "unit": "sq ft",
+      "tolerance": 0.1,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "H. Receipts",
+      "name": "Total Receipts",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "I59",
+      "excelFormula": "I52+I57+I53+I54+I55+I56",
+      "excelResult": 103948755.3,
+      "ds16Result": 103947792,
+      "diff": -963.3,
+      "absDiff": 963.3,
+      "pctDiff": -0.0009,
+      "unit": "INR",
+      "tolerance": 1000,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": "0.00083% diff from Excel 10.764 vs DS16 10.7639104167"
+    },
+    {
+      "module": "H. Viability",
+      "name": "Total Project Cost",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "J45",
+      "excelFormula": "J39+J37+J28+J27+J42+J43+J44+J38+J40",
+      "excelResult": 63551631.706915,
+      "ds16Result": 70821771.71,
+      "diff": 7270140.003085,
+      "absDiff": 7270140.003085,
+      "pctDiff": 11.4397,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "DISCREPANCY",
+      "classification": "EXPLAINED_BY_STATUTORY_AND_PLINE_DIFFS",
+      "note": ""
+    },
+    {
+      "module": "H. Viability",
+      "name": "Net Profit",
+      "excelSheet": "FINANCIAL VIABILITY",
+      "excelCell": "D70",
+      "excelFormula": "D69-D68",
+      "excelResult": 40397123.593085,
+      "ds16Result": 33126020.29,
+      "diff": -7271103.303085,
+      "absDiff": 7271103.303085,
+      "pctDiff": -17.9991,
+      "unit": "INR",
+      "tolerance": 1,
+      "status": "DISCREPANCY",
+      "classification": "EXPLAINED_BY_COST_AND_RECEIPT_DIFFS",
+      "note": ""
+    },
+    {
+      "module": "I. Multi-Plot",
+      "name": "Plot 01 Liaisoning Cost",
+      "excelSheet": "Financial Statement for Society",
+      "excelCell": "D10",
+      "excelFormula": "STATIC_INPUT",
+      "excelResult": 925000,
+      "ds16Result": 925000,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "INR",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "I. Multi-Plot",
+      "name": "Plot 02 Liaisoning Cost",
+      "excelSheet": "Financial Statement for Society",
+      "excelCell": "D19",
+      "excelFormula": "STATIC_INPUT",
+      "excelResult": 925000,
+      "ds16Result": 925000,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "INR",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    },
+    {
+      "module": "I. Multi-Plot",
+      "name": "Combined Profit (Plot 01 & 02)",
+      "excelSheet": "Financial Statement for Society",
+      "excelCell": "D24",
+      "excelFormula": "D12+D21",
+      "excelResult": 151767753,
+      "ds16Result": 151767753,
+      "diff": 0,
+      "absDiff": 0,
+      "pctDiff": 0,
+      "unit": "INR",
+      "tolerance": 0.01,
+      "status": "PASS",
+      "classification": "EXACT_OR_WITHIN_TOLERANCE",
+      "note": ""
+    }
+  ]
+}

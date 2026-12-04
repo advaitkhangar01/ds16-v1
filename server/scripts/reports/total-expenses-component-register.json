@@ -1,0 +1,97 @@
+{
+  "generatedAt": "2026-12-04T11:24:18.711Z",
+  "totalExpenses": 70881666.71,
+  "totalProjectCost": 70881666.71,
+  "nonDuplicatedSum": 70881666.71,
+  "reconcilesExactly": true,
+  "components": [
+    {
+      "component": "Statutory Charges (Section A)",
+      "sourceField": "financialMetrics.totalStatutoryDemandA",
+      "amount": 2557940.16,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    },
+    {
+      "component": "Cost of TDR (Section B)",
+      "sourceField": "financialMetrics.costOfTdrB",
+      "amount": 726554.42,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    },
+    {
+      "component": "Additional Expenses (Section C)",
+      "sourceField": "financialMetrics.totalExpensesC",
+      "amount": 1498977.34,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    },
+    {
+      "component": "Consultants Fees (2.5% of Construction)",
+      "sourceField": "financialMetrics.consultantsFees",
+      "amount": 823977.34,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalExpensesC (Section C)",
+      "alreadyCountedElsewhere": true
+    },
+    {
+      "component": "Cost of Plot (Section H)",
+      "sourceField": "financialMetrics.costOfPlotH",
+      "amount": 20052735.09,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    },
+    {
+      "component": "Cost of Construction (Section D)",
+      "sourceField": "financialMetrics.costOfConstructionD",
+      "amount": 32959093.7,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    },
+    {
+      "component": "Infrastructure Construction Cost",
+      "sourceField": "financialMetrics.costOfInfrastructure",
+      "amount": 10986366,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    },
+    {
+      "component": "Basement Construction Cost (Section E)",
+      "sourceField": "financialMetrics.costOfBasementE",
+      "amount": 0,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    },
+    {
+      "component": "Rent (Section F)",
+      "sourceField": "financialMetrics.rentCostF",
+      "amount": 0,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    },
+    {
+      "component": "Stacked Parking (Section G)",
+      "sourceField": "financialMetrics.stackedParkingCostG",
+      "amount": 2100000,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    },
+    {
+      "component": "Interest",
+      "sourceField": "financialMetrics.interestAmount",
+      "amount": 0,
+      "includedInTotalProjectCost": true,
+      "parentAggregate": "totalProjectCost / totalExpenses",
+      "alreadyCountedElsewhere": false
+    }
+  ]
+}

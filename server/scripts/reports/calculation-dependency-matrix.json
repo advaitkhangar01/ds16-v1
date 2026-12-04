@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-12-04T10:46:42.865Z",
+  "dependencyMatrix": [
+    {
+      "changedInput": "lobby_area_pct (15 -> 25)",
+      "affectedOutputs": [
+        "totalLobbyAreaSqm",
+        "totalBuiltupForSaleSqm"
+      ],
+      "unaffectedOutputs": [
+        "permissibleFsiSqm",
+        "eligibleTdrFactor",
+        "proposedResidentialAncillarySqm",
+        "totalProjectCost"
+      ],
+      "isolated": true
+    },
+    {
+      "changedInput": "plot_area_sqm + dp_deductions_sqm + basic_fsi_factor",
+      "affectedOutputs": [
+        "plotableAreaSqm (700)",
+        "permissibleFsiSqm (840)"
+      ],
+      "unaffectedOutputs": [
+        "lobbyAreaPct (15)"
+      ],
+      "isolated": true
+    },
+    {
+      "changedInput": "estimated_cost_a_rate (15000 -> 1000)",
+      "affectedOutputs": [
+        "estimatedCostA",
+        "SECURITY_DEPOSIT",
+        "STACKING_CHARGES"
+      ],
+      "unaffectedOutputs": [
+        "LABOUR_WELFARE_CESS",
+        "costOfConstructionD"
+      ],
+      "isolated": true
+    }
+  ]
+}
