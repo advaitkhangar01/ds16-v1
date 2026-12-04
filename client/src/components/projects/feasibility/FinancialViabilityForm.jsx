@@ -222,9 +222,6 @@ export default function FinancialViabilityForm({
       unit_name: p.unit_name || `${fl.floor_name} Units`,
       building_use: fl.usage_type === 'Commercial' ? 'Commercial' : 'Residential',
       carpet_area_sqft: Number(fl.area_for_1_unit_sqft || 0).toFixed(4),
-      loading_mode: 'fixed_sqft',
-      super_buildup_loading_sqft: '0',
-      loading_pct: '0',
       unit_count: String(fl.no_of_units || 0)
     }));
   };
@@ -1129,10 +1126,9 @@ export default function FinancialViabilityForm({
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">Loading Mode</label>
                 <div className="flex gap-1.5">
                   <select
-                    disabled={Boolean(unitForm.source_floor_id)}
                     value={unitForm.loading_mode}
                     onChange={(e) => setUnitForm((p) => ({ ...p, loading_mode: e.target.value }))}
-                    className="w-28 px-2 py-1.5 bg-white border border-slate-300 rounded text-xs disabled:bg-slate-100"
+                    className="w-28 px-2 py-1.5 bg-white border border-slate-300 rounded text-xs"
                   >
                     <option value="fixed_sqft">+ Sq Ft</option>
                     <option value="percentage">+ %</option>
@@ -1142,24 +1138,32 @@ export default function FinancialViabilityForm({
                       type="number"
                       step="any"
                       min="0"
-                      disabled={Boolean(unitForm.source_floor_id)}
                       placeholder="% Loading"
                       value={unitForm.loading_pct}
                       onChange={(e) => setUnitForm((p) => ({ ...p, loading_pct: e.target.value }))}
-                      className="flex-1 px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono disabled:bg-slate-100"
+                      className="flex-1 px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
                     />
                   ) : (
                     <input
                       type="number"
                       step="any"
                       min="0"
-                      disabled={Boolean(unitForm.source_floor_id)}
                       placeholder="Sq Ft Loading"
                       value={unitForm.super_buildup_loading_sqft}
                       onChange={(e) => setUnitForm((p) => ({ ...p, super_buildup_loading_sqft: e.target.value }))}
-                      className="flex-1 px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono disabled:bg-slate-100"
+                      className="flex-1 px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
                     />
                   )}
+                </div>
+                <div className="mt-1 text-[10px] text-slate-500 font-mono">
+                  Super B/Up Area:{' '}
+                  {(() => {
+                    const c = parseFloat(unitForm.carpet_area_sqft) || 0;
+                    const l = unitForm.loading_mode === 'percentage'
+                      ? c * ((parseFloat(unitForm.loading_pct) || 0) / 100)
+                      : (parseFloat(unitForm.super_buildup_loading_sqft) || 0);
+                    return `${formatNum(c + l, 2)} ft²`;
+                  })()}
                 </div>
               </div>
               <div>

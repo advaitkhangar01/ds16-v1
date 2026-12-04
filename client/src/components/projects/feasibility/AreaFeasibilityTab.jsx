@@ -619,14 +619,21 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     try {
       const res = await api.post(`/projects/${projectId}/feasibility/financial/salable-units`, unitPayload);
       const created = res.data?.unit;
-      if (created) {
+      const evaluated = res.data?.financialMetrics?.evaluatedSalableUnits;
+      if (created || evaluated) {
         setSalableUnits((prev) => {
-          const nextUnits = [...prev, created];
+          const nextUnits = evaluated || [...prev, created];
           const nextDraft = { ...draftRef.current, salableUnits: nextUnits };
           draftRef.current = nextDraft;
-          schedulePreview(nextDraft, true);
+          if (isDirty) {
+            schedulePreview(nextDraft, true);
+          }
           return nextUnits;
         });
+      }
+      if (!isDirty) {
+        if (res.data?.areaMetrics) setAreaMetrics(res.data.areaMetrics);
+        if (res.data?.financialMetrics) setFinancialMetrics(res.data.financialMetrics);
       }
       toast.success('Salable unit added');
       return true;
@@ -641,14 +648,21 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     try {
       const res = await api.put(`/projects/${projectId}/feasibility/financial/salable-units/${unitId}`, unitPayload);
       const updated = res.data?.unit;
-      if (updated) {
+      const evaluated = res.data?.financialMetrics?.evaluatedSalableUnits;
+      if (updated || evaluated) {
         setSalableUnits((prev) => {
-          const nextUnits = prev.map((u) => (u.id === unitId ? updated : u));
+          const nextUnits = evaluated || prev.map((u) => (u.id === unitId ? updated : u));
           const nextDraft = { ...draftRef.current, salableUnits: nextUnits };
           draftRef.current = nextDraft;
-          schedulePreview(nextDraft, true);
+          if (isDirty) {
+            schedulePreview(nextDraft, true);
+          }
           return nextUnits;
         });
+      }
+      if (!isDirty) {
+        if (res.data?.areaMetrics) setAreaMetrics(res.data.areaMetrics);
+        if (res.data?.financialMetrics) setFinancialMetrics(res.data.financialMetrics);
       }
       toast.success('Salable unit updated');
       return true;
@@ -661,14 +675,21 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
   const handleDeleteSalableUnit = async (unitId) => {
     if (!canEdit) return;
     try {
-      await api.delete(`/projects/${projectId}/feasibility/financial/salable-units/${unitId}`);
+      const res = await api.delete(`/projects/${projectId}/feasibility/financial/salable-units/${unitId}`);
+      const evaluated = res.data?.financialMetrics?.evaluatedSalableUnits;
       setSalableUnits((prev) => {
-        const nextUnits = prev.filter((u) => u.id !== unitId);
+        const nextUnits = evaluated || prev.filter((u) => u.id !== unitId);
         const nextDraft = { ...draftRef.current, salableUnits: nextUnits };
         draftRef.current = nextDraft;
-        schedulePreview(nextDraft, true);
+        if (isDirty) {
+          schedulePreview(nextDraft, true);
+        }
         return nextUnits;
       });
+      if (!isDirty) {
+        if (res.data?.areaMetrics) setAreaMetrics(res.data.areaMetrics);
+        if (res.data?.financialMetrics) setFinancialMetrics(res.data.financialMetrics);
+      }
       toast.success('Salable unit removed');
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to delete salable unit');

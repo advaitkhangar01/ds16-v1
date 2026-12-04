@@ -876,9 +876,10 @@ function buildFinancialSheet(wb, data, areaMeta, reportModel = null) {
     uRow.getCell(3).value = linkedRow
       ? { formula: `'Area (SQ M)'!G${linkedRow}*${SQM_TO_SQFT}`, result: cSqft }
       : cSqft;
+    const effectiveLSqft = lSqft === 0 && sSqft > cSqft ? roundTo(sSqft - cSqft, 4) : lSqft;
     uRow.getCell(4).value = u.loading_mode === 'percentage'
       ? { formula: `C${r}*(1+${lPct / 100})`, result: sSqft }
-      : { formula: `C${r}+${lSqft}`, result: sSqft };
+      : { formula: `C${r}+${effectiveLSqft}`, result: sSqft };
     uRow.getCell(5).value = ownU > 0 ? `${u.unit_count} (${ownU} Owner)` : `${u.unit_count || 0}`;
     uRow.getCell(6).value = linkedRow
       ? { formula: `'Area (SQ M)'!F${linkedRow}-${ownU}`, result: devU }

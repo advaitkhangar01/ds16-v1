@@ -1971,9 +1971,14 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
       ? (carpetSqft * (loadingPct / 100))
       : Math.max(0, parseNum(rawLoadingSqft, 0));
 
-    const superSqft = carpetSqft > 0
-      ? (carpetSqft + loadingSqft)
-      : Math.max(0, parseNum(unit.super_buildup_area_sqft, 0));
+    const explicitSuperSqft = Math.max(0, parseNum(unit.super_buildup_area_sqft, 0));
+    const useExplicitSuper = !hasFloorLink && loadingMode === 'fixed_sqft' && loadingSqft === 0 && explicitSuperSqft > 0;
+    const superSqft = useExplicitSuper
+      ? explicitSuperSqft
+      : (carpetSqft > 0 ? (carpetSqft + loadingSqft) : explicitSuperSqft);
+    const effectiveLoadingSqft = useExplicitSuper && carpetSqft > 0
+      ? Math.max(0, superSqft - carpetSqft)
+      : loadingSqft;
 
     const totalUnitsCount = hasFloorLink
       ? Math.max(0, parseInt(parseNum(linkedFloor.no_of_units, 0), 10))
@@ -2006,7 +2011,7 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
       is_floor_linked: hasFloorLink,
       loading_mode: loadingMode,
       loading_pct: roundTo(loadingPct, 2),
-      super_buildup_loading_sqft: roundTo(loadingSqft, 2),
+      super_buildup_loading_sqft: roundTo(effectiveLoadingSqft, 2),
       carpet_area_sqm: roundTo(carpetSqm, 4),
       carpet_area_sqft: roundTo(carpetSqft, 2),
       super_buildup_area_sqft: roundedSuperSqft,

@@ -1846,14 +1846,24 @@ router.post('/financial/salable-units', authenticate, checkProjectAccess(), requ
 
     const finalUnits = parsed.units !== null ? parsed.units : (floorUnits !== null ? floorUnits : 1);
     const finalLandowner = Math.min(finalUnits, parsed.landownerUnits);
-    let finalSuperSqft = parsed.superSqft;
     let finalCarpetSqm = parsed.carpetSqm;
     let finalCarpetSqft = parsed.carpetSqft;
-    if (parsed.sourceFloorId && finalSuperSqft === 0 && floorBuiltupSaleSqm > 0 && finalUnits > 0) {
+    let finalLoadingSqft = parsed.loadingSqft;
+    let finalSuperSqft = parsed.superSqft;
+    if (parsed.sourceFloorId && floorBuiltupSaleSqm > 0 && finalUnits > 0) {
       const perUnitSqm = floorBuiltupSaleSqm / finalUnits;
       finalCarpetSqm = perUnitSqm;
       finalCarpetSqft = perUnitSqm * SQM_TO_SQFT;
-      finalSuperSqft = finalCarpetSqft;
+      finalLoadingSqft = parsed.loadingMode === 'percentage'
+        ? (finalCarpetSqft * (parsed.loadingPct / 100))
+        : parsed.loadingSqft;
+      finalSuperSqft = finalCarpetSqft + finalLoadingSqft;
+    } else if (!parsed.sourceFloorId && parsed.loadingMode === 'fixed_sqft' && parsed.loadingSqft === 0) {
+      const explicitSuper = Math.max(0, parseNum(req.body.super_buildup_area_sqft, 0));
+      if (explicitSuper > 0) {
+        finalSuperSqft = explicitSuper;
+        finalLoadingSqft = finalCarpetSqft > 0 ? Math.max(0, explicitSuper - finalCarpetSqft) : 0;
+      }
     }
     const finalUnitPrice = Math.round(finalSuperSqft * parsed.rateSqft * 100) / 100;
     const finalTotalAmount = Math.round(finalUnitPrice * finalUnits * 100) / 100;
@@ -1875,7 +1885,7 @@ router.post('/financial/salable-units', authenticate, checkProjectAccess(), requ
         finalCarpetSqm,
         finalCarpetSqft,
         finalSuperSqft,
-        parsed.loadingSqft,
+        finalLoadingSqft,
         parsed.loadingMode,
         parsed.loadingPct,
         finalUnits,
@@ -1953,14 +1963,24 @@ router.put('/financial/salable-units/:unitId', authenticate, checkProjectAccess(
     const finalUnits = parsed.units !== null ? parsed.units : (floorUnits !== null ? floorUnits : existing.unit_count);
     const hasExplicitLandowner = req.body.landowner_unit_count !== undefined || req.body.landowner_units !== undefined;
     const finalLandowner = Math.min(finalUnits, hasExplicitLandowner ? parsed.landownerUnits : existing.landowner_unit_count);
-    let finalSuperSqft = parsed.superSqft;
     let finalCarpetSqm = parsed.carpetSqm;
     let finalCarpetSqft = parsed.carpetSqft;
-    if (resolvedFloorId && finalSuperSqft === 0 && floorBuiltupSaleSqm > 0 && finalUnits > 0) {
+    let finalLoadingSqft = parsed.loadingSqft;
+    let finalSuperSqft = parsed.superSqft;
+    if (resolvedFloorId && floorBuiltupSaleSqm > 0 && finalUnits > 0) {
       const perUnitSqm = floorBuiltupSaleSqm / finalUnits;
       finalCarpetSqm = perUnitSqm;
       finalCarpetSqft = perUnitSqm * SQM_TO_SQFT;
-      finalSuperSqft = finalCarpetSqft;
+      finalLoadingSqft = parsed.loadingMode === 'percentage'
+        ? (finalCarpetSqft * (parsed.loadingPct / 100))
+        : parsed.loadingSqft;
+      finalSuperSqft = finalCarpetSqft + finalLoadingSqft;
+    } else if (!resolvedFloorId && parsed.loadingMode === 'fixed_sqft' && parsed.loadingSqft === 0) {
+      const explicitSuper = Math.max(0, parseNum(req.body.super_buildup_area_sqft, 0));
+      if (explicitSuper > 0) {
+        finalSuperSqft = explicitSuper;
+        finalLoadingSqft = finalCarpetSqft > 0 ? Math.max(0, explicitSuper - finalCarpetSqft) : 0;
+      }
     }
     const finalUnitPrice = Math.round(finalSuperSqft * parsed.rateSqft * 100) / 100;
     const finalTotalAmount = Math.round(finalUnitPrice * finalUnits * 100) / 100;
@@ -1988,7 +2008,7 @@ router.put('/financial/salable-units/:unitId', authenticate, checkProjectAccess(
         finalCarpetSqm,
         finalCarpetSqft,
         finalSuperSqft,
-        parsed.loadingSqft,
+        finalLoadingSqft,
         parsed.loadingMode,
         parsed.loadingPct,
         finalUnits,
@@ -2063,7 +2083,11 @@ router.post('/financial/salable-units/sync-floors', authenticate, checkProjectAc
 
       if (existingRow) {
         const rate = parseNum(existingRow.rate_per_sqft, 0);
-        const lSqft = parseNum(existingRow.super_buildup_loading_sqft, 0);
+        const lMode = existingRow.loading_mode === 'percentage' ? 'percentage' : 'fixed_sqft';
+        const lPct = Math.max(0, parseNum(existingRow.loading_pct, 0));
+        const lSqft = lMode === 'percentage'
+          ? (unitAreaSqft * (lPct / 100))
+          : Math.max(0, parseNum(existingRow.super_buildup_loading_sqft, 0));
         const superSqft = unitAreaSqft + lSqft;
         const unitPrice = Math.round(superSqft * rate * 100) / 100;
         const totalAmt = Math.round(unitPrice * unitsCnt * 100) / 100;
@@ -2073,13 +2097,14 @@ router.post('/financial/salable-units/sync-floors', authenticate, checkProjectAc
             carpet_area_sqm = $1,
             carpet_area_sqft = $2,
             super_buildup_area_sqft = $3,
-            unit_count = $4,
-            landowner_unit_count = $5,
-            building_use = $6,
-            unit_price = $7,
-            total_amount = $8
-           WHERE id = $9`,
-          [unitAreaSqm, unitAreaSqft, superSqft, unitsCnt, ownUnits, fl.usage_type || 'Residential', unitPrice, totalAmt, existingRow.id]
+            super_buildup_loading_sqft = $4,
+            unit_count = $5,
+            landowner_unit_count = $6,
+            building_use = $7,
+            unit_price = $8,
+            total_amount = $9
+           WHERE id = $10`,
+          [unitAreaSqm, unitAreaSqft, superSqft, lSqft, unitsCnt, ownUnits, fl.usage_type || 'Residential', unitPrice, totalAmt, existingRow.id]
         );
       } else {
         maxOrd += 1;
