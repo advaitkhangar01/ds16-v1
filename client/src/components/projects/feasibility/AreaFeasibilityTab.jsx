@@ -25,7 +25,7 @@ import AreaStatementForm from './AreaStatementForm';
 import FinancialViabilityForm from './FinancialViabilityForm';
 import BidirectionalPlotAreaInput from './BidirectionalPlotAreaInput';
 
-function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFloorsMap = null, options = {}) {
+function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFloorsMap = null, options = {}, metrics = {}) {
   const { skipMixedAllocCheck = false } = options;
   const numOrNull = (v) => {
     if (v === undefined || v === null || v === '') return null;
@@ -85,6 +85,12 @@ function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFlo
   const propCommAnc = numOrNull(stmt.proposed_commercial_ancillary_sqm);
   if (propResAnc !== null && propResAnc < 0) return 'Proposed Residential Ancillary Area cannot be negative.';
   if (propCommAnc !== null && propCommAnc < 0) return 'Proposed Commercial Ancillary Area cannot be negative.';
+  if (propResAnc !== null && Number.isFinite(Number(metrics.permissibleResidentialAncillarySqm)) && propResAnc > Number(metrics.permissibleResidentialAncillarySqm) + 0.0001) {
+    return `Proposed Residential Ancillary Area cannot exceed its permissible cap (${Number(metrics.permissibleResidentialAncillarySqm).toFixed(3)} m²).`;
+  }
+  if (propCommAnc !== null && Number.isFinite(Number(metrics.permissibleCommercialAncillarySqm)) && propCommAnc > Number(metrics.permissibleCommercialAncillarySqm) + 0.0001) {
+    return `Proposed Commercial Ancillary Area cannot exceed its permissible cap (${Number(metrics.permissibleCommercialAncillarySqm).toFixed(3)} m²).`;
+  }
 
   const lobbyAreaPct = numOrNull(stmt.lobby_area_pct);
   if (lobbyAreaPct !== null && (lobbyAreaPct < 0 || lobbyAreaPct > 100)) {
@@ -167,7 +173,7 @@ function buildAreaStatementPayload(stmt = {}, unitDisplay = 'sq_m') {
   };
 }
 
-export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccounts, isPrivileged, onProjectUpdated }) {
+export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccounts, isPrivileged, onProjectUpdated, onDirtyChange }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawSubtab = searchParams.get('subtab');
   const initialTab = rawSubtab === 'financial-viability' ? 'financial-viability' : 'area-statement';
@@ -190,6 +196,20 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
   const [unitDisplay, setUnitDisplay] = useState('sq_m');
   const [isDirty, setIsDirty] = useState(false);
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const warnBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [isDirty]);
   const [dirtyModules, setDirtyModules] = useState({
     area: false,
     floors: false,
@@ -332,7 +352,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       Object.prototype.hasOwnProperty.call(cleanPatch, 'primary_fsi_residential_pct') ||
       Object.prototype.hasOwnProperty.call(cleanPatch, 'primary_fsi_commercial_pct')
     );
-    const err = validateAreaDraftClient(candidate, null, null, { skipMixedAllocCheck: !touchesAllocation });
+    const err = validateAreaDraftClient(candidate, null, null, { skipMixedAllocCheck: !touchesAllocation }, areaMetrics);
     if (err) {
       setValidationError(err);
       if (isMixedAllocEdit) {
@@ -357,7 +377,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     setIsDirty(true);
     setDirtyModules((prev) => ({ ...prev, area: true }));
     return { ok: true };
-  }, [schedulePreview]);
+  }, [schedulePreview, areaMetrics]);
 
   const handleToggleUnitDisplay = (nextUnit) => {
     setUnitDisplay(nextUnit);
@@ -369,7 +389,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     const nextFloors = (draftRef.current.floors || []).map((fl) =>
       fl.id === floorId ? { ...fl, ...patch } : fl
     );
-    const err = validateAreaDraftClient(draftRef.current.statement, nextFloors, evalMap);
+    const err = validateAreaDraftClient(draftRef.current.statement, nextFloors, evalMap, {}, areaMetrics);
     if (err) {
       setValidationError(err);
       return { ok: false, error: err };
@@ -423,7 +443,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
     const snap = draftRef.current;
     const evalMap = new Map((areaMetrics?.evaluatedFloors || []).map((f) => [f.id, f]));
-    const preErr = validateAreaDraftClient(snap.statement, snap.floors, evalMap);
+    const preErr = validateAreaDraftClient(snap.statement, snap.floors, evalMap, {}, areaMetrics);
     if (preErr) {
       setValidationError(preErr);
       toast.error(preErr);
@@ -928,7 +948,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
       {/* Inline Backend Validation Banner */}
       {validationError && (
-        <div className="bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5 text-xs text-rose-800 flex items-center gap-2">
+        <div role="alert" aria-live="assertive" className="bg-rose-50 border border-rose-300 rounded-sm px-3.5 py-2.5 text-xs text-rose-900 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
           <span className="font-medium">{validationError}</span>
         </div>
@@ -968,6 +988,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
           onEditSalableUnit={handleEditSalableUnit}
           onDeleteSalableUnit={handleDeleteSalableUnit}
           onSyncSalableUnitsFromFloors={handleSyncSalableUnitsFromFloors}
+          onEditAreaStatement={() => handleTabChange('area-statement')}
         />
       )}
 

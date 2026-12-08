@@ -28,6 +28,7 @@ function NumInput({
   placeholder = '0',
   max = undefined,
   className = '',
+  ariaLabel = '',
   onChangeNum
 }) {
   const [focused, setFocused] = useState(false);
@@ -46,6 +47,7 @@ function NumInput({
       step={isInt ? '1' : 'any'}
       min="0"
       max={max}
+      aria-label={ariaLabel || undefined}
       disabled={disabled}
       placeholder={placeholder}
       value={focused ? text : formattedOutside}
@@ -85,7 +87,7 @@ const EMPTY_UNIT_FORM = {
 };
 
 function OverrideControl({ overKey, title, currVal, calcVal, hasOverride, hasBasisDrift = false, canEdit, onOpenOverride, onResetOverride }) {
-  if (!canEdit) return <span className="text-[10px] text-slate-400">—</span>;
+  if (!canEdit) return <span className="text-[10px] text-slate-500">Read-only</span>;
   return (
     <div className="inline-flex items-center gap-1.5">
       <button
@@ -101,12 +103,13 @@ function OverrideControl({ overKey, title, currVal, calcVal, hasOverride, hasBas
         }`}
       >
         <Sliders className="w-2.5 h-2.5" />
-        <span>{hasBasisDrift ? 'Basis Drift' : (hasOverride ? 'Overridden' : 'Override')}</span>
+        <span>{hasBasisDrift ? 'Overridden · basis changed' : (hasOverride ? 'Overridden' : 'Calculated')}</span>
       </button>
       {hasOverride && (
         <button
           type="button"
           title="Reset to calculated formula"
+          aria-label={`Reset ${title} to calculated`}
           onClick={() => onResetOverride(overKey)}
           className="text-rose-600 hover:text-rose-800"
         >
@@ -133,7 +136,8 @@ export default function FinancialViabilityForm({
   onAddSalableUnit,
   onEditSalableUnit,
   onDeleteSalableUnit,
-  onSyncSalableUnitsFromFloors
+  onSyncSalableUnitsFromFloors,
+  onEditAreaStatement
 }) {
   const [unitFormOpen, setUnitFormOpen] = useState(false);
   const [editingUnitId, setEditingUnitId] = useState(null);
@@ -247,20 +251,26 @@ export default function FinancialViabilityForm({
 
   return (
     <div className="space-y-4">
+      <nav aria-label="Financial Viability sections" className="sticky top-0 z-20 flex gap-2 overflow-x-auto border border-slate-300 bg-white px-2 py-1.5 text-xs">
+        {[
+          ['fin-overview', 'Area overview'], ['fin-rates', 'Rates'], ['fin-statutory', 'Statutory'],
+          ['fin-expenses', 'Expenses'], ['fin-development', 'Development'], ['fin-inventory', 'Inventory'], ['fin-viability', 'Viability']
+        ].map(([id, label]) => <a key={id} href={`#${id}`} className="shrink-0 px-2 py-1 text-slate-700 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-900">{label}</a>)}
+      </nav>
       {/* 1. Top Area Overview Strip (Read-Only synced from Area Statement) */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div id="fin-overview" className="scroll-mt-16 bg-white border border-slate-300 overflow-hidden">
         <div className="bg-slate-900 text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-xs font-bold tracking-wide uppercase">
               Area Overview Strip ({unitShort}) — Synced from Area Statement
             </h3>
             {areaMetrics.classificationLabel && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-amber-200 border border-slate-700">
-                {areaMetrics.classificationLabel}
-                {areaMetrics.roadWidthCategoryLabel ? ` · ${areaMetrics.roadWidthCategoryLabel}` : ''}
+              <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold bg-slate-800 text-white border border-slate-600">
+                Plot Classification: {areaMetrics.classificationLabel} · Road Width Category: {areaMetrics.roadWidthCategoryLabel || 'Unavailable'}
               </span>
             )}
           </div>
+          {onEditAreaStatement && <button type="button" onClick={onEditAreaStatement} className="border border-slate-500 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Edit Area Statement</button>}
           <span className="text-[11px] text-slate-300">
             Statutory &amp; RR Rate basis: Sq. Mtr. (Effective P-Line: {formatNum(effPlineSqm, 2)} m²)
           </span>
@@ -320,7 +330,7 @@ export default function FinancialViabilityForm({
       </div>
 
       {/* 2. Cost Norms & Ready Reckoner Rate */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div id="fin-rates" className="scroll-mt-16 bg-white border border-slate-300 overflow-hidden">
         <div className="bg-slate-100 border-b border-slate-200 px-4 py-2 text-xs font-bold text-slate-800 uppercase tracking-wide">
           Cost Norms &amp; Ready Reckoner Rate (₹ / Sq. Mtr.)
         </div>
@@ -395,7 +405,7 @@ export default function FinancialViabilityForm({
       </div>
 
       {/* 3. Section A: Statutory Charges & NMC Demand */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div id="fin-statutory" className="scroll-mt-16 bg-white border border-slate-300 overflow-hidden">
         <div className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between">
           <h3 className="text-xs font-bold tracking-wide uppercase">
             Section A — Statutory Charges &amp; NMC Demand
@@ -405,16 +415,16 @@ export default function FinancialViabilityForm({
           </span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
+          <table className="w-full min-w-[900px] text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
-                <th className="py-2 px-2 text-center border-r border-slate-200 w-10">Inc</th>
+              <tr className="sticky top-0 z-10 bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
+                <th className="py-2 px-2 text-center border-r border-slate-200 w-10">Included?</th>
                 <th className="py-2 px-2 text-center border-r border-slate-200 w-10">Sr.</th>
                 <th className="py-2 px-3 text-left border-r border-slate-200">Particulars</th>
-                <th className="py-2 px-3 text-right border-r border-slate-200 w-28">RR % / Input</th>
-                <th className="py-2 px-3 text-right border-r border-slate-200 w-36">Calculated (₹)</th>
-                <th className="py-2 px-3 text-right border-r border-slate-200 w-36">Final Amount (₹)</th>
-                <th className="py-2 px-3 text-center w-28">Override</th>
+                <th className="py-2 px-3 text-right border-r border-slate-200 w-28">Rate / Basis</th>
+                <th className="py-2 px-3 text-right border-r border-slate-200 w-36">Calculated Charge (₹)</th>
+                <th className="py-2 px-3 text-right border-r border-slate-200 w-36">Applied Charge (₹)</th>
+                <th className="py-2 px-3 text-center w-28">Value Source</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -542,7 +552,7 @@ export default function FinancialViabilityForm({
       </div>
 
       {/* 4. Section B (Cost of TDR) + Section C (Additional Expenses) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div id="fin-expenses" className="scroll-mt-16 grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Section B: TDR Purchase Cost */}
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
           <div className="bg-slate-800 text-white px-4 py-2 flex items-center justify-between">
@@ -704,7 +714,7 @@ export default function FinancialViabilityForm({
       </div>
 
       {/* 5. Project Development Costs (H, D, Infra, Interest, E, F, G) */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div id="fin-development" className="scroll-mt-16 bg-white border border-slate-300 overflow-hidden">
         <div className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between">
           <h3 className="text-xs font-bold tracking-wide uppercase">
             Project Development Costs (Sections H, D, Infrastructure, Interest, E, F, G)
@@ -715,9 +725,9 @@ export default function FinancialViabilityForm({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
+          <table className="w-full min-w-[900px] text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
+              <tr className="sticky top-0 z-10 bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
                 <th className="py-2 px-2.5 text-center border-r border-slate-200 w-12">Code</th>
                 <th className="py-2 px-3 text-left border-r border-slate-200">Component</th>
                 <th className="py-2 px-3 text-left border-r border-slate-200">Basis / Rate Inputs</th>
@@ -1010,7 +1020,7 @@ export default function FinancialViabilityForm({
       </div>
 
       {/* 6. Receipts (1. Period Required | 2. Salable Units Cost | 3. Total) */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div id="fin-inventory" className="scroll-mt-16 bg-white border border-slate-300 overflow-hidden">
         <div className="bg-slate-900 text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold tracking-wide uppercase">
             Receipts (Salable Units &amp; Project Duration)
@@ -1245,12 +1255,12 @@ export default function FinancialViabilityForm({
 
         {/* Row 2 & 3: Salable Units Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
+          <table className="w-full min-w-[900px] text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
+              <tr className="sticky top-0 z-10 bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
                 <th className="py-2 px-3 text-left border-r border-slate-200">Salable Units Cost</th>
-                <th className="py-2 px-2 text-right border-r border-slate-200">Area (Sq fts)</th>
-                <th className="py-2 px-2 text-right border-r border-slate-200">Super B/Up Area</th>
+                <th className="py-2 px-2 text-right border-r border-slate-200">Base Area (ft²)</th>
+                <th className="py-2 px-2 text-right border-r border-slate-200">Super Built-up (ft²)</th>
                 <th className="py-2 px-2 text-center border-r border-slate-200">Units</th>
                 <th className="py-2 px-2 text-right border-r border-slate-200">Rate/ Sq ft</th>
                 <th className="py-2 px-2 text-right border-r border-slate-200">Unit Price</th>
@@ -1281,9 +1291,18 @@ export default function FinancialViabilityForm({
                             Synced: {u.source_floor_name || `Floor #${u.source_floor_id}`} ({formatNum(u.area_for_1_unit_sqm, 3)} m²)
                           </div>
                         )}
+                        <div className="text-[10px] text-slate-600">
+                          Loading: {u.loading_mode === 'percentage'
+                            ? `${formatNum(u.loading_pct, 2)}% (${formatNum(u.super_buildup_loading_sqft, 2)} ft²)`
+                            : `Fixed ${formatNum(u.super_buildup_loading_sqft, 2)} ft²`}
+                          {u.is_floor_linked ? ' · Inherited floor area' : ' · Unit setting'}
+                        </div>
                       </td>
                       <td className="py-1.5 px-2 text-right border-r border-slate-200">{formatNum(u.carpet_area_sqft, 2)}</td>
-                      <td className="py-1.5 px-2 text-right border-r border-slate-200 font-semibold">{formatNum(u.super_buildup_area_sqft, 2)}</td>
+                      <td className="py-1.5 px-2 text-right border-r border-slate-200 font-semibold">
+                        {formatNum(u.super_buildup_area_sqft, 2)}
+                        <div className="text-[9px] font-sans font-normal text-slate-600">{u.is_super_buildup_area_overridden ? 'Manual value' : 'Calculated'}</div>
+                      </td>
                       <td className="py-1.5 px-2 text-center border-r border-slate-200">
                         <span className="font-semibold text-slate-900">{devUnits}</span>
                         {ownUnits > 0 && (
@@ -1343,7 +1362,7 @@ export default function FinancialViabilityForm({
       </div>
 
       {/* 7. Project Viability Closing Table */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden max-w-2xl">
+      <div id="fin-viability" className="scroll-mt-16 bg-white border border-slate-300 overflow-hidden max-w-2xl">
         <div className="bg-slate-900 text-white px-4 py-2">
           <h3 className="text-xs font-bold tracking-wide uppercase">Project Viability</h3>
         </div>

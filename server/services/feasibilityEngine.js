@@ -1926,6 +1926,7 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
       source_floor_id: unit.source_floor_id ?? null,
       source_floor_name: linkedFloor ? linkedFloor.floor_name : null,
       is_floor_linked: hasFloorLink,
+      is_super_buildup_area_overridden: useExplicitSuper,
       loading_mode: loadingMode,
       loading_pct: roundTo(loadingPct, 2),
       super_buildup_loading_sqft: roundTo(effectiveLoadingSqft, 2),

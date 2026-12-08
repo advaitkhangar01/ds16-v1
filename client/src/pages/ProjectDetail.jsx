@@ -59,6 +59,7 @@ export default function ProjectDetail() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [feasibilityHasUnsavedChanges, setFeasibilityHasUnsavedChanges] = useState(false);
   const [showEditPlotAreaModal, setShowEditPlotAreaModal] = useState(false);
   const [editPlotAreaState, setEditPlotAreaState] = useState({ canonicalSqm: null, sqft: null, valid: false, isEmpty: true, error: null });
   const [savingPlotArea, setSavingPlotArea] = useState(false);
@@ -76,6 +77,14 @@ export default function ProjectDetail() {
   const [editingStakeholder, setEditingStakeholder] = useState(null);
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+
+  const selectProjectTab = (nextTab) => {
+    if (activeTab === 'feasibility' && feasibilityHasUnsavedChanges && nextTab !== 'feasibility') {
+      if (!window.confirm('Area Statement or Financial Viability has unsaved changes. Leave this project section?')) return;
+      setFeasibilityHasUnsavedChanges(false);
+    }
+    setActiveTab(nextTab);
+  };
 
   // New task creation state
   const [newTaskTitle, setNewTaskTitle] = useState('');
@@ -302,7 +311,7 @@ export default function ProjectDetail() {
           ].filter(Boolean).map(tab => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectProjectTab(tab.id)}
               className={`px-3.5 py-3 text-sm font-bold whitespace-nowrap border-b-2 transition-all flex items-center gap-2 ${
                 activeTab === tab.id
                   ? 'border-[#E05A1E] text-[#E05A1E]'
@@ -670,6 +679,7 @@ export default function ProjectDetail() {
             isAdmin={isAdmin}
             isAccounts={isAccounts}
             isPrivileged={isPrivileged}
+            onDirtyChange={setFeasibilityHasUnsavedChanges}
             onProjectUpdated={(updated) => setProject((prev) => ({ ...prev, ...updated }))}
           />
         )}

@@ -36,6 +36,7 @@ function AreaUnitInput({
   disabled = false,
   placeholder = '0.000',
   className = '',
+  ariaLabel = '',
   onChangeSqm
 }) {
   const [focused, setFocused] = useState(false);
@@ -77,6 +78,7 @@ function AreaUnitInput({
       type="number"
       step="any"
       min="0"
+      aria-label={ariaLabel || undefined}
       disabled={disabled}
       placeholder={placeholder}
       value={focused ? text : formattedOutside}
@@ -107,6 +109,7 @@ function PlainDecimalInput({
   disabled = false,
   placeholder = '',
   className = '',
+  ariaLabel = '',
   onChangeValue
 }) {
   const [focused, setFocused] = useState(false);
@@ -148,6 +151,7 @@ function PlainDecimalInput({
       type="number"
       step={integerOnly ? '1' : 'any'}
       min="0"
+      aria-label={ariaLabel || undefined}
       disabled={disabled}
       placeholder={placeholder}
       value={focused ? text : formattedOutside}
@@ -242,8 +246,22 @@ export default function AreaStatementForm({
 
   return (
     <div className="space-y-4">
+      <nav aria-label="Area Statement sections" className="sticky top-0 z-20 flex flex-wrap gap-1 border border-slate-300 bg-white/95 px-2 py-1.5 backdrop-blur-sm">
+        {[
+          ['area-section-plot', 'Plot & Classification'],
+          ['area-section-master', 'FSI / TDR'],
+          ['area-section-permissible', 'Permissible Areas'],
+          ['area-section-proposed', 'Proposed Areas'],
+          ['area-section-ancillary', 'Ancillary'],
+          ['area-section-floors', 'Floor P-Line']
+        ].map(([target, label]) => (
+          <a key={target} href={`#${target}`} className="border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+            {label}
+          </a>
+        ))}
+      </nav>
       {/* 1. Compact Contextual Plot, Classification & Factor Inputs */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-4 space-y-4">
+      <div id="area-section-plot" className="scroll-mt-16 bg-white border border-slate-300 p-4 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-slate-700" />
@@ -434,7 +452,7 @@ export default function AreaStatementForm({
         {/* Permissible & Proposed FSI/TDR Consumption Factors */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
           {/* Permissible factors come from the shared classification/road-width master table. */}
-          <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+          <div id="area-section-master" className="scroll-mt-16 bg-slate-50 border border-slate-300 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Master Table Factors</div>
               <span className="text-[11px] font-mono font-semibold text-slate-700">{classificationLabel} · {areaMetrics.roadWidthCategoryLabel || ROAD_WIDTH_CATEGORIES.find((band) => band.value === roadWidthCategory)?.label}</span>
@@ -457,7 +475,7 @@ export default function AreaStatementForm({
           </div>
 
           {/* Proposed Consumption Factors Box */}
-          <div className="bg-emerald-50/50 border border-emerald-200 rounded-lg p-3 space-y-2">
+          <div className="bg-emerald-50/50 border border-emerald-300 p-3 space-y-2">
             <div className="flex items-center justify-between">
               <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
                 Proposed Utilization Factors (Suggested / Effective)
@@ -486,7 +504,7 @@ export default function AreaStatementForm({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
                 <label className="block text-[10px] font-semibold text-slate-700 mb-0.5">
-                  Proposed Premium FSI{' '}
+                  Proposed Premium FSI Factor{' '}
                   <span className="text-[9px] text-slate-500">
                     ({areaMetrics.isProposedPaidFsiEdited ? `Edited · Sug ${Number(areaMetrics.suggestedPaidFsiFactor ?? 0).toFixed(3)}` : `Suggested ${Number(areaMetrics.suggestedPaidFsiFactor ?? 0).toFixed(3)}`})
                   </span>
@@ -495,6 +513,7 @@ export default function AreaStatementForm({
                   decimals={4}
                   nullable
                   disabled={!canEdit}
+                  aria-label="Proposed Premium FSI factor"
                   value={
                     statement.proposed_paid_fsi_factor !== null && statement.proposed_paid_fsi_factor !== undefined
                       ? statement.proposed_paid_fsi_factor
@@ -503,10 +522,17 @@ export default function AreaStatementForm({
                   className={inputCls}
                   onChangeValue={(v) => onUpdateStatement({ proposed_paid_fsi_factor: v })}
                 />
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-slate-200 pt-2 text-[11px] text-slate-600">
+                  <div><dt>Permissible factor</dt><dd className="font-mono text-slate-900">{formatNum(areaMetrics.premiumFsiFactor, 4)}</dd></div>
+                  <div><dt>Effective factor</dt><dd className="font-mono text-slate-900">{formatNum(areaMetrics.effectiveProposedPaidFsiFactor, 4)}</dd></div>
+                  <div><dt>Permissible area</dt><dd className="font-mono text-slate-900">{formatArea(areaMetrics.permissiblePaidFsiSqm, unitDisplay, 2)}</dd></div>
+                  <div><dt>Proposed area</dt><dd className="font-mono text-slate-900">{formatArea(areaMetrics.proposedPaidFsiSqm, unitDisplay, 2)}</dd></div>
+                  <div className="col-span-2"><dt>Remaining eligibility</dt><dd className="font-mono text-slate-900">{formatNum(areaMetrics.remainingPaidFsiFactor, 4)} · {formatArea(areaMetrics.remainingPaidFsiSqm, unitDisplay, 2)}</dd></div>
+                </dl>
               </div>
               <div>
                 <label className="block text-[10px] font-semibold text-slate-700 mb-0.5">
-                  Prop. Regular TDR{' '}
+                  Proposed Regular TDR Factor{' '}
                   <span className="text-[9px] text-slate-500">
                     ({areaMetrics.isProposedTdrEdited ? `Edited · Sug ${Number(areaMetrics.suggestedRegularTdrFactor ?? 0).toFixed(3)}` : `Sug ${Number(areaMetrics.suggestedRegularTdrFactor ?? 0).toFixed(3)}`})
                   </span>
@@ -515,6 +541,7 @@ export default function AreaStatementForm({
                   decimals={4}
                   nullable
                   disabled={!canEdit}
+                  aria-label="Proposed Regular TDR factor"
                   value={
                     statement.proposed_regular_tdr_factor !== null && statement.proposed_regular_tdr_factor !== undefined
                       ? statement.proposed_regular_tdr_factor
@@ -523,10 +550,17 @@ export default function AreaStatementForm({
                   className={inputCls}
                   onChangeValue={(v) => onUpdateStatement({ proposed_regular_tdr_factor: v })}
                 />
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-slate-200 pt-2 text-[11px] text-slate-600">
+                  <div><dt>Permissible factor</dt><dd className="font-mono text-slate-900">{formatNum(areaMetrics.eligibleRegularTdrFactor, 4)}</dd></div>
+                  <div><dt>Effective factor</dt><dd className="font-mono text-slate-900">{formatNum(areaMetrics.effectiveProposedRegularTdrFactor, 4)}</dd></div>
+                  <div><dt>Permissible area</dt><dd className="font-mono text-slate-900">{formatArea(areaMetrics.permissibleRegularTdrSqm, unitDisplay, 2)}</dd></div>
+                  <div><dt>Proposed area</dt><dd className="font-mono text-slate-900">{formatArea(areaMetrics.regularTdrSqm, unitDisplay, 2)}</dd></div>
+                  <div className="col-span-2"><dt>Remaining eligibility</dt><dd className="font-mono text-slate-900">{formatNum(areaMetrics.remainingRegularTdrFactor, 4)} · {formatArea(areaMetrics.remainingRegularTdrSqm, unitDisplay, 2)}</dd></div>
+                </dl>
               </div>
               <div>
                 <label className="block text-[10px] font-semibold text-slate-700 mb-0.5">
-                  Prop. Slum TDR{' '}
+                  Proposed Slum TDR Factor{' '}
                   <span className="text-[9px] text-slate-500">
                     ({areaMetrics.isProposedTdrEdited ? `Edited · Sug ${Number(areaMetrics.suggestedSlumTdrFactor ?? 0).toFixed(3)}` : `Sug ${Number(areaMetrics.suggestedSlumTdrFactor ?? 0).toFixed(3)}`})
                   </span>
@@ -535,6 +569,7 @@ export default function AreaStatementForm({
                   decimals={4}
                   nullable
                   disabled={!canEdit}
+                  aria-label="Proposed Slum TDR factor"
                   value={
                     statement.proposed_slum_tdr_factor !== null && statement.proposed_slum_tdr_factor !== undefined
                       ? statement.proposed_slum_tdr_factor
@@ -543,6 +578,13 @@ export default function AreaStatementForm({
                   className={inputCls}
                   onChangeValue={(v) => onUpdateStatement({ proposed_slum_tdr_factor: v })}
                 />
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-slate-200 pt-2 text-[11px] text-slate-600">
+                  <div><dt>Permissible factor</dt><dd className="font-mono text-slate-900">{formatNum(areaMetrics.eligibleSlumTdrFactor, 4)}</dd></div>
+                  <div><dt>Effective factor</dt><dd className="font-mono text-slate-900">{formatNum(areaMetrics.effectiveProposedSlumTdrFactor, 4)}</dd></div>
+                  <div><dt>Permissible area</dt><dd className="font-mono text-slate-900">{formatArea(areaMetrics.permissibleSlumTdrSqm, unitDisplay, 2)}</dd></div>
+                  <div><dt>Proposed area</dt><dd className="font-mono text-slate-900">{formatArea(areaMetrics.slumTdrSqm, unitDisplay, 2)}</dd></div>
+                  <div className="col-span-2"><dt>Remaining eligibility</dt><dd className="font-mono text-slate-900">{formatNum(areaMetrics.remainingSlumTdrFactor, 4)} · {formatArea(areaMetrics.remainingSlumTdrSqm, unitDisplay, 2)}</dd></div>
+                </dl>
               </div>
             </div>
             <div className="text-[10px] font-mono text-emerald-900 pt-1 border-t border-emerald-200 flex flex-wrap justify-between gap-2">
@@ -558,7 +600,7 @@ export default function AreaStatementForm({
       </div>
 
       {/* 2A. TABLE A — PERMISSIBLE AREA STATEMENT */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div id="area-section-permissible" className="scroll-mt-16 bg-white border border-slate-300 overflow-hidden">
         <div className="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold tracking-wide uppercase">
             Table A — Permissible Area Statement ({unitShort})
@@ -569,9 +611,9 @@ export default function AreaStatementForm({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
+          <table className="w-full min-w-[1080px] text-xs border-collapse">
+            <thead className="sticky top-0 z-10">
+              <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs">
                 <th className="py-2 px-3 text-left border-r border-slate-200">Particulars</th>
                 <th className="py-2 px-3 text-left border-r border-slate-200">Basis / Notes</th>
                 <th className="py-2 px-3 text-right border-r border-slate-200 w-28">Factor</th>
@@ -686,7 +728,7 @@ export default function AreaStatementForm({
       </div>
 
       {/* 2B. TABLE B — PROPOSED AREA STATEMENT */}
-      <div className="bg-white border border-emerald-200 rounded-xl shadow-sm overflow-hidden">
+      <div id="area-section-proposed" className="scroll-mt-16 bg-white border border-emerald-300 overflow-hidden">
         <div className="bg-emerald-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold tracking-wide uppercase">
             Table B — Proposed Area Statement ({unitShort})
@@ -905,7 +947,7 @@ export default function AreaStatementForm({
             <span className="text-[10px] text-slate-300">Max calculation-driven potential</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs border-collapse">
+            <table className="w-full min-w-[1080px] text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-[11px]">
                   <th className="py-2 px-3 text-left border-r border-slate-200">Use</th>
@@ -940,7 +982,7 @@ export default function AreaStatementForm({
 
         {/* Proposed Ancillary Area Table */}
         <div className="bg-white border border-emerald-200 rounded-xl shadow-sm overflow-hidden">
-          <div className="bg-emerald-900 text-white px-4 py-2 flex items-center justify-between">
+        <div id="area-section-ancillary" className="bg-emerald-900 text-white px-4 py-2 flex items-center justify-between">
             <h3 className="text-xs font-bold tracking-wide uppercase">
               Proposed Ancillary Area ({unitShort})
             </h3>
@@ -1105,7 +1147,7 @@ export default function AreaStatementForm({
       </div>
 
       {/* 3. Authentic Excel Table 2: Exact 6-Column Proposed P-Line Area Statement */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div id="area-section-floors" className="scroll-mt-16 bg-white border border-slate-300 overflow-hidden">
         <div className="bg-slate-800 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-bold tracking-wide uppercase">
@@ -1155,19 +1197,20 @@ export default function AreaStatementForm({
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
+              <tr className="sticky top-0 z-10 bg-slate-100 text-slate-700 border-b border-slate-300 text-[11px]">
                 <th className="py-2 px-3 text-left border-r border-slate-200">1. Floor</th>
                 <th className="py-2 px-3 text-center border-r border-slate-200">2. Height (m)</th>
                 <th className="py-2 px-3 text-right border-r border-slate-200">3. P-Line Area ({unitShort})</th>
                 <th className="py-2 px-3 text-right border-r border-slate-200">4. Lobby Area ({unitShort})</th>
-                <th className="py-2 px-3 text-right border-r border-slate-200">5. No. of Units</th>
-                <th className="py-2 px-3 text-right">6. Built-up for Sale (1 Unit) ({unitShort})</th>
+                <th className="py-2 px-3 text-center border-r border-slate-200">5. Lobby % / Basis</th>
+                <th className="py-2 px-3 text-right border-r border-slate-200">6. No. of Units</th>
+                <th className="py-2 px-3 text-right">7. Saleable Area / Unit ({unitShort})</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 font-mono">
               {floors.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center font-sans text-slate-500">
+                  <td colSpan={7} className="py-8 text-center font-sans text-slate-600">
                     No floor rows configured. Click &ldquo;Sync From Building Config&rdquo;.
                   </td>
                 </tr>
@@ -1198,6 +1241,7 @@ export default function AreaStatementForm({
                       <td className="py-1.5 px-3 text-center border-r border-slate-200">
                         <div className="inline-flex items-center gap-1 justify-center">
                           <PlainDecimalInput
+                            ariaLabel={`${fl.floor_name} height in metres`}
                             decimals={2}
                             disabled={!canEdit || isGroundParking}
                             value={isGroundParking ? 0 : (fl.height_meters ?? 0)}
@@ -1218,6 +1262,7 @@ export default function AreaStatementForm({
                         <div className="inline-flex items-center gap-1">
                           {isHabitable ? (
                             <AreaUnitInput
+                              ariaLabel={`${fl.floor_name} P-Line area in ${unitShort}${fl.is_pline_overridden ? ', manual override' : ', calculated'}`}
                               decimals={2}
                               disabled={!canEdit}
                               valueSqm={fl.is_pline_overridden ? fl.pline_area_sqm : ev.pline_area_sqm}
@@ -1238,18 +1283,21 @@ export default function AreaStatementForm({
                             <button
                               type="button"
                               title="Reset manual P-Line override to equal distribution"
+                              aria-label={`Reset ${fl.floor_name} P-Line to calculated`}
                               onClick={() => onUpdateFloor(fl.id, { is_pline_overridden: false }, true)}
                               className="text-amber-700 hover:text-amber-950"
                             >
                               <RotateCcw className="w-3 h-3" />
                             </button>
                           )}
+                          {isHabitable && fl.is_pline_overridden && <span className="text-[9px] font-sans text-amber-900">Override</span>}
                         </div>
                       </td>
                       <td className="py-1.5 px-3 text-right border-r border-slate-200">
                         <div className="inline-flex items-center gap-1">
                           {isHabitable ? (
                             <AreaUnitInput
+                              ariaLabel={`${fl.floor_name} lobby area in ${unitShort}${fl.is_lobby_overridden ? ', per-floor override' : ', calculated from global setting'}`}
                               decimals={2}
                               disabled={!canEdit}
                               valueSqm={fl.is_lobby_overridden ? fl.lobby_area_sqm : ev.lobby_area_sqm}
@@ -1278,6 +1326,7 @@ export default function AreaStatementForm({
                             <button
                               type="button"
                               title={`Reset manual Lobby override to ${Number(areaMetrics.lobbyAreaPct ?? 15).toFixed(1)}%`}
+                              aria-label={`Reset ${fl.floor_name} lobby to global percentage`}
                               onClick={() => onUpdateFloor(fl.id, { is_lobby_overridden: false }, true)}
                               className="text-amber-700 hover:text-amber-950"
                             >
@@ -1286,9 +1335,19 @@ export default function AreaStatementForm({
                           )}
                         </div>
                       </td>
+                      <td className="py-1.5 px-3 text-center border-r border-slate-200 font-sans text-[11px] whitespace-nowrap">
+                        {isHabitable ? (
+                          fl.is_lobby_overridden ? (
+                            <span className="text-amber-800 font-semibold">Per-floor override</span>
+                          ) : (
+                            <span className="text-slate-600">Global {formatNum(areaMetrics.lobbyAreaPct ?? 15, 1)}%</span>
+                          )
+                        ) : <span className="text-slate-500">Excluded</span>}
+                      </td>
                       <td className="py-1.5 px-3 text-right border-r border-slate-200">
                         {isHabitable ? (
                           <PlainDecimalInput
+                            ariaLabel={`${fl.floor_name} unit count`}
                             integerOnly
                             decimals={0}
                             disabled={!canEdit}
@@ -1320,6 +1379,7 @@ export default function AreaStatementForm({
                 </td>
                 <td className="py-2 px-3 text-right border-r border-slate-200 text-emerald-900">{formatArea(areaMetrics.totalProposedPlineSqm, unitDisplay, 2)}</td>
                 <td className="py-2 px-3 text-right border-r border-slate-200">{formatArea(areaMetrics.totalLobbyAreaSqm, unitDisplay, 2)}</td>
+                <td className="py-2 px-3 text-center border-r border-slate-200 font-sans text-[10px]">Global setting</td>
                 <td className="py-2 px-3 text-right border-r border-slate-200">{areaMetrics.totalUnitsCount ?? 0}</td>
                 <td
                   className="py-2 px-3 text-right"
@@ -1340,7 +1400,7 @@ export default function AreaStatementForm({
                 <td className="py-1.5 px-3 text-right font-mono border-r border-slate-200">
                   Floors: {formatArea(areaMetrics.floorSumPlineExactSqm ?? areaMetrics.totalProposedPlineSqm, unitDisplay, 4)}
                 </td>
-                <td colSpan={2} className={`py-1.5 px-3 text-right font-semibold ${areaMetrics.isFloorSumWithinRoundingTolerance ? 'text-emerald-800' : 'text-rose-800'}`}>
+                <td colSpan={3} className={`py-1.5 px-3 text-right font-semibold ${areaMetrics.isFloorSumWithinRoundingTolerance ? 'text-emerald-800' : 'text-rose-800'}`}>
                   Δ {formatArea(areaMetrics.targetVsFloorSumDiffSqm ?? 0, unitDisplay, 4)} · {areaMetrics.isFloorSumWithinRoundingTolerance ? 'Reconciled (≤ 0.05 m²)' : 'Discrepancy (> 0.05 m²)'}
                 </td>
               </tr>
@@ -1351,7 +1411,7 @@ export default function AreaStatementForm({
                 <td className="py-1.5 px-3 text-right font-mono font-bold text-emerald-900 border-r border-slate-200">
                   {formatArea(areaMetrics.totalBuiltupForSaleSqm, unitDisplay, 3)}
                 </td>
-                <td colSpan={3} className="py-1.5 px-3 text-slate-600">
+                <td colSpan={4} className="py-1.5 px-3 text-slate-600">
                   Col 6 TOTAL shows <strong className="text-slate-800">Weighted Average Area / Unit</strong> (Total Saleable ÷ Total Units)
                 </td>
               </tr>
@@ -1369,7 +1429,7 @@ export default function AreaStatementForm({
                     </span>
                   )}
                 </td>
-                <td colSpan={3} className="py-1.5 px-3 font-semibold text-slate-700">
+                <td colSpan={4} className="py-1.5 px-3 font-semibold text-slate-700">
                   Margin Required (Building Height H / 5, excl. Basement &amp; Terrace):{' '}
                   <span className="font-mono font-bold text-slate-900">{formatNum(areaMetrics.marginHBy5Meters, 2)} m</span>
                 </td>
