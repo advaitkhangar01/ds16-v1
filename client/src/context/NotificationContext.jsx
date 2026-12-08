@@ -26,7 +26,9 @@ export function NotificationProvider({ children }) {
       const audio = new Audio('data:audio/wav;base64,UklGRl9vAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU...='); // Short silent fallback or standard beep
       audio.volume = 0.3;
       audio.play().catch(() => {}); // Ignore browser autoplay restriction
-    } catch (_) {}
+    } catch (_) {
+      // Audio playback is an optional enhancement and may be unavailable.
+    }
   }, []);
 
   // 1. Fetch Lightweight Unread Counter
@@ -191,6 +193,8 @@ export function NotificationProvider({ children }) {
   );
 }
 
+// This hook shares the context module intentionally; it is not a component export.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useNotifications() {
   return useContext(NotificationContext);
 }

@@ -1,18 +1,31 @@
 // server/tests/phase5ValidationAndAggregates.test.js
 const request = require('supertest');
 const app = require('../index');
-const jwt = require('jsonwebtoken');
+const pool = require('../db');
+const { signToken } = require('../middleware/auth');
 
 describe('Phase 5: Server-side Aggregates and Log-only Zod Request Validation', () => {
   let adminToken;
+  let testAdminId;
 
-  beforeAll(() => {
-    // Generate valid test JWT token for admin
-    adminToken = jwt.sign(
-      { userId: 1, role: 'admin' },
-      process.env.JWT_SECRET || 'DS16_jwt_super_secret_change_this_in_production_2024',
-      { expiresIn: '1h' }
+  beforeAll(async () => {
+    const username = `phase5_test_admin_${process.pid}_${Date.now()}`;
+    const { rows } = await pool.query(
+      `INSERT INTO users (name, role, department, username, password_hash)
+       VALUES ('Phase 5 Test Admin', 'admin', 'Management', $1, 'test_hash')
+       RETURNING id`,
+      [username]
     );
+    testAdminId = rows[0].id;
+    adminToken = signToken(testAdminId);
+  });
+
+  afterAll(async () => {
+    delete process.env.ENFORCE_REQUEST_VALIDATION;
+    if (testAdminId) {
+      await pool.query('DELETE FROM users WHERE id = $1', [testAdminId]);
+    }
+    await pool.end();
   });
 
   describe('1. Server-side Aggregates on Invoices & Transactions', () => {
@@ -45,7 +58,7 @@ describe('Phase 5: Server-side Aggregates and Log-only Zod Request Validation', 
 
   describe('2. Log-only Zod Validation Middleware Behavior', () => {
     it('Allows requests through in log-only mode without throwing 400 for unexpected schema shape', async () => {
-      delete process.env.ENFORCE_REQUEST_VALIDATION;
+      process.env.ENFORCE_REQUEST_VALIDATION = 'false';
 
       const res = await request(app)
         .post('/api/tasks')

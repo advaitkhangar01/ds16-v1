@@ -1,0 +1,41 @@
+{
+  "classifications": {
+    "nmc": { "label": "NMC Plot Development" },
+    "nmrda": { "label": "NMRDA Plot Development" },
+    "gunthewari": { "label": "Gunthewari Plot Development" }
+  },
+  "roadWidthCategories": [
+    { "value": "below_9", "label": "Below 9 m", "minInclusive": null, "maxExclusive": 9 },
+    { "value": "9_12", "label": "9–12 m", "minInclusive": 9, "maxExclusive": 12 },
+    { "value": "12_15", "label": "12–15 m", "minInclusive": 12, "maxExclusive": 15 },
+    { "value": "15_24", "label": "15–24 m", "minInclusive": 15, "maxExclusive": 24 },
+    { "value": "24_30", "label": "24–30 m", "minInclusive": 24, "maxExclusive": 30 },
+    { "value": "30_plus", "label": "30 m and above", "minInclusive": 30, "maxExclusive": null }
+  ],
+  "table": {
+    "nmc": {
+      "below_9": { "basicFsi": 1.1, "premiumFsi": null, "totalTdr": 0, "regularTdr": 0, "slumTdr": 0 },
+      "9_12": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 0.4, "regularTdr": 0.2, "slumTdr": 0.2 },
+      "12_15": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 0.65, "regularTdr": 0.325, "slumTdr": 0.325 },
+      "15_24": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 0.9, "regularTdr": 0.45, "slumTdr": 0.45 },
+      "24_30": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 1.15, "regularTdr": 0.575, "slumTdr": 0.575 },
+      "30_plus": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 1.4, "regularTdr": 0.7, "slumTdr": 0.7 }
+    },
+    "nmrda": {
+      "below_9": { "basicFsi": 1.1, "premiumFsi": null, "totalTdr": 0, "regularTdr": 0, "slumTdr": 0 },
+      "9_12": { "basicFsi": 1.1, "premiumFsi": 0.3, "totalTdr": 0.3, "regularTdr": 0.15, "slumTdr": 0.15 },
+      "12_15": { "basicFsi": 1.1, "premiumFsi": 0.3, "totalTdr": 0.6, "regularTdr": 0.3, "slumTdr": 0.3 },
+      "15_24": { "basicFsi": 1.1, "premiumFsi": 0.3, "totalTdr": 0.7, "regularTdr": 0.35, "slumTdr": 0.35 },
+      "24_30": { "basicFsi": 1.1, "premiumFsi": 0.3, "totalTdr": 0.9, "regularTdr": 0.45, "slumTdr": 0.45 },
+      "30_plus": { "basicFsi": 1.1, "premiumFsi": 0.3, "totalTdr": 1.1, "regularTdr": 0.55, "slumTdr": 0.55 }
+    },
+    "gunthewari": {
+      "below_9": { "basicFsi": 1.1, "premiumFsi": null, "totalTdr": 0, "regularTdr": 0, "slumTdr": 0 },
+      "9_12": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 0.2, "regularTdr": 0.1, "slumTdr": 0.1 },
+      "12_15": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 0.325, "regularTdr": 0.1625, "slumTdr": 0.1625 },
+      "15_24": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 0.45, "regularTdr": 0.225, "slumTdr": 0.225 },
+      "24_30": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 0.575, "regularTdr": 0.2875, "slumTdr": 0.2875 },
+      "30_plus": { "basicFsi": 1.1, "premiumFsi": 0.5, "totalTdr": 0.7, "regularTdr": 0.35, "slumTdr": 0.35 }
+    }
+  }
+}

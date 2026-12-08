@@ -138,8 +138,8 @@ async function reconcileBuildingFloors(client, projectId, userId, config) {
     const roundedPlot = Math.round(defaultPlot * 100) / 100;
     const { rows: [newStmt] } = await client.query(
       `INSERT INTO project_area_statements
-        (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, total_tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, road_width_m, created_by)
-       VALUES ($1, $2, $2, $2, 0, 0, 1.6, 1.1, 0.5, 0.65, NULL, NULL, 'Residential', NULL, NULL, false, null, $3)
+        (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, total_tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, plot_classification, road_width_category, road_width_m, created_by)
+       VALUES ($1, $2, $2, $2, 0, 0, 1.6, 1.1, 0, 0, 0, NULL, 'Residential', 0, 0, false, 'nmc', 'below_9', null, $3)
        RETURNING *`,
       [projectId, roundedPlot, userId]
     );

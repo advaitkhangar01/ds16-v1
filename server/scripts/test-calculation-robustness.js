@@ -19,8 +19,7 @@ const {
   validateAreaStatementInputs,
   calculateParkingRequirements,
   calculateAreaMetrics,
-  calculateFinancialMetrics,
-  evaluateRedevelopmentPlots
+  calculateFinancialMetrics
 } = require('../services/feasibilityEngine');
 const { generateStandardFloorHierarchy } = require('../services/buildingHierarchyService');
 const { buildFeasibilityReportModel } = require('../services/feasibilityReportModel');
@@ -569,33 +568,6 @@ async function runAll() {
   }
 
   // =========================================================================
-  // MODULE K: MULTI-PLOT FINANCIAL STATEMENT
-  // =========================================================================
-  {
-    const fm = { costOfConstructionD: 1000000, costOfTdrB: 200000, totalStatutoryDemandA: 300000, rentCostF: 50000 };
-    const plots = [
-      { id: 1, project_id: 1, plot_identifier: 'P1', source_mode: 'parent_project', liaisoning_cost: 500000, expected_profit_salable: 1000000 },
-      { id: 2, project_id: 1, plot_identifier: 'P2', source_mode: 'unattributed', liaisoning_cost: 0, expected_profit_salable: 2500000 },
-      { id: 3, project_id: 1, plot_identifier: 'P3', source_mode: 'unattributed', liaisoning_cost: null, expected_profit_salable: null },
-      { id: 4, project_id: 1, plot_identifier: 'P4', source_mode: 'unattributed', liaisoning_cost: 90000, expected_profit_salable: 500000 }
-    ];
-    const redev = evaluateRedevelopmentPlots(plots, fm, {});
-    recordScenario({
-      id: 'K-01', module: 'K. Multi-Plot', title: '4 plots: Combined Profit = SUM(Expected Profit) = 4,000,000; Liaisoning NULL vs 0 vs positive preserved',
-      sourceFile: 'server/services/feasibilityEngine.js', fnName: 'evaluateRedevelopmentPlots',
-      inputs: { plotCount: 4 },
-      expected: true,
-      actual: (
-        redev.totalProfitAllPlots === 4000000 &&
-        redev.plots[0].liaisoning_cost.status === 'manual' &&
-        redev.plots[1].liaisoning_cost.status === 'explicit_zero' &&
-        redev.plots[2].liaisoning_cost.status === 'unconfigured' &&
-        redev.plots[2].liaisoning_cost.amount === null
-      )
-    });
-  }
-
-  // =========================================================================
   // PHASE D: INPUT INTEGRITY & BOUNDARY MATRIX
   // =========================================================================
   {
@@ -683,11 +655,6 @@ async function runAll() {
     const base = getBaselineFixture();
     const am = calculateAreaMetrics(base.statement, base.floors);
     const fm = calculateFinancialMetrics(base.financial, base.statutoryItems, base.salableUnits, am);
-    const redev = evaluateRedevelopmentPlots([
-      { id: 1, project_id: 1, plot_identifier: 'PLOT NO. 01', source_mode: 'unattributed', liaisoning_cost: 925000, expected_profit_salable: 124019192 },
-      { id: 2, project_id: 1, plot_identifier: 'PLOT NO. 02', source_mode: 'unattributed', liaisoning_cost: 925000, expected_profit_salable: 27748561 }
-    ], fm, {});
-
     const reportModel = buildFeasibilityReportModel({
       project: { id: 1, name: 'Akshay Gulhane Robustness Fixture', area_sq_ft: String(base.statement.plot_area_sqm * SQM_TO_SQFT) },
       statement: base.statement,
@@ -696,9 +663,7 @@ async function runAll() {
       statutoryCharges: fm.evaluatedStatutoryCharges,
       salableUnits: fm.evaluatedSalableUnits,
       areaMetrics: am,
-      financialMetrics: fm,
-      redevelopmentPlots: redev.plots,
-      redevelopmentSummary: redev
+      financialMetrics: fm
     });
 
     const excelBuf = await generateFeasibilityExcelBuffer({
@@ -709,9 +674,7 @@ async function runAll() {
       statutoryCharges: fm.evaluatedStatutoryCharges,
       salableUnits: fm.evaluatedSalableUnits,
       areaMetrics: am,
-      financialMetrics: fm,
-      redevelopmentPlots: redev.plots,
-      redevelopmentSummary: redev
+      financialMetrics: fm
     });
 
     const wbOut = new ExcelJS.Workbook();
@@ -725,9 +688,7 @@ async function runAll() {
       statutoryCharges: fm.evaluatedStatutoryCharges,
       salableUnits: fm.evaluatedSalableUnits,
       areaMetrics: am,
-      financialMetrics: fm,
-      redevelopmentPlots: redev.plots,
-      redevelopmentSummary: redev
+      financialMetrics: fm
     });
 
     recordScenario({

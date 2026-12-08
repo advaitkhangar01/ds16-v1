@@ -4,8 +4,8 @@
 
 const SQM_TO_SQFT = 10.7639104167;
 const AREA_BALANCE_ROUNDING_TOLERANCE_SQM = 0.05;
-const ENGINE_VERSION = 'ds16-engine-2.2.0';
-const BUSINESS_RULE_VERSION = 'ds16-rules-2026.3';
+const ENGINE_VERSION = 'ds16-engine-3.0.0';
+const BUSINESS_RULE_VERSION = 'ds16-rules-2026.4';
 
 const DEFAULT_LOBBY_AREA_PCT = 15.0;
 const DEFAULT_ESTIMATED_COST_A_RATE = 15000.00;
@@ -20,6 +20,47 @@ const DEFAULT_ADDITIONAL_EXPENSES = {
   advocate_fees: null,
   extra_stamp_duty: null
 };
+const PLOT_CLASSIFICATION_MASTER = require('../../shared/plotClassificationMaster.json');
+
+const CLASSIFICATION_CODES = Object.keys(PLOT_CLASSIFICATION_MASTER.classifications);
+const ROAD_WIDTH_CATEGORIES = PLOT_CLASSIFICATION_MASTER.roadWidthCategories;
+const DEFAULT_CLASSIFICATION = 'nmc';
+const DEFAULT_ROAD_WIDTH_CATEGORY = 'below_9';
+
+function normalizePlotClassification(statement = {}) {
+  const current = statement.plot_classification;
+  if (CLASSIFICATION_CODES.includes(current)) return current;
+  return statement.is_gunthewari === true ? 'gunthewari' : DEFAULT_CLASSIFICATION;
+}
+
+function normalizeRoadWidthCategory(statement = {}) {
+  if (ROAD_WIDTH_CATEGORIES.some((band) => band.value === statement.road_width_category)) {
+    return statement.road_width_category;
+  }
+  const width = parseOptNum(statement.road_width_m);
+  if (width === null || width < 9) return DEFAULT_ROAD_WIDTH_CATEGORY;
+  if (width < 12) return '9_12';
+  if (width < 15) return '12_15';
+  if (width < 24) return '15_24';
+  if (width < 30) return '24_30';
+  return '30_plus';
+}
+
+function getPlotClassificationFactors(classification, roadWidthCategory) {
+  const selectedClassification = CLASSIFICATION_CODES.includes(classification)
+    ? classification
+    : DEFAULT_CLASSIFICATION;
+  const selectedBand = ROAD_WIDTH_CATEGORIES.some((band) => band.value === roadWidthCategory)
+    ? roadWidthCategory
+    : DEFAULT_ROAD_WIDTH_CATEGORY;
+  return {
+    classification: selectedClassification,
+    classificationLabel: PLOT_CLASSIFICATION_MASTER.classifications[selectedClassification].label,
+    roadWidthCategory: selectedBand,
+    roadWidthCategoryLabel: ROAD_WIDTH_CATEGORIES.find((band) => band.value === selectedBand).label,
+    ...PLOT_CLASSIFICATION_MASTER.table[selectedClassification][selectedBand]
+  };
+}
 
 function getConfigVersion(profileName = 'UDCPR_2020_NMC_STANDARD') {
   const key = REGULATORY_PROFILES[profileName] ? profileName : 'UDCPR_2020_NMC_STANDARD';
@@ -34,15 +75,6 @@ const REGULATORY_PROFILES = {
     version: '2020.1',
     authority: 'NMC',
     jurisdiction: 'Nagpur',
-    basicFsi: 1.10,
-    paidFsiMax: 0.50,
-    tdrTiers: {
-      9: { regular: 0.20, slum: 0.20, gunthewari: 0.20 },
-      12: { regular: 0.325, slum: 0.325, gunthewari: 0.325 },
-      15: { regular: 0.40, slum: 0.40, gunthewari: 0.40 },
-      18: { regular: 0.45, slum: 0.45, gunthewari: 0.45 },
-      24: { regular: 0.55, slum: 0.55, gunthewari: 0.55 }
-    },
     ancillaryPct: {
       residential: 0.60,
       commercial: 0.80
@@ -52,15 +84,6 @@ const REGULATORY_PROFILES = {
     version: '2025.1',
     authority: 'NMC',
     jurisdiction: 'Nagpur',
-    basicFsi: 1.10,
-    paidFsiMax: 0.50,
-    tdrTiers: {
-      9: { regular: 0.20, slum: 0.20, gunthewari: 0.20 },
-      12: { regular: 0.325, slum: 0.325, gunthewari: 0.325 },
-      15: { regular: 0.40, slum: 0.40, gunthewari: 0.40 },
-      18: { regular: 0.45, slum: 0.45, gunthewari: 0.45 },
-      24: { regular: 0.55, slum: 0.55, gunthewari: 0.55 }
-    },
     ancillaryPct: {
       residential: 0.60,
       commercial: 0.80
@@ -69,25 +92,18 @@ const REGULATORY_PROFILES = {
 };
 
 /**
- * Total TDR Factor matrix for Regular Development plots strictly determined by Road Width.
- * Split 50% Regular TDR + 50% Slum TDR by default.
- * Gunthewari plots use Slum TDR only (FR-08: Regular TDR = 0).
+ * Legacy compatibility maps projected from the shared classification master.
+ * New calculations resolve directly from that master for every classification.
  */
-const ROAD_WIDTH_TOTAL_TDR_MAP = {
-  9: 0.40,
-  12: 0.65,
-  15: 0.80,
-  18: 0.90,
-  24: 1.10
-};
-
-const ROAD_WIDTH_TDR_MAP = {
-  9: { regular: 0.20, slum: 0.20, gunthewari: 0.20, gunthewari_regular: 0.10, gunthewari_slum: 0.10 },
-  12: { regular: 0.325, slum: 0.325, gunthewari: 0.325, gunthewari_regular: 0.1625, gunthewari_slum: 0.1625 },
-  15: { regular: 0.40, slum: 0.40, gunthewari: 0.40, gunthewari_regular: 0.20, gunthewari_slum: 0.20 },
-  18: { regular: 0.45, slum: 0.45, gunthewari: 0.45, gunthewari_regular: 0.225, gunthewari_slum: 0.225 },
-  24: { regular: 0.55, slum: 0.55, gunthewari: 0.55, gunthewari_regular: 0.275, gunthewari_slum: 0.275 }
-};
+// Compatibility projections only; calculation and validation read the shared master table.
+const ROAD_WIDTH_TOTAL_TDR_MAP = Object.fromEntries(ROAD_WIDTH_CATEGORIES.map((band) => [
+  band.value,
+  PLOT_CLASSIFICATION_MASTER.table.nmc[band.value].totalTdr
+]));
+const ROAD_WIDTH_TDR_MAP = Object.fromEntries(ROAD_WIDTH_CATEGORIES.map((band) => [
+  band.value,
+  PLOT_CLASSIFICATION_MASTER.table.nmc[band.value]
+]));
 
 /**
  * Safely parses numeric inputs while preserving explicit 0 and 0.0 values.
@@ -186,95 +202,26 @@ function deriveTdrSplit(totalTdrFactor, requestedRegularTdr = null) {
   };
 }
 
-/**
- * Resolve underlying Road-Width TDR split vs Plot-Classification Eligibility:
- * - Total TDR is strictly derived from ROAD_WIDTH_TOTAL_TDR_MAP when road_width_m is set.
- * - Underlying Regular + Slum TDR split defaults to 50/50 and is NOT destroyed when Gunthewari changes.
- * - Regular plot eligibility: Eligible Regular = regularTdrFactor, Eligible Slum = slumTdrFactor, Eligible Total = Total TDR.
- * - Gunthewari plot eligibility: Eligible Regular = 0 (locked), Eligible Slum = Total TDR × 50%, Eligible Total = Eligible Slum only.
- */
+/** Resolve all classification/road-width factors from the shared approved master table. */
 function resolvePermissibleTdr(statement = {}) {
-  const isGunthewari = Boolean(statement.is_gunthewari);
-  const roadWidth = parseOptNum(statement.road_width_m);
-  const explicitTotal = parseOptNum(statement.total_tdr_factor);
-  const legacyTdr = parseOptNum(statement.tdr_factor);
-  let explicitReg = parseOptNum(statement.regular_tdr_factor);
-  let explicitSlum = parseOptNum(statement.slum_tdr_factor);
-  const hasExplicitRegOverrideFlag = statement.is_regular_tdr_overridden === true;
-
-  const roadTotal = (roadWidth !== null && ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth] !== undefined)
-    ? ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth]
-    : null;
-
-  // Treat legacy schema-default (0, 0) or un-overridden 9m (0.40, 0.00) legacy defect as unset so 50/50 split applies cleanly
-  if (
-    !hasExplicitRegOverrideFlag &&
-    ((explicitReg === 0 && (explicitSlum === null || explicitSlum === 0)) ||
-     (roadWidth === 9 && explicitReg === 0.40 && (explicitSlum === null || explicitSlum === 0))) &&
-    (roadTotal !== null || (legacyTdr !== null && legacyTdr > 0))
-  ) {
-    explicitReg = null;
-    explicitSlum = null;
-  }
-
-  let baseTotal = 0.65;
-  if (roadTotal !== null) {
-    baseTotal = roadTotal;
-  } else if (explicitTotal !== null) {
-    baseTotal = explicitTotal;
-  } else if (explicitReg !== null && explicitSlum !== null && (explicitReg > 0 || explicitSlum > 0 || legacyTdr === 0)) {
-    baseTotal = roundTo(explicitReg + explicitSlum, 4);
-  } else if (legacyTdr !== null) {
-    baseTotal = legacyTdr;
-  }
-
-  // On Gunthewari, legacy records sometimes saved regular_tdr_factor=0; preserve 50/50 underlying split unless overridden
-  let effectiveReqRegForSplit = explicitReg;
-  if (isGunthewari && !hasExplicitRegOverrideFlag && effectiveReqRegForSplit === 0) {
-    effectiveReqRegForSplit = null;
-  }
-  const split = deriveTdrSplit(baseTotal, effectiveReqRegForSplit);
-
-  if (isGunthewari) {
-    const totalGunth = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
-      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari
-      : roundTo(split.totalTdrFactor * 0.5, 4);
-    const eligibleReg = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
-      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari_regular
-      : roundTo(totalGunth * 0.5, 4);
-    const eligibleSlum = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
-      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari_slum
-      : roundTo(totalGunth - eligibleReg, 4);
-
-    return {
-      isGunthewari: true,
-      roadWidth,
-      totalTdrFactor: split.totalTdrFactor,
-      regularTdrFactor: split.regularTdrFactor,
-      slumTdrFactor: split.slumTdrFactor,
-      defaultRegularTdrFactor: split.defaultRegularTdrFactor,
-      defaultSlumTdrFactor: split.defaultSlumTdrFactor,
-      isRegularTdrOverridden: split.isRegularTdrOverridden,
-      eligibleRegularTdrFactor: eligibleReg,
-      eligibleSlumTdrFactor: eligibleSlum,
-      eligibleTdrFactor: roundTo(eligibleReg + eligibleSlum, 4),
-      suggestedRoadTdrFactor: roundTo(eligibleReg + eligibleSlum, 4)
-    };
-  }
-
+  const classification = normalizePlotClassification(statement);
+  const roadWidthCategory = normalizeRoadWidthCategory(statement);
+  const factors = getPlotClassificationFactors(classification, roadWidthCategory);
+  const isGunthewari = classification === 'gunthewari';
   return {
-    isGunthewari: false,
-    roadWidth,
-    totalTdrFactor: split.totalTdrFactor,
-    regularTdrFactor: split.regularTdrFactor,
-    slumTdrFactor: split.slumTdrFactor,
-    defaultRegularTdrFactor: split.defaultRegularTdrFactor,
-    defaultSlumTdrFactor: split.defaultSlumTdrFactor,
-    isRegularTdrOverridden: split.isRegularTdrOverridden,
-    eligibleRegularTdrFactor: split.regularTdrFactor,
-    eligibleSlumTdrFactor: split.slumTdrFactor,
-    eligibleTdrFactor: split.totalTdrFactor,
-    suggestedRoadTdrFactor: roadTotal !== null ? roadTotal : 0
+    ...factors,
+    isGunthewari,
+    roadWidth: parseOptNum(statement.road_width_m),
+    isRegularTdrOverridden: false,
+    defaultRegularTdrFactor: factors.regularTdr,
+    defaultSlumTdrFactor: factors.slumTdr,
+    eligibleRegularTdrFactor: factors.regularTdr,
+    eligibleSlumTdrFactor: factors.slumTdr,
+    eligibleTdrFactor: factors.totalTdr,
+    totalTdrFactor: factors.totalTdr,
+    regularTdrFactor: factors.regularTdr,
+    slumTdrFactor: factors.slumTdr,
+    suggestedRoadTdrFactor: factors.totalTdr
   };
 }
 
@@ -355,6 +302,30 @@ function isParkingOnlyFloor(floor = {}) {
  */
 function validateAreaStatementInputs(statement = {}, floors = [], options = {}) {
   const { skipMixedAllocValidation = false } = options;
+  const numericFields = [
+    ['plot_area_sqm', 'Area Of Plot'],
+    ['dp_deductions_sqm', 'Deductions For Proposed D.P.'],
+    ['basic_fsi_factor', 'Basic FSI factor'],
+    ['paid_fsi_factor', 'Premium FSI factor'],
+    ['proposed_paid_fsi_factor', 'Proposed Premium FSI factor'],
+    ['proposed_regular_tdr_factor', 'Proposed Regular TDR factor'],
+    ['proposed_slum_tdr_factor', 'Proposed Slum TDR factor'],
+    ['primary_fsi_residential_pct', 'Residential Primary FSI allocation (%)'],
+    ['primary_fsi_commercial_pct', 'Commercial Primary FSI allocation (%)'],
+    ['road_width_m', 'Road width'],
+    ['proposed_residential_ancillary_sqm', 'Proposed Residential Ancillary Area'],
+    ['proposed_commercial_ancillary_sqm', 'Proposed Commercial Ancillary Area'],
+    ['lobby_area_pct', 'Lobby Area Percentage']
+  ];
+  for (const [key, label] of numericFields) {
+    const raw = statement[key];
+    if (raw !== undefined && raw !== null && raw !== '') {
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed)) {
+        return { valid: false, error: `${label} must be a valid finite number.` };
+      }
+    }
+  }
   const plotArea = parseOptNum(statement.plot_area_sqm);
   const dpDed = parseOptNum(statement.dp_deductions_sqm);
   const basicFsi = parseOptNum(statement.basic_fsi_factor);
@@ -365,7 +336,14 @@ function validateAreaStatementInputs(statement = {}, floors = [], options = {}) 
   const primaryResPct = parseOptNum(statement.primary_fsi_residential_pct);
   const primaryCommPct = parseOptNum(statement.primary_fsi_commercial_pct);
   const roadWidth = parseOptNum(statement.road_width_m);
-  const isGunthewari = Boolean(statement.is_gunthewari);
+  const classificationInput = statement.plot_classification;
+  if (classificationInput !== undefined && !CLASSIFICATION_CODES.includes(classificationInput)) {
+    return { valid: false, error: 'Invalid plot classification. Choose NMC, NMRDA, or Gunthewari Plot Development.' };
+  }
+  const roadCategoryInput = statement.road_width_category;
+  if (roadCategoryInput !== undefined && !ROAD_WIDTH_CATEGORIES.some((band) => band.value === roadCategoryInput)) {
+    return { valid: false, error: 'Invalid road-width category.' };
+  }
 
   if (plotArea !== null && plotArea < 0) {
     return { valid: false, error: 'Area Of Plot cannot be negative.' };
@@ -382,17 +360,18 @@ function validateAreaStatementInputs(statement = {}, floors = [], options = {}) 
     };
   }
 
-  if (statement.road_width_m !== undefined && statement.road_width_m !== null && statement.road_width_m !== '') {
-    if (roadWidth === null || ![9, 12, 15, 18, 24].includes(roadWidth)) {
-      return { valid: false, error: 'Invalid road width. Supported road widths are strictly 9m, 12m, 15m, 18m, or 24m.' };
-    }
+  if (statement.road_width_category !== undefined && !ROAD_WIDTH_CATEGORIES.some((band) => band.value === statement.road_width_category)) {
+    return { valid: false, error: 'Invalid road-width category.' };
+  }
+  if (roadWidth !== null && roadWidth < 0) {
+    return { valid: false, error: 'Road width cannot be negative.' };
   }
 
   if (basicFsi !== null && basicFsi < 0) {
     return { valid: false, error: 'Basic FSI factor cannot be negative.' };
   }
   if (paidFsi !== null && paidFsi < 0) {
-    return { valid: false, error: 'Paid FSI factor cannot be negative.' };
+    return { valid: false, error: 'Premium FSI factor cannot be negative.' };
   }
   if (primaryResPct !== null && (primaryResPct < 0 || primaryResPct > 100)) {
     return { valid: false, error: 'Residential Primary FSI allocation (%) must be between 0 and 100.' };
@@ -429,113 +408,33 @@ function validateAreaStatementInputs(statement = {}, floors = [], options = {}) 
     }
   }
 
-  const paidLimit = paidFsi ?? 0.5;
+  const masterFactors = resolvePermissibleTdr(statement);
+  const paidLimit = masterFactors.premiumFsi ?? 0;
   if (propPaidFsi !== null) {
     if (propPaidFsi < 0) {
-      return { valid: false, error: 'Proposed Paid FSI factor cannot be negative.' };
+      return { valid: false, error: 'Proposed Premium FSI factor cannot be negative.' };
     }
     if (propPaidFsi > paidLimit + 0.0001) {
-      return { valid: false, error: `Proposed Paid FSI factor (${propPaidFsi}) cannot exceed maximum eligible Paid FSI (${paidLimit}).` };
+      return { valid: false, error: `Proposed Premium FSI factor (${propPaidFsi}) cannot exceed the ${masterFactors.premiumFsi === null ? 'not-applicable' : 'eligible'} factor (${paidLimit}) for ${masterFactors.classificationLabel}, ${masterFactors.roadWidthCategoryLabel}.` };
     }
   }
 
-  const reqReg = parseOptNum(statement.regular_tdr_factor);
-  const reqSlum = parseOptNum(statement.slum_tdr_factor);
-  const reqTotal = parseOptNum(statement.total_tdr_factor);
-
-  if (isGunthewari) {
-    const maxGunthTotal = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
-      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari
-      : (reqTotal !== null ? roundTo(reqTotal * 0.5, 4) : 0);
-    const maxGunthReg = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
-      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari_regular
-      : roundTo(maxGunthTotal * 0.5, 4);
-    const maxGunthSlum = roadWidth !== null && ROAD_WIDTH_TDR_MAP[roadWidth]
-      ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari_slum
-      : roundTo(maxGunthTotal - maxGunthReg, 4);
-    const roadTotal = roadWidth !== null ? ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth] : null;
-
-    if (roadTotal !== null && reqTotal !== null && Math.abs(reqTotal - roadTotal) > 0.0001 && Math.abs(reqTotal - maxGunthTotal) > 0.0001) {
-      return {
-        valid: false,
-        error: `Total TDR for ${roadWidth}m road is strictly road-width derived (${roadTotal}; Gunthewari eligible TDR = ${maxGunthTotal}).`
-      };
-    }
-    if (propRegTdr !== null) {
-      if (propRegTdr < 0) {
-        return { valid: false, error: 'Proposed Regular TDR factor cannot be negative.' };
-      }
-      if (propRegTdr > maxGunthReg + 0.0001) {
-        return { valid: false, error: `Proposed Regular TDR (${propRegTdr}) cannot exceed Gunthewari Regular TDR eligibility (${maxGunthReg}).` };
-      }
-    }
-    if (propSlumTdr !== null) {
-      if (propSlumTdr < 0) {
-        return { valid: false, error: 'Proposed Slum TDR factor cannot be negative.' };
-      }
-      if (propSlumTdr > maxGunthSlum + 0.0001) {
-        return { valid: false, error: `Proposed Slum TDR (${propSlumTdr}) cannot exceed Gunthewari Slum TDR eligibility (${maxGunthSlum}).` };
-      }
-    }
-    const effPropReg = propRegTdr !== null ? propRegTdr : 0;
-    const effPropSlum = propSlumTdr !== null ? propSlumTdr : 0;
-    if (effPropReg + effPropSlum > maxGunthTotal + 0.0001) {
-      return {
-        valid: false,
-        error: `Proposed Regular + Slum TDR (${roundTo(effPropReg + effPropSlum, 4)}) cannot exceed Gunthewari Eligible TDR (${maxGunthTotal}).`
-      };
-    }
-  } else {
-    // Regular plot TDR validation
-    const baseTotal = roadWidth !== null && ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth] !== undefined
-      ? ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth]
-      : (reqTotal ?? parseOptNum(statement.tdr_factor) ?? 0.65);
-
-    if (roadWidth !== null && reqTotal !== null && Math.abs(reqTotal - baseTotal) > 0.0001) {
-      return {
-        valid: false,
-        error: `Total TDR is strictly road-width derived (${baseTotal} for ${roadWidth}m road); unrestricted Total TDR override is not permitted.`
-      };
-    }
-
-    const effectiveReqReg = (
-      statement.is_regular_tdr_overridden !== true &&
-      reqReg === 0 &&
-      (reqSlum === null || reqSlum === 0)
-    ) ? null : reqReg;
-
-    const split = deriveTdrSplit(baseTotal, effectiveReqReg);
-    if (!split.isSplitValid) {
-      return { valid: false, error: split.validationError };
-    }
-
-    if (roadWidth !== null && reqSlum !== null && !(reqReg === 0 && reqSlum === 0) && Math.abs(reqSlum - split.slumTdrFactor) > 0.0001) {
-      return {
-        valid: false,
-        error: `Slum TDR (${split.slumTdrFactor}) is automatically derived as the remaining balance (Total ${baseTotal} − Regular ${split.regularTdrFactor}); independent Slum TDR overrides are not permitted.`
-      };
-    }
-
-    if (propRegTdr !== null) {
-      if (propRegTdr < 0) {
-        return { valid: false, error: 'Proposed Regular TDR factor cannot be negative.' };
-      }
-      if (propRegTdr > split.regularTdrFactor + 0.0001) {
-        return { valid: false, error: `Proposed Regular TDR (${propRegTdr}) cannot exceed Permissible Regular TDR (${split.regularTdrFactor}).` };
-      }
-    }
-    if (propSlumTdr !== null) {
-      if (propSlumTdr < 0) {
-        return { valid: false, error: 'Proposed Slum TDR factor cannot be negative.' };
-      }
-      if (propSlumTdr > split.slumTdrFactor + 0.0001) {
-        return { valid: false, error: `Proposed Slum TDR (${propSlumTdr}) cannot exceed Permissible Slum TDR (${split.slumTdrFactor}).` };
-      }
-    }
-    const combinedPropTdr = (propRegTdr || 0) + (propSlumTdr || 0);
-    if (combinedPropTdr > baseTotal + 0.0001) {
-      return { valid: false, error: `Combined Proposed TDR (${roundTo(combinedPropTdr, 4)}) cannot exceed Total Eligible TDR (${baseTotal}).` };
-    }
+  const matrix = resolvePermissibleTdr(statement);
+  const proposedPremium = propPaidFsi ?? 0;
+  const proposedRegular = propRegTdr ?? 0;
+  const proposedSlum = propSlumTdr ?? 0;
+  const premiumLimit = matrix.premiumFsi ?? 0;
+  if (proposedPremium > premiumLimit + 0.0000001) {
+    return { valid: false, error: `Proposed Premium FSI (${proposedPremium}) cannot exceed the ${matrix.premiumFsi === null ? 'not-applicable' : 'eligible'} factor (${premiumLimit}) for ${matrix.classificationLabel}, ${matrix.roadWidthCategoryLabel}.` };
+  }
+  if (proposedRegular < 0 || proposedRegular > matrix.regularTdr + 0.0000001) {
+    return { valid: false, error: `Proposed Regular TDR (${proposedRegular}) must be between 0 and ${matrix.regularTdr} for ${matrix.classificationLabel}, ${matrix.roadWidthCategoryLabel}.` };
+  }
+  if (proposedSlum < 0 || proposedSlum > matrix.slumTdr + 0.0000001) {
+    return { valid: false, error: `Proposed Slum TDR (${proposedSlum}) must be between 0 and ${matrix.slumTdr} for ${matrix.classificationLabel}, ${matrix.roadWidthCategoryLabel}.` };
+  }
+  if (proposedRegular + proposedSlum > matrix.totalTdr + 0.0000001) {
+    return { valid: false, error: `Combined proposed TDR (${roundTo(proposedRegular + proposedSlum, 4)}) cannot exceed ${matrix.totalTdr} for ${matrix.classificationLabel}, ${matrix.roadWidthCategoryLabel}.` };
   }
 
   // Validate independent Proposed Residential & Commercial Ancillary Areas (against permissible potential)
@@ -549,10 +448,8 @@ function validateAreaStatementInputs(statement = {}, floors = [], options = {}) 
   }
   if (propResAnc !== null || propCommAnc !== null) {
     const plotable = roundTo(effectivePlot - effectiveDp, 4);
-    const bFsi = basicFsi ?? 1.1;
-    const pFsi = paidFsi ?? 0.5;
     const tdrPerm = resolvePermissibleTdr(statement);
-    const permTotalBuiltup = plotable * (bFsi + pFsi + tdrPerm.eligibleTdrFactor);
+    const permTotalBuiltup = plotable * (tdrPerm.basicFsi + (tdrPerm.premiumFsi ?? 0) + tdrPerm.totalTdr);
     const resAncPct = parseNum(statement.ancillary_residential_pct, 0.60);
     const commAncPct = parseNum(statement.ancillary_commercial_pct, 0.80);
 
@@ -810,10 +707,17 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   const plotableAreaSqm = roundTo(plotAreaSqm - dpDeductionsSqm, 4);
 
   // 2. Permissible FSI & TDR Factors (FR-03, FR-04, FR-06, FR-07, FR-08)
-  const basicFsiFactor = parseNum(statement.basic_fsi_factor, 1.1);
-  const paidFsiFactor = parseNum(statement.paid_fsi_factor, 0.5);
   const tdrPermissible = resolvePermissibleTdr(statement);
+  const basicFsiFactor = tdrPermissible.basicFsi;
+  const premiumFsiFactor = tdrPermissible.premiumFsi;
+  const paidFsiFactor = premiumFsiFactor ?? 0;
   const {
+    classification,
+    classificationLabel,
+    roadWidthCategory,
+    roadWidthCategoryLabel,
+    basicFsi,
+    premiumFsi,
     isGunthewari,
     roadWidth,
     totalTdrFactor,
@@ -946,8 +850,8 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   const permissibleTotalAncillarySqm = roundTo(permissibleCommercialAncillarySqm + permissibleResidentialAncillarySqm, 2);
   const permissiblePlineTotalSqm = roundTo(permissibleTotalBuiltupSqm + permissibleTotalAncillarySqm, 2);
 
-  // 6. Auto-Suggested vs Architect-Edited Proposed Paid FSI & TDR Consumption (FR-05, FR-09)
-  // Never automatically consume 100% of permissible Paid FSI or TDR: default suggestion = 0 unless P-Line demand exceeds Basic FSI.
+  // 6. Auto-Suggested vs Architect-Edited Proposed Premium FSI & TDR Consumption (FR-05, FR-09)
+  // Never automatically consume 100% of permissible Premium FSI or TDR: default suggestion = 0 unless P-Line demand exceeds Basic FSI.
   const isProposedPlineOverridden = Boolean(statement.is_proposed_pline_overridden);
   const totalProposedPlineOverrideSqm = parseOptNum(statement.total_proposed_pline_override_sqm);
 
@@ -998,7 +902,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   }
   const suggestedTdrFactor = roundTo(suggestedRegularTdrFactor + suggestedSlumTdrFactor, 4);
 
-  // Apply explicit architect edits to Proposed Paid FSI & TDR consumption (no silent clamping)
+  // Apply explicit architect edits to Proposed Premium FSI & TDR consumption (no silent clamping)
   const rawProposedPaidFactor = parseOptNum(statement.proposed_paid_fsi_factor);
   const effectiveProposedPaidFsiFactor = rawProposedPaidFactor !== null
     ? roundTo(rawProposedPaidFactor, 4)
@@ -1031,10 +935,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   ) {
     // Legacy compatibility (e.g. sample proposed_tdr_factor = 0.545 vs 0.65)
     const legacyFactor = roundTo(legacyProposedTdr, 4);
-    if (isGunthewari) {
-      effectiveProposedRegularTdrFactor = 0;
-      effectiveProposedSlumTdrFactor = legacyFactor;
-    } else if (eligibleTdrFactor > 0) {
+    if (eligibleTdrFactor > 0) {
       effectiveProposedRegularTdrFactor = roundTo(legacyFactor * (eligibleRegularTdrFactor / eligibleTdrFactor), 4);
       effectiveProposedSlumTdrFactor = roundTo(legacyFactor - effectiveProposedRegularTdrFactor, 4);
     }
@@ -1438,6 +1339,10 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     primaryFsiCommercialPct,
     isPrimaryFsiSplitExplicit,
 
+    classification,
+    classificationLabel,
+    roadWidthCategory,
+    roadWidthCategoryLabel,
     isGunthewari,
     roadWidth,
     suggestedRoadTdrFactor,
@@ -1466,6 +1371,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
 
     // Permissible Column (FR-03, FR-04, FR-08, FR-11, Section 4.3 Eligibility)
     basicFsiFactor,
+    premiumFsiFactor: premiumFsi,
     paidFsiFactor,
     permissiblePaidFsiFactor: paidFsiFactor,
     permissibleFsiSqm,
@@ -2099,126 +2005,20 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
   };
 }
 
-/**
- * Evaluate persistent multi-plot Financial Statement of Redevelopment entries.
- * - Strictly delegates cost components to authoritative financialMetrics (no duplicate engine).
- * - Never duplicates parent-project costs across multiple plots (only source_mode === 'parent_project'
- *   reads parentFinancialMetrics; 'linked_project' reads its own independent linked project's metrics;
- *   'unattributed' marks calculated costs explicitly as unattributed).
- * - Preserves manual expected_profit_salable (null = unconfigured, 0 = explicit zero, >0 = manual).
- */
-function evaluateRedevelopmentPlots(redevRows = [], parentFinancialMetrics = {}, linkedMetricsByProjectId = {}) {
-  const activeRows = (Array.isArray(redevRows) ? redevRows : []).filter((r) => r && r.is_active !== false);
-
-  const plots = activeRows.map((row, idx) => {
-    const sourceMode = row.source_mode || 'unattributed';
-    const linkedProjectId = row.linked_project_id ? Number(row.linked_project_id) : null;
-
-    let fm = null;
-    let sourceLabel = 'Unattributed (No plot-level feasibility linked)';
-    if (sourceMode === 'parent_project') {
-      fm = parentFinancialMetrics || {};
-      sourceLabel = 'This Project (Parent Feasibility)';
-    } else if (sourceMode === 'linked_project' && linkedProjectId && linkedMetricsByProjectId[linkedProjectId]) {
-      fm = linkedMetricsByProjectId[linkedProjectId];
-      sourceLabel = row.linked_project_name
-        ? `Linked Project: ${row.linked_project_name}`
-        : `Linked Project #${linkedProjectId}`;
-    }
-
-    const manualProfit = parseOptNum(row.expected_profit_salable);
-    const expectedProfit = manualProfit !== null ? Math.max(0, roundTo(manualProfit, 2)) : null;
-    const expectedProfitStatus = expectedProfit === null
-      ? 'unconfigured'
-      : (expectedProfit === 0 ? 'explicit_zero' : 'manual');
-
-    const unattr = (note) => ({ amount: null, status: 'unattributed', source: note });
-
-    const costOfConstruction = fm
-      ? {
-          amount: roundTo(fm.costOfConstructionD || 0, 2),
-          status: 'calculated',
-          source: 'Project Development Costs — Section D (Cost of Construction)'
-        }
-      : unattr('No plot-level construction cost basis linked');
-
-    const costOfTdr = fm
-      ? {
-          amount: roundTo(fm.costOfTdrB || 0, 2),
-          status: 'calculated',
-          source: 'Section B — Cost of TDR (Acquisition Cost, not TDR Loading Charges)'
-        }
-      : unattr('No plot-level TDR acquisition basis linked');
-
-    const sanctioningCost = fm
-      ? {
-          amount: roundTo(fm.totalStatutoryDemandA || 0, 2),
-          status: 'calculated',
-          source: 'Section A — Statutory Charges & NMC Demand (Total A)'
-        }
-      : unattr('No plot-level statutory demand basis linked');
-
-    const manualLiaisoning = parseOptNum(row.liaisoning_cost);
-    const liaisoningVal = manualLiaisoning !== null ? Math.max(0, roundTo(manualLiaisoning, 2)) : null;
-    const liaisoningCost = liaisoningVal === null
-      ? {
-          amount: null,
-          status: 'unconfigured',
-          source: 'Manual per-plot input (Not Entered)'
-        }
-      : {
-          amount: liaisoningVal,
-          status: liaisoningVal === 0 ? 'explicit_zero' : 'manual',
-          source: liaisoningVal === 0 ? 'Manual per-plot input (Explicit Zero)' : 'Manual per-plot input'
-        };
-
-    const rentToBeGiven = fm
-      ? {
-          amount: roundTo(fm.rentCostF || 0, 2),
-          status: 'calculated',
-          source: 'Section F — Rent (Eligible Tenements × Monthly Rent × Months)'
-        }
-      : unattr('No plot-level rent obligation linked');
-
-    return {
-      id: row.id ?? null,
-      project_id: row.project_id ?? null,
-      plot_identifier: row.plot_identifier || `PLOT NO. ${String(idx + 1).padStart(2, '0')}`,
-      source_mode: sourceMode,
-      source_label: sourceLabel,
-      linked_project_id: linkedProjectId,
-      linked_project_name: row.linked_project_name || null,
-      order_index: row.order_index ?? idx,
-      engine_version: row.engine_version || ENGINE_VERSION,
-      business_rule_version: row.business_rule_version || BUSINESS_RULE_VERSION,
-      cost_of_construction: costOfConstruction,
-      cost_of_tdr: costOfTdr,
-      sanctioning_cost: sanctioningCost,
-      liaisoning_cost: liaisoningCost,
-      rent_to_be_given: rentToBeGiven,
-      expected_profit_salable: expectedProfit,
-      expected_profit_status: expectedProfitStatus
-    };
-  });
-
-  const totalProfitAllPlots = roundTo(
-    plots.reduce((sum, p) => sum + (p.expected_profit_salable !== null ? p.expected_profit_salable : 0), 0),
-    2
-  );
-
-  return {
-    plots,
-    plotCount: plots.length,
-    configuredProfitCount: plots.filter((p) => p.expected_profit_salable !== null).length,
-    totalProfitAllPlots
-  };
-}
 
 module.exports = {
   SQM_TO_SQFT,
   AREA_BALANCE_ROUNDING_TOLERANCE_SQM,
   ENGINE_VERSION,
   BUSINESS_RULE_VERSION,
+  PLOT_CLASSIFICATION_MASTER,
+  CLASSIFICATION_CODES,
+  ROAD_WIDTH_CATEGORIES,
+  DEFAULT_CLASSIFICATION,
+  DEFAULT_ROAD_WIDTH_CATEGORY,
+  normalizePlotClassification,
+  normalizeRoadWidthCategory,
+  getPlotClassificationFactors,
   getConfigVersion,
   ROAD_WIDTH_TDR_MAP,
   ROAD_WIDTH_TOTAL_TDR_MAP,
@@ -2241,5 +2041,4 @@ module.exports = {
   calculateParkingRequirements,
   calculateAreaMetrics,
   calculateFinancialMetrics,
-  evaluateRedevelopmentPlots
 };

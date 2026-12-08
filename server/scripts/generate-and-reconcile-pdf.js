@@ -10,8 +10,7 @@ const ExcelJS = require('exceljs');
 const {
   SQM_TO_SQFT,
   calculateAreaMetrics,
-  calculateFinancialMetrics,
-  evaluateRedevelopmentPlots
+  calculateFinancialMetrics
 } = require('../services/feasibilityEngine');
 const { generateFeasibilityPdfBuffer } = require('../services/feasibilityExportService');
 
@@ -60,7 +59,6 @@ async function main() {
 
   const wsBasic = wb.getWorksheet('AREA BASIC (SQ M)');
   const wsFin = wb.getWorksheet('FINANCIAL VIABILITY');
-  const wsSociety = wb.getWorksheet('Financial Statement for Society');
 
   // Exact Akshay Gulhane project & inputs from workbook
   const plotAreaSqm = numVal(wsBasic, 'E7'); // 532.2743
@@ -167,24 +165,7 @@ async function main() {
 
   const areaMetrics = calculateAreaMetrics(statement, floors);
   const financialMetrics = calculateFinancialMetrics(financial, statutoryItems, salableUnits, areaMetrics);
-  const redevSummary = evaluateRedevelopmentPlots([
-    {
-      id: 1,
-      project_id: 0,
-      plot_identifier: 'PLOT NO. 01',
-      source_mode: 'unattributed',
-      liaisoning_cost: numVal(wsSociety, 'D10'),
-      expected_profit_salable: numVal(wsSociety, 'D12')
-    },
-    {
-      id: 2,
-      project_id: 0,
-      plot_identifier: 'PLOT NO. 02',
-      source_mode: 'unattributed',
-      liaisoning_cost: numVal(wsSociety, 'D19'),
-      expected_profit_salable: numVal(wsSociety, 'D21')
-    }
-  ], financialMetrics, {});
+
 
   const pdfBuffer = await generateFeasibilityPdfBuffer({
     project,
@@ -194,9 +175,7 @@ async function main() {
     statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
     salableUnits: financialMetrics.evaluatedSalableUnits,
     areaMetrics,
-    financialMetrics,
-    redevelopmentPlots: redevSummary.plots,
-    redevelopmentSummary: redevSummary
+    financialMetrics
   });
 
   fs.mkdirSync(REPORT_DIR, { recursive: true });
@@ -253,9 +232,7 @@ print(json.dumps({"pageCount": len(doc), "pages": pages}))
     { sheet: 'FINANCIAL VIABILITY', cell: 'J45', label: 'Total Project Cost', excelVal: numVal(wsFin, 'J45'), ds16Val: financialMetrics.totalProjectCost, patterns: [fmt2(financialMetrics.totalProjectCost)], unit: 'INR', tol: 1, explainedNote: 'Explained cascade from J27 and J40.' },
     { sheet: 'FINANCIAL VIABILITY', cell: 'I59', label: 'Total Receipts', excelVal: numVal(wsFin, 'I59'), ds16Val: financialMetrics.totalReceipts, patterns: [fmt2(financialMetrics.totalReceipts)], unit: 'INR', tol: 1000 },
     { sheet: 'FINANCIAL VIABILITY', cell: 'D70', label: 'Net Profit', excelVal: numVal(wsFin, 'D70'), ds16Val: financialMetrics.netProfit, patterns: [fmt2(financialMetrics.netProfit)], unit: 'INR', tol: 1, explainedNote: 'Explained cascade from Total Receipts - Total Project Cost.' },
-    { sheet: 'Financial Statement for Society', cell: 'D10', label: 'Plot 01 Liaisoning Cost', excelVal: numVal(wsSociety, 'D10'), ds16Val: redevSummary.plots[0].liaisoning_cost.amount, patterns: [fmt2(redevSummary.plots[0].liaisoning_cost.amount)], unit: 'INR', tol: 0.01 },
-    { sheet: 'Financial Statement for Society', cell: 'D19', label: 'Plot 02 Liaisoning Cost', excelVal: numVal(wsSociety, 'D19'), ds16Val: redevSummary.plots[1].liaisoning_cost.amount, patterns: [fmt2(redevSummary.plots[1].liaisoning_cost.amount)], unit: 'INR', tol: 0.01 },
-    { sheet: 'Financial Statement for Society', cell: 'D24', label: 'Combined Profit (Plot 01 & 02)', excelVal: numVal(wsSociety, 'D24'), ds16Val: redevSummary.totalProfitAllPlots, patterns: [fmt2(redevSummary.totalProfitAllPlots)], unit: 'INR', tol: 0.01 }
+
   ];
 
   const results = checks.map((c) => {

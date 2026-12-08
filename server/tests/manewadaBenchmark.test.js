@@ -12,12 +12,9 @@ describe('Manewada Commercial + Residential Benchmark Feasibility Suite', () => 
     plot_area_sqm: 1101.140,
     dp_deductions_sqm: 0,
     existing_builtup_area_sqm: 0,
-    basic_fsi_factor: 1.10,
-    paid_fsi_factor: 0.50,
-    total_tdr_factor: 1.15,
-    regular_tdr_factor: 1.15,
-    slum_tdr_factor: 0,
-    road_width_m: null,
+    plot_classification: 'nmc',
+    road_width_category: '24_30',
+    road_width_m: 24,
     building_use: 'Mixed Use',
     dividing_factor: 1.6,
     is_proposed_pline_overridden: true,
@@ -61,8 +58,10 @@ describe('Manewada Commercial + Residential Benchmark Feasibility Suite', () => 
     expect(area.permissibleFsiSqm).toBeCloseTo(1211.254, 2);
     // Paid FSI: 1,101.140 * 0.50 = 550.570 sqm
     expect(area.permissiblePaidFsiSqm).toBeCloseTo(550.570, 2);
-    // Regular TDR: 1,101.140 * 1.15 = 1,266.311 sqm
-    expect(area.permissibleRegularTdrSqm).toBeCloseTo(1266.311, 2);
+    // Total TDR: 1,101.140 * 1.15 = 1,266.311 sqm (50/50 Regular & Slum = 633.1555 each)
+    expect(area.permissibleTdrSqm).toBeCloseTo(1266.311, 2);
+    expect(area.permissibleRegularTdrSqm).toBeCloseTo(633.1555, 2);
+    expect(area.permissibleSlumTdrSqm).toBeCloseTo(633.1555, 2);
     // Primary Total Builtup FSI: 1,211.254 + 550.570 + 1,266.311 = 3,028.135 sqm
     expect(area.permissibleTotalBuiltupSqm).toBeCloseTo(3028.135, 2);
   });

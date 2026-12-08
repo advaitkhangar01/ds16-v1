@@ -224,16 +224,16 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
   // -------------------------------------------------------------
   describe('2. TDR Road-Width Matrix, 50/50 Split & Gunthewari Eligibility', () => {
     const roadWidthMatrix = [
-      { road: 9, total: 0.40, regular: 0.20, slum: 0.20, gunthSlum: 0.20 },
-      { road: 12, total: 0.65, regular: 0.325, slum: 0.325, gunthSlum: 0.325 },
-      { road: 15, total: 0.80, regular: 0.40, slum: 0.40, gunthSlum: 0.40 },
-      { road: 18, total: 0.90, regular: 0.45, slum: 0.45, gunthSlum: 0.45 },
-      { road: 24, total: 1.10, regular: 0.55, slum: 0.55, gunthSlum: 0.55 }
+      { road: 9, total: 0.40, regular: 0.20, slum: 0.20, gunthTotal: 0.20, gunthReg: 0.10, gunthSlum: 0.10 },
+      { road: 12, total: 0.65, regular: 0.325, slum: 0.325, gunthTotal: 0.325, gunthReg: 0.1625, gunthSlum: 0.1625 },
+      { road: 15, total: 0.90, regular: 0.45, slum: 0.45, gunthTotal: 0.45, gunthReg: 0.225, gunthSlum: 0.225 },
+      { road: 18, total: 0.90, regular: 0.45, slum: 0.45, gunthTotal: 0.45, gunthReg: 0.225, gunthSlum: 0.225 },
+      { road: 24, total: 1.15, regular: 0.575, slum: 0.575, gunthTotal: 0.575, gunthReg: 0.2875, gunthSlum: 0.2875 }
     ];
 
     test.each(roadWidthMatrix)(
       'Road $road m yields Total $total, Regular $regular, Slum $slum (50/50 split)',
-      ({ road, total, regular, slum, gunthSlum }) => {
+      ({ road, total, regular, slum, gunthTotal, gunthReg, gunthSlum }) => {
         const m = calculateAreaMetrics({
           plot_area_sqm: 1000,
           road_width_m: road
@@ -246,72 +246,64 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
         expect(m.eligibleSlumTdrFactor).toBe(slum);
         expect(m.eligibleTdrFactor).toBe(total);
 
-        // Gunthewari plot verification
+        // Gunthewari plot verification (50% of NMC, split 50/50 Regular & Slum)
         const mGunth = calculateAreaMetrics({
           plot_area_sqm: 1000,
           road_width_m: road,
           is_gunthewari: true
         }, []);
 
-        // Preserves underlying road split
-        expect(mGunth.totalTdrFactor).toBe(total);
-        expect(mGunth.regularTdrFactor).toBe(regular);
-        expect(mGunth.slumTdrFactor).toBe(slum);
-        // Gunthewari eligibility = 50% of Road Total TDR split equally into 25% Regular + 25% Slum
-        const halfGunth = Math.round((gunthSlum * 0.5) * 10000) / 10000;
-        const remGunth = Math.round((gunthSlum - halfGunth) * 10000) / 10000;
-        expect(mGunth.eligibleRegularTdrFactor).toBe(halfGunth);
-        expect(mGunth.eligibleSlumTdrFactor).toBe(remGunth);
-        expect(mGunth.eligibleTdrFactor).toBe(gunthSlum);
+        expect(mGunth.totalTdrFactor).toBe(gunthTotal);
+        expect(mGunth.regularTdrFactor).toBe(gunthReg);
+        expect(mGunth.slumTdrFactor).toBe(gunthSlum);
+        expect(mGunth.eligibleRegularTdrFactor).toBe(gunthReg);
+        expect(mGunth.eligibleSlumTdrFactor).toBe(gunthSlum);
+        expect(mGunth.eligibleTdrFactor).toBe(gunthTotal);
       }
     );
 
-    test('Regular TDR override updates Slum TDR as calculated remaining balance', () => {
-      // 12m road total = 0.65. Custom regular = 0.40 -> Slum = 0.25
+    test('Proposed Regular/Slum TDR edits are preserved independently up to master-table eligibility', () => {
       const m = calculateAreaMetrics({
         plot_area_sqm: 1000,
         road_width_m: 12,
-        regular_tdr_factor: 0.40,
-        is_regular_tdr_overridden: true
+        proposed_regular_tdr_factor: 0.25,
+        proposed_slum_tdr_factor: 0.15
       }, []);
 
-      expect(m.regularTdrFactor).toBe(0.40);
-      expect(m.slumTdrFactor).toBe(0.25);
-      expect(m.eligibleRegularTdrFactor).toBe(0.40);
-      expect(m.eligibleSlumTdrFactor).toBe(0.25);
+      expect(m.regularTdrFactor).toBe(0.325);
+      expect(m.slumTdrFactor).toBe(0.325);
+      expect(m.effectiveProposedRegularTdrFactor).toBe(0.25);
+      expect(m.effectiveProposedSlumTdrFactor).toBe(0.15);
     });
 
-    test('Rejects invalid TDR inputs: Regular > Total, negative Regular, unrestricted Slum override', () => {
-      // Regular > Total
+    test('Rejects invalid TDR inputs: proposed > eligible, negative Regular, negative Slum', () => {
+      // Proposed Regular > Eligible Regular
       const v1 = validateAreaStatementInputs({
         road_width_m: 12,
-        regular_tdr_factor: 0.70,
-        is_regular_tdr_overridden: true
+        proposed_regular_tdr_factor: 0.40
       });
       expect(v1.valid).toBe(false);
-      expect(v1.error).toMatch(/cannot exceed Total TDR/i);
+      expect(v1.error).toMatch(/Proposed Regular TDR/i);
 
       // Negative Regular
       const v2 = validateAreaStatementInputs({
         road_width_m: 12,
-        regular_tdr_factor: -0.10,
-        is_regular_tdr_overridden: true
+        proposed_regular_tdr_factor: -0.10
       });
       expect(v2.valid).toBe(false);
-      expect(v2.error).toMatch(/cannot be negative/i);
+      expect(v2.error).toMatch(/Proposed Regular TDR/i);
 
-      // Unrestricted Slum override
+      // Proposed Slum > Eligible Slum
       const v3 = validateAreaStatementInputs({
         road_width_m: 12,
-        regular_tdr_factor: 0.325,
-        slum_tdr_factor: 0.50
+        proposed_slum_tdr_factor: 0.50
       });
       expect(v3.valid).toBe(false);
-      expect(v3.error).toMatch(/automatically derived as the remaining balance/i);
+      expect(v3.error).toMatch(/Proposed Slum TDR/i);
     });
 
-    test('Classification toggling preserves underlying road split and revalidates proposed consumption', () => {
-      // 1. Regular plot with 0.30 regular proposed
+    test('Classification toggling updates eligible TDR and validates proposed consumption', () => {
+      // 1. NMC 12-15m plot with 0.30 regular proposed
       const mReg = calculateAreaMetrics({
         plot_area_sqm: 1000,
         road_width_m: 12,
@@ -322,7 +314,7 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
       expect(mReg.effectiveProposedRegularTdrFactor).toBe(0.30);
       expect(mReg.effectiveProposedSlumTdrFactor).toBe(0.20);
 
-      // 2. Switching to Gunthewari invalidates proposed Regular > 0
+      // 2. Switching to Gunthewari invalidates proposed Regular > 0.1625
       const vGunth = validateAreaStatementInputs({
         plot_area_sqm: 1000,
         road_width_m: 12,
@@ -331,19 +323,19 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
         proposed_slum_tdr_factor: 0.20
       });
       expect(vGunth.valid).toBe(false);
-      expect(vGunth.error).toMatch(/cannot exceed Gunthewari Regular TDR eligibility/i);
+      expect(vGunth.error).toMatch(/Proposed Regular TDR/i);
 
-      // 3. Gunthewari with 0.16 regular and 0.16 slum passes cleanly
+      // 3. Gunthewari accepts 50/50 proposed consumption (0.1625 + 0.1625)
       const mGunth = calculateAreaMetrics({
         plot_area_sqm: 1000,
         road_width_m: 12,
         is_gunthewari: true,
-        proposed_regular_tdr_factor: 0.16,
-        proposed_slum_tdr_factor: 0.16
+        proposed_regular_tdr_factor: 0.1625,
+        proposed_slum_tdr_factor: 0.1625
       }, []);
-      expect(mGunth.effectiveProposedRegularTdrFactor).toBe(0.16);
-      expect(mGunth.effectiveProposedSlumTdrFactor).toBe(0.16);
-      expect(mGunth.regularTdrFactor).toBe(0.325); // Underlying road split preserved!
+      expect(mGunth.effectiveProposedRegularTdrFactor).toBe(0.1625);
+      expect(mGunth.effectiveProposedSlumTdrFactor).toBe(0.1625);
+      expect(mGunth.regularTdrFactor).toBe(0.1625);
     });
   });
 
@@ -366,8 +358,8 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
       const m = calculateAreaMetrics({
         plot_area_sqm: 1000,
         dp_deductions_sqm: 0,
-        basic_fsi_factor: 1.1,
-        paid_fsi_factor: 0.5
+        plot_classification: 'nmc',
+        road_width_category: '12_15'
       }, []);
 
       expect(m.permissiblePaidFsiSqm).toBe(500);
@@ -382,8 +374,8 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
       // Valid override
       const m = calculateAreaMetrics({
         plot_area_sqm: 1000,
-        basic_fsi_factor: 1.1,
-        paid_fsi_factor: 0.5,
+        plot_classification: 'nmc',
+        road_width_category: '12_15',
         proposed_paid_fsi_factor: 0.35
       }, []);
       expect(m.effectiveProposedPaidFsiFactor).toBe(0.35);
@@ -393,11 +385,12 @@ describe('Final Calculation Logic Correction & Verification Suite (Section 12)',
       // Rejects proposed > max permissible
       const v = validateAreaStatementInputs({
         plot_area_sqm: 1000,
-        paid_fsi_factor: 0.5,
+        plot_classification: 'nmc',
+        road_width_category: '12_15',
         proposed_paid_fsi_factor: 0.55
       });
       expect(v.valid).toBe(false);
-      expect(v.error).toMatch(/cannot exceed maximum eligible Paid FSI/i);
+      expect(v.error).toMatch(/cannot exceed the eligible factor/i);
 
       // Rejects negative proposed
       const vNeg = validateAreaStatementInputs({

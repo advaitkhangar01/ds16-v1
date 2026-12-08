@@ -9,12 +9,13 @@ const {
 } = require('../services/feasibilityEngine');
 
 describe('Master Rebuild — TDR 50/50 Split & Remainder Logic (Section 4)', () => {
-  test('ROAD_WIDTH_TOTAL_TDR_MAP contains all prescribed regulatory road widths', () => {
-    expect(ROAD_WIDTH_TOTAL_TDR_MAP[9]).toBe(0.40);
-    expect(ROAD_WIDTH_TOTAL_TDR_MAP[12]).toBe(0.65);
-    expect(ROAD_WIDTH_TOTAL_TDR_MAP[15]).toBe(0.80);
-    expect(ROAD_WIDTH_TOTAL_TDR_MAP[18]).toBe(0.90);
-    expect(ROAD_WIDTH_TOTAL_TDR_MAP[24]).toBe(1.10);
+  test('ROAD_WIDTH_TOTAL_TDR_MAP contains all prescribed regulatory road-width bands', () => {
+    expect(ROAD_WIDTH_TOTAL_TDR_MAP.below_9).toBe(0);
+    expect(ROAD_WIDTH_TOTAL_TDR_MAP['9_12']).toBe(0.40);
+    expect(ROAD_WIDTH_TOTAL_TDR_MAP['12_15']).toBe(0.65);
+    expect(ROAD_WIDTH_TOTAL_TDR_MAP['15_24']).toBe(0.90);
+    expect(ROAD_WIDTH_TOTAL_TDR_MAP['24_30']).toBe(1.15);
+    expect(ROAD_WIDTH_TOTAL_TDR_MAP['30_plus']).toBe(1.40);
   });
 
   test('Default 50/50 split across all road widths', () => {
@@ -107,30 +108,26 @@ describe('Master Rebuild — TDR 50/50 Split & Remainder Logic (Section 4)', () 
     expect(metrics.permissibleSlumTdrSqm).toBeCloseTo(325.00, 2);
   });
 
-  test('calculateAreaMetrics respects Regular TDR override and derives Slum TDR remainder', () => {
+  test('calculateAreaMetrics resolves 50/50 eligible TDR from master table and respects proposed Regular/Slum TDR edits', () => {
     const statement = {
       plot_area_sqm: 1000.00,
       dp_deductions_sqm: 0,
-      road_width_m: 12,
-      basic_fsi_factor: 1.10,
-      paid_fsi_factor: 0.50,
-      regular_tdr_factor: 0.45, // Override from default 0.325
-      is_regular_tdr_overridden: true,
-      proposed_regular_tdr_factor: 0.45,
+      plot_classification: 'nmc',
+      road_width_category: '12_15',
+      proposed_regular_tdr_factor: 0.30,
       proposed_slum_tdr_factor: 0.20
     };
 
     const metrics = calculateAreaMetrics(statement, []);
     expect(metrics.totalTdrFactor).toBe(0.65);
-    expect(metrics.regularTdrFactor).toBe(0.45);
-    expect(metrics.slumTdrFactor).toBe(0.20); // 0.65 - 0.45
-    expect(metrics.isRegularTdrOverridden).toBe(true);
+    expect(metrics.regularTdrFactor).toBe(0.325);
+    expect(metrics.slumTdrFactor).toBe(0.325);
 
-    expect(metrics.permissibleRegularTdrSqm).toBeCloseTo(450.00, 2);
-    expect(metrics.permissibleSlumTdrSqm).toBeCloseTo(200.00, 2);
-    expect(metrics.regularTdrSqm).toBeCloseTo(450.00, 2);
+    expect(metrics.permissibleRegularTdrSqm).toBeCloseTo(325.00, 2);
+    expect(metrics.permissibleSlumTdrSqm).toBeCloseTo(325.00, 2);
+    expect(metrics.regularTdrSqm).toBeCloseTo(300.00, 2);
     expect(metrics.slumTdrSqm).toBeCloseTo(200.00, 2);
-    expect(metrics.regularTdrSqm + metrics.slumTdrSqm).toBeCloseTo(650.00, 2);
+    expect(metrics.regularTdrSqm + metrics.slumTdrSqm).toBeCloseTo(500.00, 2);
   });
 });
 

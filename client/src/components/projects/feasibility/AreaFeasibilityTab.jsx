@@ -19,7 +19,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../../api/client';
 import ModalPortal from '../../ui/ModalPortal';
-import { ROAD_WIDTH_TOTAL_TDR_MAP, ROAD_WIDTH_TDR_MAP, isParkingOnlyFloor } from '../../../utils/feasibilityCalculations';
+import { PLOT_CLASSIFICATION_MASTER, isParkingOnlyFloor } from '../../../utils/feasibilityCalculations';
 
 import AreaStatementForm from './AreaStatementForm';
 import FinancialViabilityForm from './FinancialViabilityForm';
@@ -41,18 +41,6 @@ function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFlo
     return `Deductions For Proposed D.P. (${dp.toFixed(3)} m²) cannot exceed Area Of Plot (${plot.toFixed(3)} m²). Last valid data retained.`;
   }
 
-  const basic = numOrNull(stmt.basic_fsi_factor);
-  if (basic !== null && basic < 0) return 'Basic FSI cannot be negative.';
-  const paidMax = numOrNull(stmt.paid_fsi_factor) ?? 0.5;
-  if (paidMax < 0) return 'Max Paid FSI cannot be negative.';
-  const propPaid = numOrNull(stmt.proposed_paid_fsi_factor);
-  if (propPaid !== null && propPaid < 0) {
-    return 'Proposed Paid FSI cannot be negative.';
-  }
-  if (propPaid !== null && propPaid > paidMax + 0.0001) {
-    return `Proposed Paid FSI (${propPaid}) cannot exceed Max Paid FSI (${paidMax}). Last valid data retained.`;
-  }
-
   if (!skipMixedAllocCheck && stmt.building_use === 'Mixed Use') {
     const resPct = numOrNull(stmt.primary_fsi_residential_pct);
     const commPct =
@@ -71,64 +59,36 @@ function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFlo
     }
   }
 
-  const isGunth = Boolean(stmt.is_gunthewari);
-  const rw = numOrNull(stmt.road_width_m);
-  const regTdr = numOrNull(stmt.regular_tdr_factor);
-  const propReg = numOrNull(stmt.proposed_regular_tdr_factor);
-  const propSlum = numOrNull(stmt.proposed_slum_tdr_factor);
+  const classification = stmt.plot_classification || (stmt.is_gunthewari ? 'gunthewari' : 'nmc');
+  const roadCategory = stmt.road_width_category || 'below_9';
+  const masterRow = PLOT_CLASSIFICATION_MASTER.table[classification]?.[roadCategory];
+  if (!masterRow) return 'Choose a valid plot classification and road-width category.';
 
-  if (propReg !== null && propReg < 0) return 'Proposed Regular TDR cannot be negative.';
-  if (propSlum !== null && propSlum < 0) return 'Proposed Slum TDR cannot be negative.';
+  const propReg = numOrNull(stmt.proposed_regular_tdr_factor) ?? 0;
+  const propSlum = numOrNull(stmt.proposed_slum_tdr_factor) ?? 0;
+  const propPremium = numOrNull(stmt.proposed_paid_fsi_factor) ?? 0;
+  if (propReg < 0 || propSlum < 0 || propPremium < 0) return 'Proposed FSI/TDR factors cannot be negative.';
+  if (propPremium > (masterRow.premiumFsi ?? 0) + 0.0000001) {
+    return `Proposed Premium FSI cannot exceed ${masterRow.premiumFsi === null ? 'N/A (0)' : masterRow.premiumFsi}.`;
+  }
+  if (propReg > masterRow.regularTdr + 0.0000001) {
+    return `Proposed Regular TDR cannot exceed ${masterRow.regularTdr}.`;
+  }
+  if (propSlum > masterRow.slumTdr + 0.0000001) {
+    return `Proposed Slum TDR cannot exceed ${masterRow.slumTdr}.`;
+  }
+  if (propReg + propSlum > masterRow.totalTdr + 0.0000001) {
+    return `Combined proposed TDR cannot exceed ${masterRow.totalTdr}.`;
+  }
 
   const propResAnc = numOrNull(stmt.proposed_residential_ancillary_sqm);
   const propCommAnc = numOrNull(stmt.proposed_commercial_ancillary_sqm);
   if (propResAnc !== null && propResAnc < 0) return 'Proposed Residential Ancillary Area cannot be negative.';
   if (propCommAnc !== null && propCommAnc < 0) return 'Proposed Commercial Ancillary Area cannot be negative.';
 
-  if (rw !== null && ROAD_WIDTH_TOTAL_TDR_MAP[rw] !== undefined) {
-    const roadTotal = ROAD_WIDTH_TOTAL_TDR_MAP[rw];
-    if (regTdr !== null && (regTdr < 0 || regTdr > roadTotal + 0.0001)) {
-      return `Permissible Regular TDR (${regTdr}) must be between 0 and Total Road TDR (${roadTotal}).`;
-    }
-  }
-
   const lobbyAreaPct = numOrNull(stmt.lobby_area_pct);
   if (lobbyAreaPct !== null && (lobbyAreaPct < 0 || lobbyAreaPct > 100)) {
     return 'Lobby Area Percentage must be between 0% and 100%.';
-  }
-
-  if (isGunth) {
-    const maxGunthTotal = rw !== null && ROAD_WIDTH_TDR_MAP[rw]
-      ? ROAD_WIDTH_TDR_MAP[rw].gunthewari
-      : ((numOrNull(stmt.total_tdr_factor) ?? 0) * 0.5);
-    const maxGunthReg = rw !== null && ROAD_WIDTH_TDR_MAP[rw]
-      ? ROAD_WIDTH_TDR_MAP[rw].gunthewari_regular
-      : Math.round(maxGunthTotal * 0.5 * 10000) / 10000;
-    const maxGunthSlum = rw !== null && ROAD_WIDTH_TDR_MAP[rw]
-      ? ROAD_WIDTH_TDR_MAP[rw].gunthewari_slum
-      : Math.round((maxGunthTotal - maxGunthReg) * 10000) / 10000;
-    if (propReg !== null && propReg > maxGunthReg + 0.0001) {
-      return `Proposed Regular TDR (${propReg}) cannot exceed Gunthewari Regular TDR eligibility (${maxGunthReg}).`;
-    }
-    if (propSlum !== null && propSlum > maxGunthSlum + 0.0001) {
-      return `Proposed Slum TDR (${propSlum}) cannot exceed Gunthewari Slum TDR eligibility (${maxGunthSlum}).`;
-    }
-    if ((propReg ?? 0) + (propSlum ?? 0) > maxGunthTotal + 0.0001) {
-      return `Combined Proposed TDR (${((propReg ?? 0) + (propSlum ?? 0)).toFixed(3)}) cannot exceed Gunthewari Eligible TDR (${maxGunthTotal}).`;
-    }
-  } else if (rw !== null && ROAD_WIDTH_TOTAL_TDR_MAP[rw] !== undefined) {
-    const roadTotal = ROAD_WIDTH_TOTAL_TDR_MAP[rw];
-    const effReg = regTdr !== null ? regTdr : Math.round((roadTotal / 2) * 10000) / 10000;
-    const effSlum = Math.round((roadTotal - effReg) * 10000) / 10000;
-    if (propReg !== null && propReg > effReg + 0.0001) {
-      return `Proposed Regular TDR (${propReg}) cannot exceed Permissible Regular TDR (${effReg}).`;
-    }
-    if (propSlum !== null && propSlum > effSlum + 0.0001) {
-      return `Proposed Slum TDR (${propSlum}) cannot exceed Permissible Slum TDR (${effSlum}).`;
-    }
-    if ((propReg ?? 0) + (propSlum ?? 0) > roadTotal + 0.0001) {
-      return `Combined Proposed TDR (${((propReg ?? 0) + (propSlum ?? 0)).toFixed(3)}) cannot exceed Total Road TDR (${roadTotal}).`;
-    }
   }
 
   if (Array.isArray(candidateFloors)) {
@@ -176,7 +136,6 @@ function validateAreaDraftClient(stmt = {}, candidateFloors = null, evaluatedFlo
 }
 
 function buildAreaStatementPayload(stmt = {}, unitDisplay = 'sq_m') {
-  const hasRoadWidth = stmt.road_width_m !== null && stmt.road_width_m !== undefined && stmt.road_width_m !== '';
   return {
     plot_area_sqm: stmt.plot_area_sqm,
     city_survey_area_sqm: stmt.city_survey_area_sqm,
@@ -185,26 +144,11 @@ function buildAreaStatementPayload(stmt = {}, unitDisplay = 'sq_m') {
     existing_builtup_area_sqm: stmt.existing_builtup_area_sqm,
     margin_meters: stmt.margin_meters,
     dividing_factor: stmt.dividing_factor,
-    basic_fsi_factor: stmt.basic_fsi_factor,
-    paid_fsi_factor: stmt.paid_fsi_factor,
     proposed_paid_fsi_factor: stmt.proposed_paid_fsi_factor,
-    ...(!hasRoadWidth ? {
-      tdr_factor: stmt.tdr_factor,
-      total_tdr_factor: stmt.total_tdr_factor,
-      slum_tdr_factor: stmt.slum_tdr_factor
-    } : {}),
-    ...(stmt.reset_regular_tdr
-      ? { reset_regular_tdr: true }
-      : stmt.is_gunthewari
-        ? {}
-        : {
-            regular_tdr_factor: stmt.regular_tdr_factor,
-            is_regular_tdr_overridden: stmt.is_regular_tdr_overridden
-          }),
     proposed_regular_tdr_factor: stmt.proposed_regular_tdr_factor,
     proposed_slum_tdr_factor: stmt.proposed_slum_tdr_factor,
-    is_gunthewari: stmt.is_gunthewari,
-    road_width_m: stmt.road_width_m,
+    plot_classification: stmt.plot_classification || (stmt.is_gunthewari ? 'gunthewari' : 'nmc'),
+    road_width_category: stmt.road_width_category || 'below_9',
     building_use: stmt.building_use,
     primary_fsi_residential_pct: stmt.primary_fsi_residential_pct,
     primary_fsi_commercial_pct: stmt.primary_fsi_commercial_pct,
@@ -243,9 +187,6 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
   const [salableUnits, setSalableUnits] = useState([]);
   const [areaMetrics, setAreaMetrics] = useState({});
   const [financialMetrics, setFinancialMetrics] = useState({});
-  const [redevelopmentPlots, setRedevelopmentPlots] = useState([]);
-  const [redevelopmentSummary, setRedevelopmentSummary] = useState({});
-  const [availableLinkProjects, setAvailableLinkProjects] = useState([]);
 
   const [unitDisplay, setUnitDisplay] = useState('sq_m');
   const [isDirty, setIsDirty] = useState(false);
@@ -322,14 +263,6 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       setSalableUnits(data.salableUnits || []);
       setAreaMetrics(data.areaMetrics || {});
       setFinancialMetrics(data.financialMetrics || {});
-      setRedevelopmentPlots(data.redevelopmentPlots || []);
-      setRedevelopmentSummary(data.redevelopmentSummary || {});
-      try {
-        const redevRes = await api.get(`/projects/${projectId}/feasibility/redevelopment-plots`);
-        if (isMountedRef.current && redevRes.data) {
-          setAvailableLinkProjects(redevRes.data.availableLinkProjects || []);
-        }
-      } catch (_) {}
       setUnitDisplay(data.statement?.unit_display === 'sq_ft' ? 'sq_ft' : 'sq_m');
       setIsDirty(false);
       setDirtyModules({ area: false, floors: false, financial: false, statutoryIds: new Set() });
@@ -368,8 +301,6 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
       const data = res.data || {};
       if (data.areaMetrics) setAreaMetrics(data.areaMetrics);
       if (data.financialMetrics) setFinancialMetrics(data.financialMetrics);
-      if (data.redevelopmentPlots) setRedevelopmentPlots(data.redevelopmentPlots);
-      if (data.redevelopmentSummary) setRedevelopmentSummary(data.redevelopmentSummary);
       setValidationError(null);
     } catch (err) {
       if (!isMountedRef.current || seq !== previewSeqRef.current) return;
@@ -503,7 +434,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     setValidationError(null);
 
     try {
-      // 1. Area Statement (omit manual total/slum TDR when road_width_m is selected so backend enforces road-width balance)
+      // 1. Area Statement (classification and road-width category resolve factors from the shared master table)
       const stmtPayload = buildAreaStatementPayload(snap.statement, unitDisplay);
       const areaRes = await api.put(`/projects/${projectId}/feasibility/area`, stmtPayload);
       const nextStmtVersion = areaRes.data?.statement?.version;
@@ -815,45 +746,6 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     }
   };
 
-  const handleAddRedevelopmentPlot = async (payload) => {
-    try {
-      const res = await api.post(`/projects/${projectId}/feasibility/redevelopment-plots`, payload);
-      setRedevelopmentPlots(res.data?.redevelopmentPlots || []);
-      setRedevelopmentSummary(res.data?.redevelopmentSummary || {});
-      toast.success('Redevelopment plot added');
-      return true;
-    } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to add redevelopment plot');
-      return false;
-    }
-  };
-
-  const handleUpdateRedevelopmentPlot = async (plotId, payload) => {
-    try {
-      const res = await api.patch(`/projects/${projectId}/feasibility/redevelopment-plots/${plotId}`, payload);
-      setRedevelopmentPlots(res.data?.redevelopmentPlots || []);
-      setRedevelopmentSummary(res.data?.redevelopmentSummary || {});
-      toast.success('Redevelopment plot updated');
-      return true;
-    } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to update redevelopment plot');
-      return false;
-    }
-  };
-
-  const handleDeleteRedevelopmentPlot = async (plotId) => {
-    try {
-      const res = await api.delete(`/projects/${projectId}/feasibility/redevelopment-plots/${plotId}`);
-      setRedevelopmentPlots(res.data?.redevelopmentPlots || []);
-      setRedevelopmentSummary(res.data?.redevelopmentSummary || {});
-      toast.success('Redevelopment plot removed');
-      return true;
-    } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to remove redevelopment plot');
-      return false;
-    }
-  };
-
   // Authoritative Backend Excel / PDF Download
   const handleDownloadExport = async (type) => {
     if (exportLockRef.current) return;
@@ -947,7 +839,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
           <div className="flex items-center gap-1.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">
             <Calculator className="w-3 h-3 text-slate-500" />
-            <span>{areaMetrics.isGunthewari ? 'Gunthewari (50% TDR: 25% Reg + 25% Slum)' : 'Regular Development'}</span>
+            <span>{areaMetrics.classificationLabel || statement.plot_classification || 'NMC Plot Development'}</span>
             <span className="text-slate-300">|</span>
             <span>{statement.building_use || 'Residential'}</span>
             {statement.road_width_m && (
@@ -1076,12 +968,6 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
           onEditSalableUnit={handleEditSalableUnit}
           onDeleteSalableUnit={handleDeleteSalableUnit}
           onSyncSalableUnitsFromFloors={handleSyncSalableUnitsFromFloors}
-          redevelopmentPlots={redevelopmentPlots}
-          redevelopmentSummary={redevelopmentSummary}
-          availableLinkProjects={availableLinkProjects}
-          onAddRedevelopmentPlot={handleAddRedevelopmentPlot}
-          onUpdateRedevelopmentPlot={handleUpdateRedevelopmentPlot}
-          onDeleteRedevelopmentPlot={handleDeleteRedevelopmentPlot}
         />
       )}
 

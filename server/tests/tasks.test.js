@@ -126,9 +126,9 @@ describe('Tasks Subsystem Integration Tests', () => {
 
       await pool.query(`
         INSERT INTO task_participants (task_id, user_id, added_by)
-        VALUES ($1, $2, $3), ($1, $4, $3)
+        VALUES ($1, $2, $3), ($1, $4, $3), ($1, $5, $3)
         ON CONFLICT DO NOTHING
-      `, [testTaskId, employeeUser.id, adminUser.id, adminUser.id]);
+      `, [testTaskId, employeeUser.id, adminUser.id, adminUser.id, otherEmployee.id]);
     });
 
     it('should allow assignee to move task from pending to in_progress and review', async () => {

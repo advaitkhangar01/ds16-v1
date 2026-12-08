@@ -10,8 +10,7 @@ const {
   deriveTdrSplit,
   isParkingOnlyFloor,
   calculateAreaMetrics,
-  calculateFinancialMetrics,
-  evaluateRedevelopmentPlots
+  calculateFinancialMetrics
 } = require('../services/feasibilityEngine');
 const { buildFeasibilityReportModel } = require('../services/feasibilityReportModel');
 const { forAll, randBetween, randInt, pick } = require('./helpers/formulaTestHelper');
@@ -48,10 +47,12 @@ describe('DS16 Formula Robustness, Property-Based Invariants & Edge-Case Validat
     test('Total FSI = Basic + Effective Paid + Effective Consumed TDR; unused capacity is not auto-consumed', () => {
       forAll(202, 100, (rng) => {
         const plotArea = randBetween(rng, 100, 20000, 3);
-        const roadWidth = pick(rng, [9, 12, 15, 18, 24]);
+        const roadWidth = pick(rng, [9, 12, 15, 24, 30]);
         const isGunthewari = rng() > 0.5;
         const propPaid = randBetween(rng, 0, 0.5, 4);
-        const maxTdr = isGunthewari ? ROAD_WIDTH_TDR_MAP[roadWidth].gunthewari : ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth];
+        const band = roadWidth < 12 ? '9_12' : roadWidth < 15 ? '12_15' : roadWidth < 24 ? '15_24' : roadWidth < 30 ? '24_30' : '30_plus';
+        const nmcTotal = ROAD_WIDTH_TOTAL_TDR_MAP[band];
+        const maxTdr = isGunthewari ? nmcTotal * 0.5 : nmcTotal;
         const propReg = randBetween(rng, 0, maxTdr / 2, 4);
         const propSlum = randBetween(rng, 0, maxTdr / 2, 4);
         return { plotArea, roadWidth, isGunthewari, propPaid, propReg, propSlum };
@@ -97,16 +98,23 @@ describe('DS16 Formula Robustness, Property-Based Invariants & Edge-Case Validat
     });
   });
 
-  describe('C. TDR & Gunthewari 50% (25% Reg + 25% Slum) Invariants', () => {
-    test('All 5 approved road widths satisfy Regular and Gunthewari split invariants', () => {
-      for (const rw of [9, 12, 15, 18, 24]) {
+  describe('C. TDR & Gunthewari Master-Table Invariants', () => {
+    test('All 5 >=9m road-width bands satisfy NMC and Gunthewari 50% 50/50 invariants', () => {
+      const bands = [
+        [9, '9_12'],
+        [12, '12_15'],
+        [15, '15_24'],
+        [24, '24_30'],
+        [30, '30_plus']
+      ];
+      for (const [rw, band] of bands) {
         const reg = calculateAreaMetrics({ plot_area_sqm: 1000, road_width_m: rw, is_gunthewari: false }, []);
         const gunth = calculateAreaMetrics({ plot_area_sqm: 1000, road_width_m: rw, is_gunthewari: true }, []);
 
-        expect(reg.eligibleTdrFactor).toBeCloseTo(ROAD_WIDTH_TOTAL_TDR_MAP[rw], 4);
-        expect(gunth.eligibleTdrFactor).toBeCloseTo(ROAD_WIDTH_TOTAL_TDR_MAP[rw] * 0.5, 4);
-        expect(gunth.eligibleRegularTdrFactor).toBeCloseTo(ROAD_WIDTH_TOTAL_TDR_MAP[rw] * 0.25, 4);
-        expect(gunth.eligibleSlumTdrFactor).toBeCloseTo(ROAD_WIDTH_TOTAL_TDR_MAP[rw] * 0.25, 4);
+        expect(reg.eligibleTdrFactor).toBeCloseTo(ROAD_WIDTH_TOTAL_TDR_MAP[band], 4);
+        expect(gunth.eligibleTdrFactor).toBeCloseTo(ROAD_WIDTH_TOTAL_TDR_MAP[band] * 0.5, 4);
+        expect(gunth.eligibleRegularTdrFactor).toBeCloseTo(gunth.eligibleTdrFactor * 0.5, 4);
+        expect(gunth.eligibleSlumTdrFactor).toBeCloseTo(gunth.eligibleTdrFactor * 0.5, 4);
         expect(gunth.eligibleRegularTdrFactor + gunth.eligibleSlumTdrFactor).toBeCloseTo(gunth.eligibleTdrFactor, 4);
       }
     });
@@ -123,11 +131,6 @@ describe('DS16 Formula Robustness, Property-Based Invariants & Edge-Case Validat
         const splitCustom = deriveTdrSplit(total, reqReg);
         expect(splitCustom.isSplitValid).toBe(true);
         expect(splitCustom.regularTdrFactor + splitCustom.slumTdrFactor).toBeCloseTo(splitCustom.totalTdrFactor, 4);
-
-        const gunth = calculateAreaMetrics({ plot_area_sqm: 1000, total_tdr_factor: total, is_gunthewari: true }, []);
-        const expectedHalf = Math.round((total * 0.5 + Number.EPSILON) * 10000) / 10000;
-        expect(gunth.eligibleTdrFactor).toBeCloseTo(expectedHalf, 4);
-        expect(gunth.eligibleRegularTdrFactor + gunth.eligibleSlumTdrFactor).toBeCloseTo(gunth.eligibleTdrFactor, 4);
       });
     });
   });
@@ -347,47 +350,7 @@ describe('DS16 Formula Robustness, Property-Based Invariants & Edge-Case Validat
     });
   });
 
-  describe('I. Multi-Plot Redevelopment & Numerical Precision / Division-by-Zero', () => {
-    test('50 generated multi-plot configurations preserve independent Liaisoning & Profit sums', () => {
-      forAll(808, 50, (rng) => {
-        const n = randInt(rng, 1, 5);
-        return Array.from({ length: n }, (_, i) => ({
-          id: i + 1,
-          plot_identifier: `PLOT ${i + 1}`,
-          source_mode: i === 0 ? 'parent_project' : 'unattributed',
-          liaisoning_cost: pick(rng, [null, 0, randBetween(rng, 10000, 2500000, 2)]),
-          expected_profit_salable: pick(rng, [null, 0, randBetween(rng, 50000, 50000000, 2)]),
-          is_active: true
-        }));
-      }, (rows) => {
-        const parentFm = {
-          costOfConstructionD: 10000000,
-          costOfTdrB: 2500000,
-          totalStatutoryDemandA: 1500000,
-          rentCostF: 500000,
-          totalExpensesC: 700000,
-          totalProjectCost: 15200000
-        };
-        const out = evaluateRedevelopmentPlots(rows, parentFm, {});
-        const expectedSum = rows.reduce((s, r) => s + (r.expected_profit_salable || 0), 0);
-        expect(out.totalProfitAllPlots).toBeCloseTo(expectedSum, 2);
-
-        rows.forEach((r, idx) => {
-          const p = out.plots[idx];
-          if (r.liaisoning_cost === null) {
-            expect(p.liaisoning_cost.status).toBe('unconfigured');
-            expect(p.liaisoning_cost.amount).toBeNull();
-          } else if (r.liaisoning_cost === 0) {
-            expect(p.liaisoning_cost.status).toBe('explicit_zero');
-            expect(p.liaisoning_cost.amount).toBe(0);
-          } else {
-            expect(p.liaisoning_cost.status).toBe('manual');
-            expect(p.liaisoning_cost.amount).toBeCloseTo(r.liaisoning_cost, 2);
-          }
-        });
-      });
-    });
-
+  describe('I. Single-Plot Numerical Precision / Division-by-Zero', () => {
     test('Zero plotArea, zero floors, and zero units do not produce NaN/Infinity; Report Model omits ROI', () => {
       const area = calculateAreaMetrics({ plot_area_sqm: 0 }, []);
       const fm = calculateFinancialMetrics({}, [], [], area);

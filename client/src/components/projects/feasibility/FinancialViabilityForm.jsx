@@ -15,7 +15,6 @@ import {
   Check
 } from 'lucide-react';
 import { formatArea, formatNum, formatINR } from '../../../utils/feasibilityCalculations';
-import RedevelopmentStatementSection from './RedevelopmentStatementSection';
 
 /**
  * Smooth numeric input preserving cursor focus during typing.
@@ -134,13 +133,7 @@ export default function FinancialViabilityForm({
   onAddSalableUnit,
   onEditSalableUnit,
   onDeleteSalableUnit,
-  onSyncSalableUnitsFromFloors,
-  redevelopmentPlots = [],
-  redevelopmentSummary = {},
-  availableLinkProjects = [],
-  onAddRedevelopmentPlot,
-  onUpdateRedevelopmentPlot,
-  onDeleteRedevelopmentPlot
+  onSyncSalableUnitsFromFloors
 }) {
   const [unitFormOpen, setUnitFormOpen] = useState(false);
   const [editingUnitId, setEditingUnitId] = useState(null);
@@ -256,10 +249,18 @@ export default function FinancialViabilityForm({
     <div className="space-y-4">
       {/* 1. Top Area Overview Strip (Read-Only synced from Area Statement) */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between">
-          <h3 className="text-xs font-bold tracking-wide uppercase">
-            Area Overview Strip ({unitShort}) — Synced from Area Statement
-          </h3>
+        <div className="bg-slate-900 text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-xs font-bold tracking-wide uppercase">
+              Area Overview Strip ({unitShort}) — Synced from Area Statement
+            </h3>
+            {areaMetrics.classificationLabel && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-amber-200 border border-slate-700">
+                {areaMetrics.classificationLabel}
+                {areaMetrics.roadWidthCategoryLabel ? ` · ${areaMetrics.roadWidthCategoryLabel}` : ''}
+              </span>
+            )}
+          </div>
           <span className="text-[11px] text-slate-300">
             Statutory &amp; RR Rate basis: Sq. Mtr. (Effective P-Line: {formatNum(effPlineSqm, 2)} m²)
           </span>
@@ -1352,16 +1353,6 @@ export default function FinancialViabilityForm({
         </table>
       </div>
 
-      {/* 8. Financial Statement of Redevelopment (Multi-Plot) */}
-      <RedevelopmentStatementSection
-        plots={redevelopmentPlots}
-        summary={redevelopmentSummary}
-        availableLinkProjects={availableLinkProjects}
-        canEdit={canEdit}
-        onAddPlot={onAddRedevelopmentPlot}
-        onUpdatePlot={onUpdateRedevelopmentPlot}
-        onDeletePlot={onDeleteRedevelopmentPlot}
-      />
     </div>
   );
 }

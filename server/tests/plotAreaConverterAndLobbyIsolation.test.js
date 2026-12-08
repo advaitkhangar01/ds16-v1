@@ -155,7 +155,7 @@ describe('Bidirectional Plot Area Converter & Lobby/Mixed-Use Validation Isolati
     // Simulate legacy/invalid Mixed Use (100% Res / 0% Comm) statement in DB
     await pool.query(
       `UPDATE project_area_statements
-       SET building_use = 'Mixed Use', primary_fsi_residential_pct = 100, primary_fsi_commercial_pct = 0, road_width_m = 12
+       SET building_use = 'Mixed Use', primary_fsi_residential_pct = 100, primary_fsi_commercial_pct = 0, road_width_m = 12, road_width_category = '12_15'
        WHERE project_id = $1`,
       [proj.id]
     );
@@ -198,7 +198,12 @@ describe('Bidirectional Plot Area Converter & Lobby/Mixed-Use Validation Isolati
     const saveInvalidRes = await request(app)
       .put(`/api/projects/${proj.id}/feasibility/area`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ ...baseStmt, lobby_area_pct: 20 });
+      .send({
+        building_use: baseStmt.building_use,
+        primary_fsi_residential_pct: baseStmt.primary_fsi_residential_pct,
+        primary_fsi_commercial_pct: baseStmt.primary_fsi_commercial_pct,
+        lobby_area_pct: 20
+      });
     expect(saveInvalidRes.status).toBe(400);
     expect(saveInvalidRes.body.error).toMatch(/Mixed Use/i);
 

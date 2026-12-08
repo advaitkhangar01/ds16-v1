@@ -1,15 +1,16 @@
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const request = require('supertest');
 const ExcelJS = require('exceljs');
 const app = require('../index');
 const pool = require('../db');
 const { signToken } = require('../middleware/auth');
 const { calculateAreaMetrics, calculateFinancialMetrics } = require('../services/feasibilityEngine');
-const { buildFeasibilityReportModel, buildDynamicCombinedPlotLabel } = require('../services/feasibilityReportModel');
+const { buildFeasibilityReportModel } = require('../services/feasibilityReportModel');
 const { generateFeasibilityExcelBuffer, generateFeasibilityPdfBuffer } = require('../services/feasibilityExportService');
 
-const SCRATCH_PDF_DIR = path.join('C:', 'Users', 'Asus', '.gemini', 'antigravity', 'brain', '16f264e5-957b-495a-9861-095c959730c4', 'scratch', 'pdfs');
+const SCRATCH_PDF_DIR = path.join(os.tmpdir(), 'ds16-feasibility-pdfs');
 
 function makeToken(user) {
   return signToken(user.id);
@@ -150,7 +151,7 @@ function buildScenarioData({
   };
 }
 
-describe('Phase 7: Multi-Plot Feasibility PDF Rebuild & Excel Reconciliation', () => {
+describe('Single-Plot Feasibility PDF & Excel Reconciliation', () => {
   let adminUser;
   let adminToken;
   let proj1Id;
@@ -195,14 +196,8 @@ describe('Phase 7: Multi-Plot Feasibility PDF Rebuild & Excel Reconciliation', (
     const scenarios = [
       { file: '01_one_plot.pdf', data: buildScenarioData({ projectName: 'One Plot Project' }) },
       {
-        file: '02_two_plot.pdf',
-        data: {
-          ...buildScenarioData({ projectName: 'Two Plot Redevelopment' }),
-          plots: [
-            buildScenarioData({ projectName: 'Plot 01 — Dabha 146', costOfConstRate: 20000, ratePerSqft: 4800 }),
-            buildScenarioData({ projectName: 'Plot 02 — Dabha 147', plotAreaSqm: 620, costOfConstRate: 22000, ratePerSqft: 5400 })
-          ]
-        }
+        file: '02_second_single_plot.pdf',
+        data: buildScenarioData({ projectName: 'Second Single Plot Project', plotAreaSqm: 620, costOfConstRate: 22000, ratePerSqft: 5400 })
       },
       { file: '03_large_floor_count.pdf', data: buildScenarioData({ projectName: 'Large Floor Count (25 Floors)', floorCount: 25 }) },
       { file: '04_long_financial_tables.pdf', data: buildScenarioData({ projectName: 'Long Financial Tables', floorCount: 15, extraUnits: 12 }) },
@@ -244,20 +239,20 @@ describe('Phase 7: Multi-Plot Feasibility PDF Rebuild & Excel Reconciliation', (
     }
   });
 
-  test('3-12: Excel & PDF reconcile row-by-row with Common Report Model and multi-plot redevelopment totals', async () => {
+  test('3-12: Excel & PDF reconcile row-by-row with the single-project Common Report Model', async () => {
     const plot1 = buildScenarioData({ projectName: 'Plot 01', costOfConstRate: 20000, ratePerSqft: 5000 });
     const plot2 = buildScenarioData({ projectName: 'Plot 02', plotAreaSqm: 700, costOfConstRate: 21000, ratePerSqft: 5500 });
-    const emptyPlot = { project: { id: 999, name: 'Empty Plot' }, statement: {}, floors: [], financial: {}, statutoryCharges: [], salableUnits: [] };
+    const reportModel = buildFeasibilityReportModel({
+      ...plot1,
+      plots: [plot1, plot2],
+      redevelopmentPlots: [{ expected_profit_salable: 999999 }],
+      redevelopmentSummary: { totalProfitAllPlots: 999999 }
+    });
+    expect(reportModel).not.toHaveProperty('redevelopmentSection');
+    expect(reportModel.viabilitySection.totalReceipts).toBeCloseTo(plot1.financialMetrics.totalReceipts, 2);
+    expect(reportModel.viabilitySection.netProfit).toBeCloseTo(plot1.financialMetrics.netProfit, 2);
 
-    const reportModel = buildFeasibilityReportModel(plot1, { plots: [plot1, plot2, emptyPlot] });
-    expect(reportModel.redevelopmentSection.plots.length).toBe(2);
-    expect(reportModel.redevelopmentSection.combinedTotalLabel).toBe('TOTAL PROFIT FROM ALL PLOTS');
-    const expectedCombined = Math.round((plot1.financialMetrics.netProfit + plot2.financialMetrics.netProfit) * 100) / 100;
-    expect(reportModel.redevelopmentSection.combinedProfit).toBeCloseTo(expectedCombined, 2);
-
-    expect(buildDynamicCombinedPlotLabel(3)).toBe('TOTAL PROFIT FROM PLOT NO. 01, 02 & 03');
-
-    const excelBuf = await generateFeasibilityExcelBuffer(plot1, { plots: [plot1, plot2, emptyPlot] });
+    const excelBuf = await generateFeasibilityExcelBuffer({ ...plot1, plots: [plot1, plot2], redevelopmentPlots: [{ expected_profit_salable: 999999 }] });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(excelBuf);
 
@@ -276,13 +271,12 @@ describe('Phase 7: Multi-Plot Feasibility PDF Rebuild & Excel Reconciliation', (
     expect(joined).toContain('AMALGAMATION CHARGES');
     expect(joined).toContain('RAIN WATER HARVESTING CHARGES');
     expect(joined).toContain('Total Receipts');
-    expect(joined).toContain('FINANCIAL STATEMENT OF REDEVELOPMENT');
-    expect(joined).toContain('TOTAL PROFIT FROM ALL PLOTS');
+    expect(joined).not.toMatch(/redevelopment|society|total profit from all plots/i);
     expect(joined).not.toContain('Total Developer Receipts');
     expect(joined).not.toContain('Dev Units');
   });
 
-  test('16-18: Live API export is strictly read-only, snapshot-isolated, and supports multi-plot query', async () => {
+  test('16-18: Live API export is strictly read-only and snapshot-isolated', async () => {
     // Initialize both projects via API
     await request(app).get(`/api/projects/${proj1Id}/feasibility`).set('Authorization', `Bearer ${adminToken}`).expect(200);
     await request(app).get(`/api/projects/${proj2Id}/feasibility`).set('Authorization', `Bearer ${adminToken}`).expect(200);
@@ -292,7 +286,7 @@ describe('Phase 7: Multi-Plot Feasibility PDF Rebuild & Excel Reconciliation', (
     await pool.query(`UPDATE project_area_statements SET plot_area_sqm = 500.0000 WHERE project_id = $1`, [proj1Id]);
 
     const pdfRes = await request(app)
-      .get(`/api/projects/${proj1Id}/feasibility/export/pdf?plotProjectIds=${proj1Id},${proj2Id}`)
+      .get(`/api/projects/${proj1Id}/feasibility/export/pdf`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
 

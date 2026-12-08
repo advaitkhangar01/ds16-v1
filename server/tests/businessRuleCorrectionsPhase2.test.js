@@ -153,10 +153,10 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
     });
   });
 
-  describe('3. Gunthewari TDR 50% Equal Split (25% Regular + 25% Slum)', () => {
-    test('Computes 25% Regular + 25% Slum for all road widths and validates Proposed Regular/Slum caps', () => {
+  describe('3. Gunthewari TDR uses Master Table 50% Split (Regular & Slum)', () => {
+    test('Computes 50/50 Regular & Slum eligibility for Gunthewari 12-15m and rejects excess Proposed Regular TDR', () => {
       const m12 = calculateAreaMetrics({ plot_area_sqm: 1000, road_width_m: 12, is_gunthewari: true }, []);
-      expect(m12.totalTdrFactor).toBe(0.65);
+      expect(m12.totalTdrFactor).toBe(0.325);
       expect(m12.eligibleTdrFactor).toBe(0.325);
       expect(m12.eligibleRegularTdrFactor).toBe(0.1625);
       expect(m12.eligibleSlumTdrFactor).toBe(0.1625);
@@ -278,7 +278,7 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
   });
 
   describe('7. End-to-End API Persistence, Overrides & Excel/PDF Exports', () => {
-    test('Persists lobby_area_pct, Gunthewari 25%/25% TDR, Ground Stilt Parking, Plot Rate, Infra Rate, Blank Expenses, and exports cleanly', async () => {
+    test('Persists lobby_area_pct, Gunthewari Slum-only TDR, Ground Stilt Parking, Plot Rate, Infra Rate, Blank Expenses, and exports cleanly', async () => {
       const initRes = await request(app)
         .get(`/api/projects/${testProjectId}/feasibility`)
         .set('Authorization', `Bearer ${adminToken}`);
@@ -292,7 +292,7 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
       expect(initRes.body.financial.minor_expenses).toBeNull();
       expect(initRes.body.financial.extra_stamp_duty).toBeNull();
 
-      // Update Area Statement: Gunthewari 12m (0.1625 Reg + 0.1625 Slum), lobby_area_pct = 18
+      // Update Area Statement: Gunthewari 12m Slum-only TDR, lobby_area_pct = 18
       const areaRes = await request(app)
         .put(`/api/projects/${testProjectId}/feasibility/area`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -300,7 +300,7 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
           plot_area_sqm: 1000,
           road_width_m: 12,
           is_gunthewari: true,
-          proposed_regular_tdr_factor: 0.15,
+          proposed_regular_tdr_factor: 0,
           proposed_slum_tdr_factor: 0.15,
           lobby_area_pct: 18
         });
@@ -362,8 +362,8 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
       await wb.xlsx.load(excelBuf);
       const areaWs = wb.getWorksheet('Area (SQ M)');
       expect(areaWs).toBeTruthy();
-      expect(areaWs.getCell('C12').value).toContain('25%');
-      expect(areaWs.getCell('C13').value).toContain('25%');
+      expect(areaWs.getCell('C12').value).toContain('Eligible Regular TDR factor (0.1625)');
+      expect(areaWs.getCell('C13').value).toContain('Eligible Slum TDR factor (0.1625)');
 
       const pdfBuf = await generateFeasibilityPdfBuffer({
         project: { name: 'DS16 Corrections P2 Project' },

@@ -62,123 +62,6 @@ function classifyCostItem(details = {}, fallbackEffective = 0) {
   };
 }
 
-function buildDynamicCombinedPlotLabel(plotCount) {
-  if (plotCount <= 0) return 'TOTAL PROFIT';
-  if (plotCount === 1) return 'TOTAL PROFIT FROM PLOT NO. 01';
-  if (plotCount === 2) return 'TOTAL PROFIT FROM PLOT NO. 01 & 02';
-  const nums = Array.from({ length: plotCount }, (_, i) => String(i + 1).padStart(2, '0'));
-  const last = nums.pop();
-  return `TOTAL PROFIT FROM PLOT NO. ${nums.join(', ')} & ${last}`;
-}
-
-function buildSinglePlotRedevelopmentEntry(plotData, plotIndex) {
-  const project = plotData.project || {};
-  const statement = plotData.statement || {};
-  const floors = plotData.floors || [];
-  const financial = plotData.financial || {};
-  const statutoryCharges = plotData.statutoryCharges || [];
-  const salableUnits = plotData.salableUnits || [];
-
-  const areaMetrics = plotData.areaMetrics || calculateAreaMetrics(statement, floors);
-  const financialMetrics = plotData.financialMetrics || calculateFinancialMetrics(financial, statutoryCharges, salableUnits, areaMetrics);
-
-  const hasData = Boolean(
-    (areaMetrics.totalProposedPlineSqm || 0) > 0 ||
-    (areaMetrics.plotAreaSqm || 0) > 0 ||
-    (financialMetrics.totalReceipts || 0) > 0 ||
-    (parseNum(financial.rr_rate_per_sqm, 0) > 0) ||
-    (parseNum(financial.cost_of_construction_rate, 0) > 0) ||
-    (financialMetrics.costOfConstructionD || 0) > 0 ||
-    (financialMetrics.costOfTdrB || 0) > 0 ||
-    (financialMetrics.totalStatutoryDemandA || 0) > 0 ||
-    (financialMetrics.rentCostF || 0) > 0
-  );
-
-  if (!hasData) return null;
-
-  const plotNumber = plotIndex + 1;
-  const plotLabel = plotData.plotLabel || `PLOT NO. ${String(plotNumber).padStart(2, '0')}`;
-
-  const rawLiaisoning = parseOptNum(financial.liaisoning_cost);
-  const liaisoningField = rawLiaisoning !== null
-    ? {
-        label: 'Liaisoning Cost',
-        amount: Math.max(0, round2(rawLiaisoning)),
-        status: rawLiaisoning === 0 ? 'explicit_zero' : 'configured',
-        source: 'financial.liaisoning_cost'
-      }
-    : {
-        label: 'Liaisoning Cost',
-        amount: null,
-        status: 'unresolved',
-        source: null,
-        note: 'Not mapped in application financial schema'
-      };
-
-  const constructionCost = round2(financialMetrics.costOfConstructionD);
-  const tdrCost = round2(financialMetrics.costOfTdrB);
-  const sanctioningCost = round2(financialMetrics.totalStatutoryDemandA);
-  const rentCost = round2(financialMetrics.rentCostF);
-  const expectedProfit = round2(financialMetrics.netProfit);
-
-  const rows = [
-    {
-      key: 'cost_of_construction',
-      label: 'Cost of Construction',
-      amount: constructionCost,
-      status: classifyCostItem(financialMetrics.costOfConstructionD_details, constructionCost).status,
-      source: 'financialMetrics.costOfConstructionD'
-    },
-    {
-      key: 'cost_of_tdr',
-      label: 'Cost of TDR',
-      amount: tdrCost,
-      status: classifyCostItem(financialMetrics.costOfTdrB_details, tdrCost).status,
-      source: 'financialMetrics.costOfTdrB'
-    },
-    {
-      key: 'sanctioning_cost',
-      label: 'Sanctioning Cost',
-      amount: sanctioningCost,
-      status: sanctioningCost === 0 ? 'explicit_zero' : 'calculated',
-      source: 'financialMetrics.totalStatutoryDemandA'
-    },
-    {
-      key: 'liaisoning_cost',
-      ...liaisoningField
-    },
-    {
-      key: 'rent_to_be_given',
-      label: 'Rent to be Given',
-      amount: rentCost,
-      status: classifyCostItem(financialMetrics.rentCostF_details, rentCost).status,
-      source: 'financialMetrics.rentCostF'
-    },
-    {
-      key: 'expected_profit_from_salable_components',
-      label: 'Expected Profit from Saleable Components',
-      amount: expectedProfit,
-      status: 'calculated',
-      source: 'financialMetrics.netProfit',
-      isProfitRow: true
-    }
-  ];
-
-  return {
-    plotNumber,
-    plotLabel,
-    projectId: project.id ?? null,
-    projectName: project.name || null,
-    location: project.location || null,
-    rows,
-    expectedProfit
-  };
-}
-
-/**
- * Build the single authoritative Common Report Data Model for both PDF and Excel exports.
- * Strictly read-only: never mutates input objects or substitutes missing values with arbitrary defaults.
- */
 function buildFeasibilityReportModel(data = {}, options = {}) {
   const project = data.project || {};
   const statement = data.statement || {};
@@ -217,8 +100,8 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
     { sr: '3', particulars: 'As per site', permSqm: siteArea, propSqm: null, permSqft: siteArea * SQM_TO_SQFT, propSqft: null, isRatio: false, isBold: false, isHighlight: false },
     { sr: '4', particulars: 'Deductions For Proposed D.P.', permSqm: dpDed, propSqm: null, permSqft: dpDed * SQM_TO_SQFT, propSqft: null, isRatio: false, isBold: false, isHighlight: false },
     { sr: 'A', particulars: 'Plottable Area', permSqm: areaMetrics.plotableAreaSqm || 0, propSqm: areaMetrics.plotableAreaSqm || 0, permSqft: (areaMetrics.plotableAreaSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.plotableAreaSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: true, isHighlight: false },
-    { sr: 'B', particulars: `Basic FSI (${parseNum(statement.basic_fsi_factor, 1.1).toFixed(2)})`, permSqm: areaMetrics.permissibleFsiSqm || 0, propSqm: areaMetrics.proposedBasicFsiSqm || 0, permSqft: (areaMetrics.permissibleFsiSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedBasicFsiSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
-    { sr: 'C', particulars: `Paid FSI (Max ${parseNum(statement.paid_fsi_factor, 0.5).toFixed(2)} / Prop ${parseNum(areaMetrics.effectiveProposedPaidFsiFactor, 0).toFixed(2)})`, permSqm: areaMetrics.permissiblePaidFsiSqm || 0, propSqm: areaMetrics.proposedPaidFsiSqm || 0, permSqft: (areaMetrics.permissiblePaidFsiSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedPaidFsiSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
+    { sr: 'B', particulars: `Basic FSI (${parseNum(areaMetrics.basicFsiFactor, 1.1).toFixed(2)})`, permSqm: areaMetrics.permissibleFsiSqm || 0, propSqm: areaMetrics.proposedBasicFsiSqm || 0, permSqft: (areaMetrics.permissibleFsiSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedBasicFsiSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
+    { sr: 'C', particulars: `Premium FSI (Max ${areaMetrics.premiumFsiFactor === null ? 'N/A' : parseNum(areaMetrics.premiumFsiFactor, 0).toFixed(2)} / Prop ${parseNum(areaMetrics.effectiveProposedPaidFsiFactor, 0).toFixed(2)})`, permSqm: areaMetrics.permissiblePaidFsiSqm || 0, propSqm: areaMetrics.proposedPaidFsiSqm || 0, permSqft: (areaMetrics.permissiblePaidFsiSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedPaidFsiSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
     { sr: 'D1', particulars: `Regular TDR (Elig ${parseNum(areaMetrics.eligibleRegularTdrFactor ?? areaMetrics.regularTdrFactor, 0).toFixed(3)} / Prop ${parseNum(areaMetrics.effectiveProposedRegularTdrFactor, 0).toFixed(3)})`, permSqm: areaMetrics.permissibleRegularTdrSqm || 0, propSqm: areaMetrics.regularTdrSqm || 0, permSqft: (areaMetrics.permissibleRegularTdrSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.regularTdrSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
     { sr: 'D2', particulars: `Slum TDR (Elig ${parseNum(areaMetrics.eligibleSlumTdrFactor ?? areaMetrics.slumTdrFactor, 0).toFixed(3)} / Prop ${parseNum(areaMetrics.effectiveProposedSlumTdrFactor, 0).toFixed(3)})`, permSqm: areaMetrics.permissibleSlumTdrSqm || 0, propSqm: areaMetrics.slumTdrSqm || 0, permSqft: (areaMetrics.permissibleSlumTdrSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.slumTdrSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: false, isHighlight: false },
     { sr: 'D', particulars: `Total TDR (Road ${parseNum(areaMetrics.totalTdrFactor, 0).toFixed(3)} / Elig ${parseNum(areaMetrics.eligibleTdrFactor ?? areaMetrics.totalTdrFactor, 0).toFixed(3)} / Prop ${parseNum(areaMetrics.totalProposedTdrFactor, 0).toFixed(3)})`, permSqm: areaMetrics.permissibleTdrSqm || 0, propSqm: areaMetrics.proposedTdrSqm || 0, permSqft: (areaMetrics.permissibleTdrSqm || 0) * SQM_TO_SQFT, propSqft: (areaMetrics.proposedTdrSqm || 0) * SQM_TO_SQFT, isRatio: false, isBold: true, isHighlight: false },
@@ -262,8 +145,12 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
       name: metadata.projectName,
       location: metadata.location,
       buildingUse: areaMetrics.buildingUse || 'Residential',
+      classification: areaMetrics.classification,
+      classificationLabel: areaMetrics.classificationLabel,
+      roadWidthCategory: areaMetrics.roadWidthCategory,
+      roadWidthCategoryLabel: areaMetrics.roadWidthCategoryLabel,
+      factors: { basicFsi: areaMetrics.basicFsiFactor, premiumFsi: areaMetrics.premiumFsiFactor, totalTdr: areaMetrics.totalTdrFactor, regularTdr: areaMetrics.eligibleRegularTdrFactor, slumTdr: areaMetrics.eligibleSlumTdrFactor },
       isGunthewari: Boolean(areaMetrics.isGunthewari),
-      classificationLabel: areaMetrics.isGunthewari ? 'Gunthewari (50% TDR: 25% Reg + 25% Slum)' : 'Regular Plot',
       roadWidth: areaMetrics.roadWidth || null
     },
     table1Rows,
@@ -422,117 +309,14 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
     roiApproved: false
   };
 
-  // --- SECTION 4: FINANCIAL STATEMENT OF REDEVELOPMENT (MULTI-PLOT) ---
-  let plotEntries = [];
-  let combinedProfit = 0;
-
-  if (Array.isArray(data.redevelopmentPlots)) {
-    plotEntries = data.redevelopmentPlots.map((p, idx) => {
-      const profitVal = p.expected_profit_salable !== null && p.expected_profit_salable !== undefined
-        ? round2(p.expected_profit_salable)
-        : null;
-      return {
-        plotNumber: idx + 1,
-        plotLabel: p.plot_identifier || `PLOT NO. ${String(idx + 1).padStart(2, '0')}`,
-        projectId: p.linked_project_id ?? p.project_id ?? null,
-        projectName: p.source_mode === 'linked_project' && p.linked_project_name ? p.linked_project_name : null,
-        sourceLabel: p.source_label || null,
-        rows: [
-          {
-            key: 'cost_of_construction',
-            label: 'Cost of Construction',
-            amount: p.cost_of_construction?.amount ?? null,
-            status: p.cost_of_construction?.status || 'unattributed',
-            source: p.cost_of_construction?.source || null
-          },
-          {
-            key: 'cost_of_tdr',
-            label: 'Cost of TDR',
-            amount: p.cost_of_tdr?.amount ?? null,
-            status: p.cost_of_tdr?.status || 'unattributed',
-            source: p.cost_of_tdr?.source || null
-          },
-          {
-            key: 'sanctioning_cost',
-            label: 'Sanctioning Cost',
-            amount: p.sanctioning_cost?.amount ?? null,
-            status: p.sanctioning_cost?.status || 'unattributed',
-            source: p.sanctioning_cost?.source || null
-          },
-          {
-            key: 'liaisoning_cost',
-            label: 'Liaisoning Cost',
-            amount: p.liaisoning_cost?.amount ?? null,
-            status: p.liaisoning_cost?.status || 'unconfigured',
-            source: p.liaisoning_cost?.source || null
-          },
-          {
-            key: 'rent_to_be_given',
-            label: 'Rent to be Given',
-            amount: p.rent_to_be_given?.amount ?? null,
-            status: p.rent_to_be_given?.status || 'unattributed',
-            source: p.rent_to_be_given?.source || null
-          },
-          {
-            key: 'expected_profit_from_salable_components',
-            label: 'Expected Profit from Saleable Components',
-            amount: profitVal,
-            status: p.expected_profit_status || (profitVal === null ? 'unconfigured' : (profitVal === 0 ? 'explicit_zero' : 'manual')),
-            source: 'Manual plot-level input',
-            isProfitRow: true
-          }
-        ],
-        expectedProfit: profitVal
-      };
-    });
-    combinedProfit = data.redevelopmentSummary?.totalProfitAllPlots !== undefined
-      ? round2(data.redevelopmentSummary.totalProfitAllPlots)
-      : round2(plotEntries.reduce((sum, p) => sum + (p.expectedProfit ?? 0), 0));
-  } else {
-    const rawPlots = Array.isArray(options.plots) && options.plots.length > 0
-      ? options.plots
-      : Array.isArray(data.plots) && data.plots.length > 0
-        ? data.plots
-        : [{ project, statement, floors, financial, statutoryCharges, salableUnits, areaMetrics, financialMetrics }];
-
-    plotEntries = rawPlots
-      .map((p, idx) => buildSinglePlotRedevelopmentEntry(p, idx))
-      .filter(Boolean)
-      .map((entry, idx) => ({
-        ...entry,
-        plotNumber: idx + 1,
-        plotLabel: entry.plotLabel || `PLOT NO. ${String(idx + 1).padStart(2, '0')}`
-      }));
-    combinedProfit = round2(plotEntries.reduce((sum, p) => sum + (p.expectedProfit || 0), 0));
-  }
-
-  const unresolvedFields = [];
-  for (const p of plotEntries) {
-    for (const r of p.rows) {
-      if (r.status === 'unresolved' || r.status === 'unattributed') {
-        unresolvedFields.push({ plotLabel: p.plotLabel, field: r.label, status: r.status, note: r.source || r.note || 'Unresolved' });
-      }
-    }
-  }
-
-  const redevelopmentSection = {
-    heading: 'FINANCIAL STATEMENT OF REDEVELOPMENT',
-    plots: plotEntries,
-    combinedProfit,
-    combinedTotalLabel: 'TOTAL PROFIT FROM ALL PLOTS',
-    unresolvedFields
-  };
-
   return {
     metadata,
     areaSection,
     financialSection,
-    viabilitySection,
-    redevelopmentSection
+    viabilitySection
   };
 }
 
 module.exports = {
-  buildFeasibilityReportModel,
-  buildDynamicCombinedPlotLabel
+  buildFeasibilityReportModel
 };

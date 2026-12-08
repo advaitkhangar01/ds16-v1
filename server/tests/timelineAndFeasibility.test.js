@@ -705,11 +705,11 @@ describe('Project Timeline & Area & Financial Feasibility Module Tests', () => {
       const statement = {
         plot_area_sqm: 270,
         dp_deductions_sqm: 0,
-        basic_fsi_factor: 1.1,
-        paid_fsi_factor: 0.5,
+        plot_classification: 'nmc',
+        road_width_category: '12_15',
         proposed_paid_fsi_factor: 0.5,
-        tdr_factor: 0.65,
-        proposed_tdr_factor: 0.545,
+        proposed_regular_tdr_factor: 0.2725,
+        proposed_slum_tdr_factor: 0.2725,
         ancillary_residential_pct: 0.60,
         dividing_factor: 1.6
       };
@@ -926,22 +926,20 @@ describe('Project Timeline & Area & Financial Feasibility Module Tests', () => {
       const stmt = {
         plot_area_sqm: 200,
         dp_deductions_sqm: 0,
-        basic_fsi_factor: 1.1,
-        paid_fsi_factor: 0.5,
+        plot_classification: 'nmc',
+        road_width_category: '15_24',
         proposed_paid_fsi_factor: 0.5,
-        regular_tdr_factor: 0.40,
-        slum_tdr_factor: 0.20,
         proposed_regular_tdr_factor: 0.40,
         proposed_slum_tdr_factor: 0.20,
         ancillary_residential_pct: 0.60
       };
       const metrics = calculateAreaMetrics(stmt, []);
 
-      // Regular TDR = 200 * 0.40 = 80
-      expect(metrics.permissibleRegularTdrSqm).toBe(80);
+      // Permissible Regular TDR = 200 * 0.45 = 90; Proposed Regular TDR = 200 * 0.40 = 80
+      expect(metrics.permissibleRegularTdrSqm).toBe(90);
       expect(metrics.proposedRegularTdrSqm).toBe(80);
-      // Slum TDR = 200 * 0.20 = 40
-      expect(metrics.permissibleSlumTdrSqm).toBe(40);
+      // Permissible Slum TDR = 200 * 0.45 = 90; Proposed Slum TDR = 200 * 0.20 = 40
+      expect(metrics.permissibleSlumTdrSqm).toBe(90);
       expect(metrics.proposedSlumTdrSqm).toBe(40);
       // Total TDR = 80 + 40 = 120
       expect(metrics.proposedTdrSqm).toBe(120);
@@ -959,18 +957,18 @@ describe('Project Timeline & Area & Financial Feasibility Module Tests', () => {
         building_use: 'RESIDENTIAL'
       };
       const resMetrics = calculateAreaMetrics(resStmt, []);
-      // Total Builtup = 100. Ancillary @ 60% = 60
+      // Basic FSI = 1.10 -> Total Builtup = 110. Ancillary @ 60% = 66
       expect(resMetrics.ancillaryPct).toBe(0.60);
-      expect(resMetrics.proposedAncillaryResSqm).toBe(60);
+      expect(resMetrics.proposedAncillaryResSqm).toBe(66);
 
       const commStmt = {
         ...resStmt,
         building_use: 'COMMERCIAL'
       };
       const commMetrics = calculateAreaMetrics(commStmt, []);
-      // Total Builtup = 100. Ancillary @ 80% = 80
+      // Basic FSI = 1.10 -> Total Builtup = 110. Ancillary @ 80% = 88
       expect(commMetrics.ancillaryPct).toBe(0.80);
-      expect(commMetrics.proposedAncillaryResSqm).toBe(80);
+      expect(commMetrics.proposedAncillaryResSqm).toBe(88);
     });
 
     it('REQ-F: auto-calculates 15% lobby area and preserves manual overrides', () => {
@@ -999,8 +997,8 @@ describe('Project Timeline & Area & Financial Feasibility Module Tests', () => {
       expect(mNeg.evaluatedFloors[0].area_for_1_unit).toBe(0); // Negative protected
     });
 
-    it('REQ-K & FR-08: enforces Gunthewari Slum-only TDR & 5-tier Regular matrix, preserving underlying split', async () => {
-      // Valid width 12m with Gunthewari (preserves underlying 50/50 split 0.325/0.325 while eligibility = Slum 0.325 only, Regular elig = 0)
+    it('REQ-K & FR-08: enforces Gunthewari 50% Master Table TDR & 6-tier NMC matrix', async () => {
+      // Valid width 12m with Gunthewari -> 12_15 band: Total 0.325 split 50/50 -> 0.1625 Regular + 0.1625 Slum
       const validRes = await request(app)
         .put(`/api/projects/${testProject.id}/feasibility/area`)
         .set('Authorization', `Bearer ${testUsers.admin.token}`)
@@ -1012,14 +1010,16 @@ describe('Project Timeline & Area & Financial Feasibility Module Tests', () => {
       expect(validRes.status).toBe(200);
       expect(parseFloat(validRes.body.statement.road_width_m)).toBe(12);
       expect(validRes.body.statement.is_gunthewari).toBe(true);
-      expect(parseFloat(validRes.body.statement.total_tdr_factor)).toBe(0.65);
-      expect(parseFloat(validRes.body.statement.regular_tdr_factor)).toBe(0.325);
-      expect(parseFloat(validRes.body.statement.slum_tdr_factor)).toBe(0.325);
+      expect(validRes.body.statement.plot_classification).toBe('gunthewari');
+      expect(validRes.body.statement.road_width_category).toBe('12_15');
+      expect(parseFloat(validRes.body.statement.total_tdr_factor)).toBe(0.325);
+      expect(parseFloat(validRes.body.statement.regular_tdr_factor)).toBe(0.1625);
+      expect(parseFloat(validRes.body.statement.slum_tdr_factor)).toBe(0.1625);
       expect(validRes.body.areaMetrics.eligibleRegularTdrFactor).toBe(0.1625);
       expect(validRes.body.areaMetrics.eligibleSlumTdrFactor).toBe(0.1625);
       expect(validRes.body.areaMetrics.eligibleTdrFactor).toBe(0.325);
 
-      // Valid width 24m without Gunthewari (Regular: Total 1.10 split 50/50 -> 0.55 + 0.55)
+      // Valid width 24m without Gunthewari (NMC 24_30: Total 1.15 split 50/50 -> 0.575 + 0.575)
       const valid24 = await request(app)
         .put(`/api/projects/${testProject.id}/feasibility/area`)
         .set('Authorization', `Bearer ${testUsers.admin.token}`)
@@ -1030,20 +1030,20 @@ describe('Project Timeline & Area & Financial Feasibility Module Tests', () => {
         });
 
       expect(valid24.status).toBe(200);
-      expect(parseFloat(valid24.body.statement.total_tdr_factor)).toBe(1.10);
-      expect(parseFloat(valid24.body.statement.regular_tdr_factor)).toBe(0.55);
-      expect(parseFloat(valid24.body.statement.slum_tdr_factor)).toBe(0.55);
+      expect(parseFloat(valid24.body.statement.total_tdr_factor)).toBe(1.15);
+      expect(parseFloat(valid24.body.statement.regular_tdr_factor)).toBe(0.575);
+      expect(parseFloat(valid24.body.statement.slum_tdr_factor)).toBe(0.575);
 
-      // Invalid road width e.g. 10m -> 400 Bad Request
+      // Invalid road width category -> 400 Bad Request
       const invalidRes = await request(app)
         .put(`/api/projects/${testProject.id}/feasibility/area`)
         .set('Authorization', `Bearer ${testUsers.admin.token}`)
         .send({
-          road_width_m: 10
+          road_width_category: 'invalid_band'
         });
 
       expect(invalidRes.status).toBe(400);
-      expect(invalidRes.body.error).toContain('Invalid road width');
+      expect(invalidRes.body.error).toContain('Invalid road-width category');
     });
 
     it('REQ-C, REQ-E & REQ-J: toggles statutory charges, recalculates on RR %, soft-deletes, and excludes Amalgamation', async () => {

@@ -16,6 +16,7 @@ obj/
 .env.production.local
 server/.env
 server/.env.*
+!server/.env.test.example
 
 # Debug logs
 npm-debug.log*

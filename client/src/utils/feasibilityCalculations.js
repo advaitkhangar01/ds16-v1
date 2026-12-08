@@ -5,24 +5,12 @@
 
 export const SQM_TO_SQFT = 10.7639104167;
 export const AREA_BALANCE_ROUNDING_TOLERANCE_SQM = 0.05;
+import PLOT_CLASSIFICATION_MASTER from '../../../shared/plotClassificationMaster.json';
 
-export const ROAD_WIDTHS = [9, 12, 15, 18, 24];
-
-export const ROAD_WIDTH_TOTAL_TDR_MAP = {
-  9: 0.40,
-  12: 0.65,
-  15: 0.80,
-  18: 0.90,
-  24: 1.10
-};
-
-export const ROAD_WIDTH_TDR_MAP = {
-  9: { regular: 0.20, slum: 0.20, gunthewari: 0.20, gunthewari_regular: 0.10, gunthewari_slum: 0.10 },
-  12: { regular: 0.325, slum: 0.325, gunthewari: 0.325, gunthewari_regular: 0.1625, gunthewari_slum: 0.1625 },
-  15: { regular: 0.40, slum: 0.40, gunthewari: 0.40, gunthewari_regular: 0.20, gunthewari_slum: 0.20 },
-  18: { regular: 0.45, slum: 0.45, gunthewari: 0.45, gunthewari_regular: 0.225, gunthewari_slum: 0.225 },
-  24: { regular: 0.55, slum: 0.55, gunthewari: 0.55, gunthewari_regular: 0.275, gunthewari_slum: 0.275 }
-};
+export { PLOT_CLASSIFICATION_MASTER };
+export const PLOT_CLASSIFICATIONS = Object.entries(PLOT_CLASSIFICATION_MASTER.classifications)
+  .map(([value, item]) => ({ value, label: item.label }));
+export const ROAD_WIDTH_CATEGORIES = PLOT_CLASSIFICATION_MASTER.roadWidthCategories;
 
 /**
  * Determine whether a floor is configured exclusively for parking.
@@ -89,70 +77,6 @@ export function formatINR(val, decimals = 2) {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
   });
-}
-
-/**
- * UI display helper for TDR split hints before backend /preview resolves.
- * Preserves underlying Road-Width 50/50 split even when Gunthewari eligibility is active
- * (Gunthewari eligibility = 50% of Road Total TDR, split equally into 25% Regular + 25% Slum).
- */
-export function deriveTdrSplit(totalTdrFactor, requestedRegularTdr = null, isGunthewari = false) {
-  const round4 = (v) => Math.round((v + Number.EPSILON) * 10000) / 10000;
-  const total = Math.max(0, round4(parseFloat(totalTdrFactor) || 0));
-  const half = round4(total / 2);
-  const gunthReg = round4(half * 0.5);
-  const gunthSlum = round4(half - gunthReg);
-
-  const defaultRegular = half;
-  const defaultSlum = round4(total - defaultRegular);
-
-  if (!isGunthewari && requestedRegularTdr !== null && requestedRegularTdr !== undefined && requestedRegularTdr !== '') {
-    const rawReq = parseFloat(requestedRegularTdr);
-    if (isNaN(rawReq) || rawReq < 0 || round4(rawReq) > total) {
-      return {
-        totalTdrFactor: total,
-        regularTdrFactor: defaultRegular,
-        slumTdrFactor: defaultSlum,
-        defaultRegularTdrFactor: defaultRegular,
-        defaultSlumTdrFactor: defaultSlum,
-        eligibleRegularTdrFactor: defaultRegular,
-        eligibleSlumTdrFactor: defaultSlum,
-        eligibleTotalTdrFactor: total,
-        isRegularTdrOverridden: false,
-        isSplitValid: false,
-        validationError: `Regular TDR must be between 0 and ${total.toFixed(3)}`
-      };
-    }
-    const roundedReq = round4(rawReq);
-    const derivedSlum = round4(total - roundedReq);
-    return {
-      totalTdrFactor: total,
-      regularTdrFactor: roundedReq,
-      slumTdrFactor: derivedSlum,
-      defaultRegularTdrFactor: defaultRegular,
-      defaultSlumTdrFactor: defaultSlum,
-      eligibleRegularTdrFactor: roundedReq,
-      eligibleSlumTdrFactor: derivedSlum,
-      eligibleTotalTdrFactor: total,
-      isRegularTdrOverridden: Math.abs(roundedReq - defaultRegular) > 0.0001,
-      isSplitValid: true,
-      validationError: null
-    };
-  }
-
-  return {
-    totalTdrFactor: total,
-    regularTdrFactor: defaultRegular,
-    slumTdrFactor: defaultSlum,
-    defaultRegularTdrFactor: defaultRegular,
-    defaultSlumTdrFactor: defaultSlum,
-    eligibleRegularTdrFactor: isGunthewari ? gunthReg : defaultRegular,
-    eligibleSlumTdrFactor: isGunthewari ? gunthSlum : defaultSlum,
-    eligibleTotalTdrFactor: isGunthewari ? half : total,
-    isRegularTdrOverridden: false,
-    isSplitValid: true,
-    validationError: null
-  };
 }
 
 /**

@@ -58,7 +58,6 @@ async function main() {
 
   const wsBasic = wb.getWorksheet('AREA BASIC (SQ M)');
   const wsFin = wb.getWorksheet('FINANCIAL VIABILITY');
-  const wsSociety = wb.getWorksheet('Financial Statement for Society');
 
   const plotAreaSqm = numVal(wsBasic, 'E7'); // 532.2743
   const project = {
@@ -168,38 +167,6 @@ async function main() {
   const areaMetrics = calculateAreaMetrics(statement, floors);
   const financialMetrics = calculateFinancialMetrics(financial, statutoryItems, salableUnits, areaMetrics);
 
-  const redevelopmentPlots = [
-    {
-      id: 1,
-      project_id: 0,
-      plot_identifier: 'PLOT NO. 01',
-      source_mode: 'manual_statement',
-      source_label: 'Financial Statement for Society',
-      cost_of_construction: { amount: numVal(wsSociety, 'D7'), status: 'manual', source: 'Financial Statement for Society!D7' },
-      cost_of_tdr: { amount: numVal(wsSociety, 'D8'), status: 'manual', source: 'Financial Statement for Society!D8' },
-      sanctioning_cost: { amount: numVal(wsSociety, 'D9'), status: 'manual', source: 'Financial Statement for Society!D9' },
-      liaisoning_cost: { amount: numVal(wsSociety, 'D10'), status: 'manual', source: 'Financial Statement for Society!D10' },
-      rent_to_be_given: { amount: numVal(wsSociety, 'D11'), status: 'manual', source: 'Financial Statement for Society!D11' },
-      expected_profit_salable: numVal(wsSociety, 'D12'),
-      expected_profit_status: 'manual'
-    },
-    {
-      id: 2,
-      project_id: 0,
-      plot_identifier: 'PLOT NO. 02',
-      source_mode: 'manual_statement',
-      source_label: 'Financial Statement for Society',
-      cost_of_construction: { amount: numVal(wsSociety, 'D16'), status: 'manual', source: 'Financial Statement for Society!D16' },
-      cost_of_tdr: { amount: numVal(wsSociety, 'D17'), status: 'manual', source: 'Financial Statement for Society!D17' },
-      sanctioning_cost: { amount: numVal(wsSociety, 'D18'), status: 'manual', source: 'Financial Statement for Society!D18' },
-      liaisoning_cost: { amount: numVal(wsSociety, 'D19'), status: 'manual', source: 'Financial Statement for Society!D19' },
-      rent_to_be_given: { amount: numVal(wsSociety, 'D20'), status: 'manual', source: 'Financial Statement for Society!D20' },
-      expected_profit_salable: numVal(wsSociety, 'D21'),
-      expected_profit_status: 'manual'
-    }
-  ];
-  const totalProfitAllPlots = numVal(wsSociety, 'D12') + numVal(wsSociety, 'D21');
-
   const fixedTimestamp = '2026-12-04T11:00:00.000Z';
   const payload = {
     project,
@@ -209,14 +176,7 @@ async function main() {
     statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
     salableUnits: financialMetrics.evaluatedSalableUnits,
     areaMetrics,
-    financialMetrics,
-    redevelopmentPlots,
-    redevelopmentSummary: {
-      plots: redevelopmentPlots,
-      plotCount: 2,
-      configuredProfitCount: 2,
-      totalProfitAllPlots
-    }
+    financialMetrics
   };
 
   // Repeatability check: generate PDF twice with identical inputs
@@ -329,17 +289,11 @@ print(json.dumps({"pageCount": len(doc), "pages": pages}))
     { sheet: 'FINANCIAL VIABILITY', cell: 'I59', label: 'Total Receipts', ds16Field: 'financialMetrics.totalReceipts', ds16Val: financialMetrics.totalReceipts, excelVal: numVal(wsFin, 'I59'), pdfVal: financialMetrics.totalReceipts, token: fmt2(financialMetrics.totalReceipts), page: 3, status: 'Within Tolerance' },
     { sheet: 'FINANCIAL VIABILITY', cell: 'J45', label: 'Total Project Cost', ds16Field: 'financialMetrics.totalProjectCost', ds16Val: financialMetrics.totalProjectCost, excelVal: numVal(wsFin, 'J45'), pdfVal: financialMetrics.totalProjectCost, token: fmt2(financialMetrics.totalProjectCost), page: 3, status: 'Explained Business-Rule Difference' },
     { sheet: 'FINANCIAL VIABILITY', cell: 'D70', label: 'Net Profit', ds16Field: 'financialMetrics.netProfit', ds16Val: financialMetrics.netProfit, excelVal: numVal(wsFin, 'D70'), pdfVal: financialMetrics.netProfit, token: fmt2(financialMetrics.netProfit), page: 3, status: 'Explained Business-Rule Difference' },
-    { sheet: 'Page 4 Summary Box', cell: 'Box 1', label: 'Page 4 Total Project Cost Box', ds16Field: 'viabilitySection.totalProjectCost', ds16Val: financialMetrics.totalProjectCost, excelVal: numVal(wsFin, 'J45'), pdfVal: financialMetrics.totalProjectCost, token: fmt2(financialMetrics.totalProjectCost), page: 4, status: 'Explained Business-Rule Difference' },
-    { sheet: 'Page 4 Summary Box', cell: 'Box 2', label: 'Page 4 Total Receipts Box', ds16Field: 'viabilitySection.totalReceipts', ds16Val: financialMetrics.totalReceipts, excelVal: numVal(wsFin, 'I59'), pdfVal: financialMetrics.totalReceipts, token: fmt2(financialMetrics.totalReceipts), page: 4, status: 'Within Tolerance' },
-    { sheet: 'Page 4 Summary Box', cell: 'Box 3', label: 'Page 4 Total Expenses Box', ds16Field: 'viabilitySection.totalExpenses', ds16Val: financialMetrics.totalExpenses, excelVal: numVal(wsFin, 'J45'), pdfVal: financialMetrics.totalExpenses, token: fmt2(financialMetrics.totalExpenses), page: 4, status: 'Explained Business-Rule Difference' },
-    { sheet: 'Page 4 Summary Box', cell: 'Box 4', label: 'Page 4 Profit Box', ds16Field: 'viabilitySection.netProfit', ds16Val: financialMetrics.netProfit, excelVal: numVal(wsFin, 'D70'), pdfVal: financialMetrics.netProfit, token: fmt2(financialMetrics.netProfit), page: 4, status: 'Explained Business-Rule Difference' },
-    { sheet: 'Financial Statement for Society', cell: 'D7', label: 'Plot 01 Cost of Construction', ds16Field: 'redevelopmentPlots[0].cost_of_construction', ds16Val: numVal(wsSociety, 'D7'), excelVal: numVal(wsSociety, 'D7'), pdfVal: numVal(wsSociety, 'D7'), token: fmt2(numVal(wsSociety, 'D7')), page: 4, status: 'Exact Match' },
-    { sheet: 'Financial Statement for Society', cell: 'D10', label: 'Plot 01 Liaisoning Cost', ds16Field: 'redevelopmentPlots[0].liaisoning_cost', ds16Val: numVal(wsSociety, 'D10'), excelVal: numVal(wsSociety, 'D10'), pdfVal: numVal(wsSociety, 'D10'), token: fmt2(numVal(wsSociety, 'D10')), page: 4, status: 'Exact Match' },
-    { sheet: 'Financial Statement for Society', cell: 'D12', label: 'Plot 01 Expected Profit', ds16Field: 'redevelopmentPlots[0].expected_profit_salable', ds16Val: numVal(wsSociety, 'D12'), excelVal: numVal(wsSociety, 'D12'), pdfVal: numVal(wsSociety, 'D12'), token: fmt2(numVal(wsSociety, 'D12')), page: 4, status: 'Exact Match' },
-    { sheet: 'Financial Statement for Society', cell: 'D16', label: 'Plot 02 Cost of Construction', ds16Field: 'redevelopmentPlots[1].cost_of_construction', ds16Val: numVal(wsSociety, 'D16'), excelVal: numVal(wsSociety, 'D16'), pdfVal: numVal(wsSociety, 'D16'), token: fmt2(numVal(wsSociety, 'D16')), page: 4, status: 'Exact Match' },
-    { sheet: 'Financial Statement for Society', cell: 'D19', label: 'Plot 02 Liaisoning Cost', ds16Field: 'redevelopmentPlots[1].liaisoning_cost', ds16Val: numVal(wsSociety, 'D19'), excelVal: numVal(wsSociety, 'D19'), pdfVal: numVal(wsSociety, 'D19'), token: fmt2(numVal(wsSociety, 'D19')), page: 4, status: 'Exact Match' },
-    { sheet: 'Financial Statement for Society', cell: 'D21', label: 'Plot 02 Expected Profit', ds16Field: 'redevelopmentPlots[1].expected_profit_salable', ds16Val: numVal(wsSociety, 'D21'), excelVal: numVal(wsSociety, 'D21'), pdfVal: numVal(wsSociety, 'D21'), token: fmt2(numVal(wsSociety, 'D21')), page: 4, status: 'Exact Match' },
-    { sheet: 'Financial Statement for Society', cell: 'D24', label: 'Total Profit from Plot No. 01 & 02', ds16Field: 'redevelopmentSection.combinedProfit', ds16Val: totalProfitAllPlots, excelVal: numVal(wsSociety, 'D24'), pdfVal: totalProfitAllPlots, token: fmt2(totalProfitAllPlots), page: 4, status: 'Exact Match' }
+    { sheet: 'Project Viability Summary', cell: 'Project Cost', label: 'Page 4 Total Project Cost Box', ds16Field: 'viabilitySection.totalProjectCost', ds16Val: financialMetrics.totalProjectCost, excelVal: numVal(wsFin, 'J45'), pdfVal: financialMetrics.totalProjectCost, token: fmt2(financialMetrics.totalProjectCost), page: 4, status: 'Explained Business-Rule Difference' },
+    { sheet: 'Project Viability Summary', cell: 'Total Receipts', label: 'Page 4 Total Receipts Box', ds16Field: 'viabilitySection.totalReceipts', ds16Val: financialMetrics.totalReceipts, excelVal: numVal(wsFin, 'I59'), pdfVal: financialMetrics.totalReceipts, token: fmt2(financialMetrics.totalReceipts), page: 4, status: 'Within Tolerance' },
+    { sheet: 'Project Viability Summary', cell: 'Total Expenses', label: 'Page 4 Total Expenses Box', ds16Field: 'viabilitySection.totalExpenses', ds16Val: financialMetrics.totalExpenses, excelVal: numVal(wsFin, 'J45'), pdfVal: financialMetrics.totalExpenses, token: fmt2(financialMetrics.totalExpenses), page: 4, status: 'Explained Business-Rule Difference' },
+    { sheet: 'Project Viability Summary', cell: 'Profit', label: 'Page 4 Profit Box', ds16Field: 'viabilitySection.netProfit', ds16Val: financialMetrics.netProfit, excelVal: numVal(wsFin, 'D70'), pdfVal: financialMetrics.netProfit, token: fmt2(financialMetrics.netProfit), page: 4, status: 'Explained Business-Rule Difference' },
+
   ];
 
   const mappedChecks = checks.map((c) => {

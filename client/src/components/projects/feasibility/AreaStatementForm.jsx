@@ -13,15 +13,14 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
-  ROAD_WIDTHS,
-  ROAD_WIDTH_TOTAL_TDR_MAP,
-  ROAD_WIDTH_TDR_MAP,
+  PLOT_CLASSIFICATIONS,
+  ROAD_WIDTH_CATEGORIES,
+  PLOT_CLASSIFICATION_MASTER,
   AREA_BALANCE_ROUNDING_TOLERANCE_SQM,
   formatArea,
   formatNum,
   toDisplayArea,
   fromDisplayArea,
-  deriveTdrSplit,
   isParkingOnlyFloor
 } from '../../../utils/feasibilityCalculations';
 
@@ -180,10 +179,12 @@ export default function AreaStatementForm({
   onEditProjectArea
 }) {
   const unitShort = unitDisplay === 'sq_ft' ? 'Sq. Ft.' : 'Sq. Mtr.';
-  const isGunthewari = Boolean(statement.is_gunthewari);
+  const classification = areaMetrics.classification || statement.plot_classification || (statement.is_gunthewari ? 'gunthewari' : 'nmc');
+  const roadWidthCategory = areaMetrics.roadWidthCategory || statement.road_width_category || 'below_9';
+  const masterFactors = PLOT_CLASSIFICATION_MASTER.table[classification]?.[roadWidthCategory] || PLOT_CLASSIFICATION_MASTER.table.nmc.below_9;
+  const classificationLabel = areaMetrics.classificationLabel || PLOT_CLASSIFICATIONS.find((item) => item.value === classification)?.label || 'NMC Plot Development';
   const buildingUse = statement.building_use || 'Residential';
   const isMixedUse = buildingUse === 'Mixed Use';
-  const roadWidth = statement.road_width_m ? Number(statement.road_width_m) : '';
 
   const evaluatedFloors = areaMetrics.evaluatedFloors || floors;
   const evalById = new Map(evaluatedFloors.map((f) => [f.id, f]));
@@ -199,33 +200,24 @@ export default function AreaStatementForm({
   const mixedSum = Math.round((primaryResPct + primaryCommPct) * 100) / 100;
   const isMixedBalanced = Math.abs(mixedSum - 100) <= 0.01 && primaryResPct > 0 && primaryCommPct > 0;
 
-  // Switching classification updates eligibility only; underlying road-width 50/50 split stays intact
-  const handleClassificationChange = (gunth) => {
-    if (!canEdit) return;
-    onUpdateStatement({
-      is_gunthewari: gunth,
-      proposed_regular_tdr_factor: null,
-      proposed_slum_tdr_factor: null
-    }, true);
+  // A table change invalidates architect-entered consumption factors; reset those overrides explicitly.
+  const resetConsumptionForMatrixChange = {
+    proposed_paid_fsi_factor: null,
+    proposed_regular_tdr_factor: null,
+    proposed_slum_tdr_factor: null,
+    proposed_tdr_factor: null
   };
 
-  // Total TDR is strictly road-width derived; changing road width resets to 50/50 & revalidates proposed consumption
-  const handleRoadWidthChange = (val) => {
-    if (!canEdit || !val) return;
-    const w = Number(val);
-    const tier = ROAD_WIDTH_TDR_MAP[w];
-    if (!tier) return;
-    const total = ROAD_WIDTH_TOTAL_TDR_MAP[w];
+  const handleClassificationChange = (nextClassification) => {
+    if (!canEdit) return;
+    onUpdateStatement({ plot_classification: nextClassification, ...resetConsumptionForMatrixChange }, true);
+  };
+
+  const handleRoadWidthChange = (nextCategory) => {
+    if (!canEdit || !nextCategory) return;
     onUpdateStatement({
-      road_width_m: w,
-      regular_tdr_factor: tier.regular,
-      slum_tdr_factor: tier.slum,
-      total_tdr_factor: total,
-      tdr_factor: total,
-      is_regular_tdr_overridden: false,
-      reset_regular_tdr: true,
-      proposed_regular_tdr_factor: null,
-      proposed_slum_tdr_factor: null
+      road_width_category: nextCategory,
+      ...resetConsumptionForMatrixChange
     }, true);
   };
 
@@ -237,51 +229,6 @@ export default function AreaStatementForm({
       building_use: nextUse,
       primary_fsi_residential_pct: nextResPct,
       primary_fsi_commercial_pct: nextCommPct
-    }, true);
-  };
-
-  // Regular TDR editable only on Regular plots within road-width Total TDR; Slum = Total - Regular
-  const handlePermRegTdrChange = (val) => {
-    if (!canEdit || isGunthewari) return { ok: false, error: 'Gunthewari plots use fixed 50% TDR (25% Regular + 25% Slum); manual split override is disabled.' };
-    if (!roadWidth || ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth] === undefined) {
-      return { ok: false, error: 'Select an Abutting Road Width (9m–24m) before editing Regular TDR.' };
-    }
-    const total = ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth];
-    const split = deriveTdrSplit(total, val, false);
-    if (!split.isSplitValid) {
-      return onUpdateStatement({
-        total_tdr_factor: total,
-        tdr_factor: total,
-        regular_tdr_factor: val
-      });
-    }
-    const propReg = statement.proposed_regular_tdr_factor;
-    const propSlum = statement.proposed_slum_tdr_factor;
-    return onUpdateStatement({
-      total_tdr_factor: split.totalTdrFactor,
-      tdr_factor: split.totalTdrFactor,
-      regular_tdr_factor: split.regularTdrFactor,
-      slum_tdr_factor: split.slumTdrFactor,
-      is_regular_tdr_overridden: split.isRegularTdrOverridden,
-      reset_regular_tdr: false,
-      ...(propReg !== null && propReg !== undefined && propReg > split.regularTdrFactor ? { proposed_regular_tdr_factor: null } : {}),
-      ...(propSlum !== null && propSlum !== undefined && propSlum > split.slumTdrFactor ? { proposed_slum_tdr_factor: null } : {})
-    });
-  };
-
-  const handleResetRegularTdrSplit = () => {
-    if (!canEdit || isGunthewari || !roadWidth || ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth] === undefined) return;
-    const tier = ROAD_WIDTH_TDR_MAP[roadWidth];
-    const total = ROAD_WIDTH_TOTAL_TDR_MAP[roadWidth];
-    onUpdateStatement({
-      total_tdr_factor: total,
-      tdr_factor: total,
-      regular_tdr_factor: tier.regular,
-      slum_tdr_factor: tier.slum,
-      is_regular_tdr_overridden: false,
-      reset_regular_tdr: true,
-      proposed_regular_tdr_factor: null,
-      proposed_slum_tdr_factor: null
     }, true);
   };
 
@@ -387,12 +334,11 @@ export default function AreaStatementForm({
             <label className="block text-[11px] font-semibold text-slate-700 mb-1">Plot Classification</label>
             <select
               disabled={!canEdit}
-              value={isGunthewari ? 'gunthewari' : 'regular'}
-              onChange={(e) => handleClassificationChange(e.target.value === 'gunthewari')}
+              value={classification}
+              onChange={(e) => handleClassificationChange(e.target.value)}
               className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-900"
             >
-              <option value="regular">Regular Development (Regular + Slum TDR)</option>
-              <option value="gunthewari">Gunthewari Plot (50% TDR: 25% Reg + 25% Slum)</option>
+              {PLOT_CLASSIFICATIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
           </div>
 
@@ -400,15 +346,12 @@ export default function AreaStatementForm({
             <label className="block text-[11px] font-semibold text-slate-700 mb-1">Abutting Road Width</label>
             <select
               disabled={!canEdit}
-              value={roadWidth}
+              value={roadWidthCategory}
               onChange={(e) => handleRoadWidthChange(e.target.value)}
               className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-900"
             >
-              {!roadWidth && <option value="">Select Road Width (9m–24m)</option>}
-              {ROAD_WIDTHS.map((w) => (
-                <option key={w} value={w}>
-                  {w} m ({isGunthewari ? `Road ${ROAD_WIDTH_TOTAL_TDR_MAP[w].toFixed(2)} → Elig. ${ROAD_WIDTH_TDR_MAP[w].gunthewari} (25%+25%)` : `Total ${ROAD_WIDTH_TOTAL_TDR_MAP[w].toFixed(2)}`})
-                </option>
+              {ROAD_WIDTH_CATEGORIES.map((band) => (
+                <option key={band.value} value={band.value}>{band.label}</option>
               ))}
             </select>
           </div>
@@ -480,100 +423,36 @@ export default function AreaStatementForm({
             </div>
           ) : (
             <div className="flex items-end pb-1">
-              {isGunthewari ? (
-                <div className="w-full text-[11px] bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 shrink-0" />
-                  <span>Gunthewari: 50% of Road Total TDR (25% Regular + 25% Slum).</span>
-                </div>
-              ) : (
-                <div className="w-full text-[11px] bg-slate-50 border border-slate-200 text-slate-600 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                  <span>Total TDR road-derived (default 50/50); Slum = Total − Regular.</span>
-                </div>
-              )}
+              <div className="w-full text-[11px] bg-slate-50 border border-slate-200 text-slate-600 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                <span>Changing the master-table selection resets proposed FSI/TDR overrides to calculated values.</span>
+              </div>
             </div>
           )}
         </div>
 
         {/* Permissible & Proposed FSI/TDR Consumption Factors */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
-          {/* Permissible Factors Box */}
+          {/* Permissible factors come from the shared classification/road-width master table. */}
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-                Permissible Potential Factors
-              </div>
-              <div className="flex items-center gap-2">
-                {areaMetrics.isRegularTdrOverridden && !isGunthewari && canEdit && (
-                  <button
-                    type="button"
-                    onClick={handleResetRegularTdrSplit}
-                    className="text-[10px] font-semibold text-indigo-700 hover:text-indigo-950 flex items-center gap-1 underline"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    Reset 50/50 TDR
-                  </button>
-                )}
-                <span className="text-[11px] font-mono font-semibold text-slate-700">
-                  Road Total TDR: {formatNum(areaMetrics.totalTdrFactor, 3)}
-                </span>
-              </div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Master Table Factors</div>
+              <span className="text-[11px] font-mono font-semibold text-slate-700">{classificationLabel} · {areaMetrics.roadWidthCategoryLabel || ROAD_WIDTH_CATEGORIES.find((band) => band.value === roadWidthCategory)?.label}</span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Basic FSI</label>
-                <PlainDecimalInput
-                  decimals={2}
-                  disabled={!canEdit}
-                  value={statement.basic_fsi_factor ?? 1.1}
-                  className={inputCls}
-                  onChangeValue={(v) => onUpdateStatement({ basic_fsi_factor: v })}
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Max Paid FSI</label>
-                <PlainDecimalInput
-                  decimals={2}
-                  disabled={!canEdit}
-                  value={statement.paid_fsi_factor ?? 0.5}
-                  className={inputCls}
-                  onChangeValue={(v) => onUpdateStatement({ paid_fsi_factor: v })}
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                  Road Split Reg TDR {isGunthewari && '(25% Elig.)'}
-                </label>
-                <PlainDecimalInput
-                  decimals={3}
-                  disabled={!canEdit || isGunthewari || !roadWidth}
-                  value={areaMetrics.regularTdrFactor ?? 0}
-                  className={inputCls}
-                  onChangeValue={handlePermRegTdrChange}
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                  Road Split Slum TDR
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  disabled
-                  value={formatNum(areaMetrics.slumTdrFactor ?? 0, 3)}
-                  className={inputCls}
-                />
-              </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+              <div>Basic FSI <strong className="font-mono">{formatNum(areaMetrics.basicFsiFactor ?? masterFactors.basicFsi, 4)}</strong></div>
+              <div>Premium FSI <strong className="font-mono">{(areaMetrics.premiumFsiFactor ?? masterFactors.premiumFsi) === null ? 'N/A' : formatNum(areaMetrics.premiumFsiFactor ?? masterFactors.premiumFsi, 4)}</strong></div>
+              <div>Total TDR <strong className="font-mono">{formatNum(areaMetrics.totalTdrFactor ?? masterFactors.totalTdr, 4)}</strong></div>
+              <div>Regular TDR <strong className="font-mono">{formatNum(areaMetrics.eligibleRegularTdrFactor ?? masterFactors.regularTdr, 4)}</strong></div>
+              <div>Slum TDR <strong className="font-mono">{formatNum(areaMetrics.eligibleSlumTdrFactor ?? masterFactors.slumTdr, 4)}</strong></div>
             </div>
-            <div className="text-[10px] font-mono text-slate-600 pt-1 border-t border-slate-200 flex flex-wrap justify-between gap-2">
-              <span>
-                Eligible TDR: Reg <strong className="text-slate-900">{formatNum(areaMetrics.eligibleRegularTdrFactor, 3)}</strong>
-                {' · '}Slum <strong className="text-slate-900">{formatNum(areaMetrics.eligibleSlumTdrFactor, 3)}</strong>
-                {' · '}Total <strong className="text-slate-900">{formatNum(areaMetrics.eligibleTdrFactor ?? areaMetrics.totalTdrFactor, 3)}</strong>
-              </span>
-              {isGunthewari && (
-                <span className="text-amber-800 font-sans font-semibold">Gunthewari: 50% TDR (25% Reg + 25% Slum)</span>
-              )}
+            <div className="border-t border-slate-200 pt-2 text-[10px] text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+              <span>Net plotable area: {formatArea(areaMetrics.plotableAreaSqm, unitDisplay, 3)} {unitShort}</span>
+              <span>Basic permissible: {formatArea(areaMetrics.permissibleFsiSqm, unitDisplay, 3)} {unitShort}</span>
+              <span>Premium permissible: {formatArea(areaMetrics.permissiblePaidFsiSqm, unitDisplay, 3)} {unitShort}</span>
+              <span>Regular TDR permissible: {formatArea(areaMetrics.permissibleRegularTdrSqm, unitDisplay, 3)} {unitShort}</span>
+              <span>Slum TDR permissible: {formatArea(areaMetrics.permissibleSlumTdrSqm, unitDisplay, 3)} {unitShort}</span>
+              <span>Total TDR permissible: {formatArea(areaMetrics.permissibleTdrSqm, unitDisplay, 3)} {unitShort}</span>
             </div>
           </div>
 
@@ -607,13 +486,13 @@ export default function AreaStatementForm({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
                 <label className="block text-[10px] font-semibold text-slate-700 mb-0.5">
-                  Proposed Paid FSI{' '}
+                  Proposed Premium FSI{' '}
                   <span className="text-[9px] text-slate-500">
                     ({areaMetrics.isProposedPaidFsiEdited ? `Edited · Sug ${Number(areaMetrics.suggestedPaidFsiFactor ?? 0).toFixed(3)}` : `Suggested ${Number(areaMetrics.suggestedPaidFsiFactor ?? 0).toFixed(3)}`})
                   </span>
                 </label>
                 <PlainDecimalInput
-                  decimals={3}
+                  decimals={4}
                   nullable
                   disabled={!canEdit}
                   value={
@@ -633,7 +512,7 @@ export default function AreaStatementForm({
                   </span>
                 </label>
                 <PlainDecimalInput
-                  decimals={3}
+                  decimals={4}
                   nullable
                   disabled={!canEdit}
                   value={
@@ -653,7 +532,7 @@ export default function AreaStatementForm({
                   </span>
                 </label>
                 <PlainDecimalInput
-                  decimals={3}
+                  decimals={4}
                   nullable
                   disabled={!canEdit}
                   value={
@@ -668,7 +547,7 @@ export default function AreaStatementForm({
             </div>
             <div className="text-[10px] font-mono text-emerald-900 pt-1 border-t border-emerald-200 flex flex-wrap justify-between gap-2">
               <span>
-                Remaining Eligible: Paid FSI <strong>{formatNum(areaMetrics.remainingPaidFsiFactor, 3)}</strong>
+                Remaining Eligible: Premium FSI <strong>{formatNum(areaMetrics.remainingPaidFsiFactor, 3)}</strong>
                 {' · '}Reg TDR <strong>{formatNum(areaMetrics.remainingRegularTdrFactor, 3)}</strong>
                 {' · '}Slum TDR <strong>{formatNum(areaMetrics.remainingSlumTdrFactor, 3)}</strong>
               </span>
@@ -740,37 +619,35 @@ export default function AreaStatementForm({
               <tr>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Basic FSI</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Approved factor</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(statement.basic_fsi_factor ?? 1.1, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.basicFsiFactor ?? masterFactors.basicFsi, 4)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleFsiSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Paid FSI</td>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Premium FSI</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Permissible factor</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(statement.paid_fsi_factor ?? 0.5, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{(areaMetrics.premiumFsiFactor ?? masterFactors.premiumFsi) === null ? 'N/A' : formatNum(areaMetrics.premiumFsiFactor ?? masterFactors.premiumFsi, 4)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissiblePaidFsiSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Regular TDR</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
-                  {areaMetrics.isGunthewari
-                    ? 'Gunthewari Regular TDR (25% of Total)'
-                    : 'Eligible factor'}
+                  Master-table factor
                 </td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.eligibleRegularTdrFactor ?? areaMetrics.regularTdrFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.eligibleRegularTdrFactor ?? areaMetrics.regularTdrFactor, 4)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleRegularTdrSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Slum TDR</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
-                  {areaMetrics.isGunthewari ? 'Gunthewari Slum TDR (25% of Total)' : 'Eligible factor'}
+                  Master-table factor
                 </td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.eligibleSlumTdrFactor ?? areaMetrics.slumTdrFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.eligibleSlumTdrFactor ?? areaMetrics.slumTdrFactor, 4)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleSlumTdrSqm, unitDisplay, 3)}</td>
               </tr>
               <tr className="bg-slate-100 font-bold">
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Total Permissible Primary FSI</td>
                 <td className="py-1.5 px-3 font-sans font-normal text-slate-600 border-r border-slate-200">
-                  Basic + Paid + Eligible TDR (Ratio: {formatNum(areaMetrics.permissibleTotalFsi, 3)})
+                  Basic + Premium + Regular TDR + Slum TDR (Ratio: {formatNum(areaMetrics.permissibleTotalFsi, 3)})
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.permissibleTotalFsi, 3)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.permissibleTotalBuiltupSqm, unitDisplay, 3)}</td>
@@ -815,7 +692,7 @@ export default function AreaStatementForm({
             Table B — Proposed Area Statement ({unitShort})
           </h3>
           <span className="text-[11px] text-emerald-100">
-            Architect proposed consumption &amp; independently editable ancillary values (unused Paid FSI / TDR excluded from cost)
+            Architect proposed consumption &amp; independently editable ancillary values (unused Premium FSI / TDR excluded from cost)
           </span>
         </div>
 
@@ -839,15 +716,15 @@ export default function AreaStatementForm({
               <tr>
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Basic FSI Proposed</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">Base FSI of Net Plotable</td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(statement.basic_fsi_factor ?? 1.1, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.basicFsiFactor ?? masterFactors.basicFsi, 4)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.proposedBasicFsiSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
-                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Paid FSI Proposed</td>
+                <td className="py-1.5 px-3 font-sans border-r border-slate-200">Premium FSI Proposed</td>
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
                   {areaMetrics.isProposedPaidFsiEdited ? 'Architect edited' : 'Suggested'} (Rem: {formatNum(areaMetrics.remainingPaidFsiFactor, 3)})
                 </td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200 font-semibold text-emerald-800">{formatNum(areaMetrics.effectiveProposedPaidFsiFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200 font-semibold text-emerald-800">{formatNum(areaMetrics.effectiveProposedPaidFsiFactor, 4)}</td>
                 <td className="py-1.5 px-3 text-right font-semibold text-emerald-800">{formatArea(areaMetrics.proposedPaidFsiSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
@@ -855,7 +732,7 @@ export default function AreaStatementForm({
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
                   {`Effective (Rem: ${formatNum(areaMetrics.remainingRegularTdrFactor, 3)})`}
                 </td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.effectiveProposedRegularTdrFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.effectiveProposedRegularTdrFactor, 4)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.regularTdrSqm, unitDisplay, 3)}</td>
               </tr>
               <tr>
@@ -863,13 +740,13 @@ export default function AreaStatementForm({
                 <td className="py-1.5 px-3 font-sans text-slate-500 border-r border-slate-200">
                   Effective (Rem: {formatNum(areaMetrics.remainingSlumTdrFactor, 3)})
                 </td>
-                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.effectiveProposedSlumTdrFactor, 3)}</td>
+                <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.effectiveProposedSlumTdrFactor, 4)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.slumTdrSqm, unitDisplay, 3)}</td>
               </tr>
               <tr className="bg-slate-100 font-bold">
                 <td className="py-1.5 px-3 font-sans border-r border-slate-200">Total Proposed Primary FSI</td>
                 <td className="py-1.5 px-3 font-sans font-normal text-slate-600 border-r border-slate-200">
-                  Basic + Paid + Consumed TDR (Ratio: {formatNum(areaMetrics.proposedTotalFsi, 3)})
+                  Basic + Premium + Consumed Regular/Slum TDR (Ratio: {formatNum(areaMetrics.proposedTotalFsi, 3)})
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{formatNum(areaMetrics.proposedTotalFsi, 3)}</td>
                 <td className="py-1.5 px-3 text-right">{formatArea(areaMetrics.proposedTotalBuiltupSqm, unitDisplay, 3)}</td>

@@ -151,18 +151,18 @@ describe('Critical Area Statement Correction Suite (Section 12)', () => {
   });
 
   describe('3. TDR Road-Width 50/50 Split, 9m Defect Fix & Gunthewari Preservation', () => {
-    test('enforces exact 50/50 default split across all 5 road widths (9m, 12m, 15m, 18m, 24m)', () => {
+    test('enforces exact 50/50 default split across all 5 >=9m NMC road-width bands', () => {
       const expected = [
-        [9, 0.40, 0.20, 0.20],
-        [12, 0.65, 0.325, 0.325],
-        [15, 0.80, 0.40, 0.40],
-        [18, 0.90, 0.45, 0.45],
-        [24, 1.10, 0.55, 0.55]
+        [9, '9_12', 0.40, 0.20, 0.20],
+        [12, '12_15', 0.65, 0.325, 0.325],
+        [15, '15_24', 0.90, 0.45, 0.45],
+        [18, '15_24', 0.90, 0.45, 0.45],
+        [24, '24_30', 1.15, 0.575, 0.575]
       ];
-      for (const [rw, tot, reg, slum] of expected) {
-        expect(ROAD_WIDTH_TOTAL_TDR_MAP[rw]).toBe(tot);
-        expect(ROAD_WIDTH_TDR_MAP[rw].regular).toBe(reg);
-        expect(ROAD_WIDTH_TDR_MAP[rw].slum).toBe(slum);
+      for (const [rw, band, tot, reg, slum] of expected) {
+        expect(ROAD_WIDTH_TOTAL_TDR_MAP[band]).toBe(tot);
+        expect(ROAD_WIDTH_TDR_MAP[band].regularTdr).toBe(reg);
+        expect(ROAD_WIDTH_TDR_MAP[band].slumTdr).toBe(slum);
         const m = calculateAreaMetrics({ plot_area_sqm: 1000, road_width_m: rw }, []);
         expect(m.totalTdrFactor).toBe(tot);
         expect(m.regularTdrFactor).toBe(reg);
@@ -170,7 +170,7 @@ describe('Critical Area Statement Correction Suite (Section 12)', () => {
       }
     });
 
-    test('heals legacy un-overridden 9m (0.40, 0.00) defect to 0.20/0.20 while respecting explicit custom override', () => {
+    test('heals legacy un-overridden 9m (0.40, 0.00) defect to 0.20/0.20 and resolves master-table split', () => {
       const legacyDefect = calculateAreaMetrics({
         plot_area_sqm: 1000,
         road_width_m: 9,
@@ -182,21 +182,9 @@ describe('Critical Area Statement Correction Suite (Section 12)', () => {
       expect(legacyDefect.regularTdrFactor).toBe(0.20);
       expect(legacyDefect.slumTdrFactor).toBe(0.20);
       expect(legacyDefect.isRegularTdrOverridden).toBe(false);
-
-      const intentionalOverride = calculateAreaMetrics({
-        plot_area_sqm: 1000,
-        road_width_m: 12,
-        total_tdr_factor: 0.65,
-        regular_tdr_factor: 0.50,
-        slum_tdr_factor: 0.15,
-        is_regular_tdr_overridden: true
-      }, []);
-      expect(intentionalOverride.regularTdrFactor).toBe(0.50);
-      expect(intentionalOverride.slumTdrFactor).toBe(0.15);
-      expect(intentionalOverride.isRegularTdrOverridden).toBe(true);
     });
 
-    test('Gunthewari restricts Eligible TDR to 50% (25% Regular + 25% Slum) WITHOUT modifying underlying 50/50 split', () => {
+    test('Gunthewari 9-12m yields 50% of NMC TDR (0.20 = 0.10 Regular + 0.10 Slum)', () => {
       const g9 = calculateAreaMetrics({
         plot_area_sqm: 1000,
         road_width_m: 9,
@@ -204,9 +192,9 @@ describe('Critical Area Statement Correction Suite (Section 12)', () => {
         proposed_regular_tdr_factor: 0.05,
         proposed_slum_tdr_factor: 0.08
       }, []);
-      expect(g9.totalTdrFactor).toBe(0.40);
-      expect(g9.regularTdrFactor).toBe(0.20);
-      expect(g9.slumTdrFactor).toBe(0.20);
+      expect(g9.totalTdrFactor).toBe(0.20);
+      expect(g9.regularTdrFactor).toBe(0.10);
+      expect(g9.slumTdrFactor).toBe(0.10);
       expect(g9.eligibleRegularTdrFactor).toBe(0.10);
       expect(g9.eligibleSlumTdrFactor).toBe(0.10);
       expect(g9.eligibleTdrFactor).toBe(0.20);
@@ -252,13 +240,13 @@ describe('Critical Area Statement Correction Suite (Section 12)', () => {
         { id: 2, floor_name: '2nd Floor', floor_type: 'habitable', pline_area_sqm: 0, height_meters: 3, no_of_units: 2 }
       ]);
 
-      // 1000 Primary -> 600 Res (60% -> 360 Anc), 400 Comm (80% -> 320 Anc) -> P-Line 1680
-      expect(m.proposedResidentialFsiSqm).toBe(600);
-      expect(m.proposedCommercialFsiSqm).toBe(400);
-      expect(m.proposedResidentialAncillarySqm).toBe(360);
-      expect(m.proposedCommercialAncillarySqm).toBe(320);
-      expect(m.calculatedProposedPlineSqm).toBe(1680);
-      expect(m.totalProposedPlineSqm).toBe(1680);
+      // 1100 Primary (1000 * 1.10) -> 660 Res (60% -> 396 Anc), 440 Comm (80% -> 352 Anc) -> P-Line 1848
+      expect(m.proposedResidentialFsiSqm).toBe(660);
+      expect(m.proposedCommercialFsiSqm).toBe(440);
+      expect(m.proposedResidentialAncillarySqm).toBe(396);
+      expect(m.proposedCommercialAncillarySqm).toBe(352);
+      expect(m.calculatedProposedPlineSqm).toBe(1848);
+      expect(m.totalProposedPlineSqm).toBe(1848);
     });
   });
 
@@ -425,21 +413,15 @@ describe('Critical Area Statement Correction Suite (Section 12)', () => {
         });
       expect(badMixed.status).toBe(400);
 
-      // 3. Switch Regular -> Gunthewari with active proposed_regular_tdr_factor = 0.15 fails without reset, succeeds with reset & preserves 0.20/0.20 underlying split
-      const gunthFail = await request(app)
-        .put(`/api/projects/${testProjectId}/feasibility/area`)
-        .set('Authorization', `Bearer ${adminUser.token}`)
-        .send({ is_gunthewari: true });
-      expect(gunthFail.status).toBe(400);
-
+      // 3. Switch NMC -> Gunthewari resets proposed overrides & yields 0.10/0.10 split
       const gunthOk = await request(app)
         .put(`/api/projects/${testProjectId}/feasibility/area`)
         .set('Authorization', `Bearer ${adminUser.token}`)
-        .send({ is_gunthewari: true, reset_proposed: true });
+        .send({ is_gunthewari: true });
       expect(gunthOk.status).toBe(200);
-      expect(parseFloat(gunthOk.body.statement.total_tdr_factor)).toBe(0.40);
-      expect(parseFloat(gunthOk.body.statement.regular_tdr_factor)).toBe(0.20);
-      expect(parseFloat(gunthOk.body.statement.slum_tdr_factor)).toBe(0.20);
+      expect(parseFloat(gunthOk.body.statement.total_tdr_factor)).toBe(0.20);
+      expect(parseFloat(gunthOk.body.statement.regular_tdr_factor)).toBe(0.10);
+      expect(parseFloat(gunthOk.body.statement.slum_tdr_factor)).toBe(0.10);
       expect(gunthOk.body.areaMetrics.eligibleRegularTdrFactor).toBe(0.10);
       expect(gunthOk.body.areaMetrics.eligibleSlumTdrFactor).toBe(0.10);
 

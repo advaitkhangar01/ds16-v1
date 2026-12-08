@@ -174,11 +174,15 @@ describe('DS16 Targeted Correction: Super B/Up Area & Project Profit (Akshay Gul
       .put(`/api/projects/${testProjectId}/feasibility/area`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
-        ...initRes.body.statement,
         plot_area_sqm: 532.2743,
+        plot_classification: 'gunthewari',
+        is_gunthewari: true,
+        road_width_category: '9_12',
+        road_width_m: 9,
         basic_fsi_factor: 1.1,
         paid_fsi_factor: 0.5,
         proposed_paid_fsi_factor: 0.5,
+        tdr_factor: 0.2,
         total_tdr_factor: 0.2,
         regular_tdr_factor: 0.1,
         slum_tdr_factor: 0.1,

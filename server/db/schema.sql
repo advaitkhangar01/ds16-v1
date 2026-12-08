@@ -223,6 +223,15 @@ CREATE TABLE IF NOT EXISTS vendors (
   remarks TEXT
 );
 
+CREATE TABLE IF NOT EXISTS project_vendors (
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  vendor_id INTEGER NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (project_id, vendor_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_vendors_vendor_id ON project_vendors(vendor_id);
+
 -- 14. Documents table
 CREATE TABLE IF NOT EXISTS documents (
   id SERIAL PRIMARY KEY,
@@ -325,6 +334,7 @@ CREATE TABLE IF NOT EXISTS payroll (
   net_paid DECIMAL(15, 2) NOT NULL,
   payment_date DATE DEFAULT CURRENT_DATE,
   status VARCHAR(20) DEFAULT 'paid',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   is_manual_override BOOLEAN DEFAULT FALSE,
   UNIQUE(user_id, month, year)
 );
@@ -393,6 +403,11 @@ CREATE TABLE IF NOT EXISTS monthly_closing_log (
   closed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   notes TEXT,
   financial_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+  had_pending_payroll BOOLEAN NOT NULL DEFAULT FALSE,
+  pending_payroll_count INTEGER NOT NULL DEFAULT 0,
+  pending_payroll_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
+  close_reason TEXT,
+  snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
   is_verified BOOLEAN NOT NULL DEFAULT FALSE,
   verified_by INT REFERENCES users(id) ON DELETE SET NULL,
   verified_at TIMESTAMPTZ,

@@ -133,10 +133,10 @@ describe('DS16 Ancillary Area Separation & Correction (Phase 8)', () => {
     expect(m1.proposedCommercialAncillarySqm).toBeCloseTo(1100 * 0.40 * 0.80, 2); // 352
     expect(m1.permissibleResidentialAncillarySqm).toBeCloseTo(810, 2);
 
-    // Changing permissible paid_fsi_factor from 0.5 to 0.3 preserves manual override 250
-    const m2 = calculateAreaMetrics({ ...base, paid_fsi_factor: 0.3 }, []);
+    // Changing classification from NMC (12_15: 1.1+0.5+0.65=2.25) to NMRDA (12_15: 1.1+0.3+0.60=2.00) preserves manual override 250
+    const m2 = calculateAreaMetrics({ ...base, plot_classification: 'nmrda', road_width_category: '12_15' }, []);
     expect(m2.proposedResidentialAncillarySqm).toBe(250);
-    expect(m2.permissibleResidentialAncillarySqm).toBeCloseTo(2050 * 0.60 * 0.60, 2);
+    expect(m2.permissibleResidentialAncillarySqm).toBeCloseTo(2000 * 0.60 * 0.60, 2);
   });
 
   test('9, 10, 11 & 12. Explicit 0 persistence, null reset, override survival across allocation change, and basis-drift warning', async () => {

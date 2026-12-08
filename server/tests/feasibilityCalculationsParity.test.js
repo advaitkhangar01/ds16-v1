@@ -7,21 +7,18 @@ describe('Phase 4: Calculation Accuracy & Formula Parity', () => {
   });
 
   describe('CALC-004: Explicit Zero-Value Preservation', () => {
-    it('preserves tdr_factor = 0 without defaulting to 0.65', () => {
+    it('preserves tdr_factor = 0 on below_9 without defaulting to 0.65', () => {
       const stmt = {
         plot_area_sqm: 1000,
         dp_deductions_sqm: 100,
-        basic_fsi_factor: 1.1,
-        paid_fsi_factor: 0.5,
-        tdr_factor: 0, // explicit zero
-        regular_tdr_factor: 0,
-        slum_tdr_factor: 0,
+        plot_classification: 'nmc',
+        road_width_category: 'below_9',
         building_use: 'Residential'
       };
       const metrics = calculateAreaMetrics(stmt, []);
       expect(metrics.plotableAreaSqm).toBe(900);
       expect(metrics.permissibleTdrSqm).toBe(0);
-      expect(metrics.permissibleTotalBuiltupSqm).toBe(900 * 1.1 + 900 * 0.5);
+      expect(metrics.permissibleTotalBuiltupSqm).toBeCloseTo(900 * 1.1, 4);
     });
 
     it('preserves floor height_meters = 0 without defaulting to 3.00', () => {

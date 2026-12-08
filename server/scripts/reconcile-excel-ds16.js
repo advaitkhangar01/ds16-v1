@@ -9,7 +9,6 @@ const {
   SQM_TO_SQFT,
   calculateAreaMetrics,
   calculateFinancialMetrics,
-  evaluateRedevelopmentPlots,
   validateAreaStatementInputs
 } = require('../services/feasibilityEngine');
 
@@ -117,7 +116,6 @@ async function main() {
   const wsBasic = wb.getWorksheet('AREA BASIC (SQ M)');
   const wsPlotSqft = wb.getWorksheet('PLOT NO. 01 Area (SQ ft)');
   const wsFin = wb.getWorksheet('FINANCIAL VIABILITY');
-  const wsSociety = wb.getWorksheet('Financial Statement for Society');
   const wsParking = wb.getWorksheet('PARKING');
 
   // 1. Inspect all worksheets
@@ -240,7 +238,6 @@ async function main() {
     { field: 'Stacked Parking Slots', sheet: 'FINANCIAL VIABILITY', cell: 'G44', value: stackedParkingCount, unit: 'slots', ds16Input: 'financial.stacked_parking_slots' },
     { field: 'Stacked Parking Cost/Slot', sheet: 'FINANCIAL VIABILITY', cell: 'G44', value: stackedParkingRate, unit: 'INR', ds16Input: 'financial.stacked_parking_cost_per_slot' },
     { field: 'Salable Units (6 rows)', sheet: 'FINANCIAL VIABILITY', cell: 'C52:G57', value: 22, unit: 'units', ds16Input: 'salableUnits' },
-    { field: 'Redevelopment Plots (2 plots)', sheet: 'Financial Statement for Society', cell: 'C5:D24', value: 2, unit: 'plots', ds16Input: 'redevelopmentPlots' }
   ];
 
   // 3. Build DS16 authoritative input fixtures and run engine
@@ -292,27 +289,6 @@ async function main() {
   };
 
   const financialMetrics = calculateFinancialMetrics(financialInput, statutoryItems, salableUnits, areaMetrics);
-
-  // Redevelopment plots from Financial Statement for Society
-  const redevRows = [
-    {
-      id: 1,
-      project_id: 1,
-      plot_identifier: 'PLOT NO. 01',
-      source_mode: 'unattributed',
-      liaisoning_cost: numVal(cellInfo(wsSociety, 'D10')),
-      expected_profit_salable: numVal(cellInfo(wsSociety, 'D12'))
-    },
-    {
-      id: 2,
-      project_id: 1,
-      plot_identifier: 'PLOT NO. 02',
-      source_mode: 'unattributed',
-      liaisoning_cost: numVal(cellInfo(wsSociety, 'D19')),
-      expected_profit_salable: numVal(cellInfo(wsSociety, 'D21'))
-    }
-  ];
-  const redevSummary = evaluateRedevelopmentPlots(redevRows, financialMetrics, {});
 
   // 4. Compare all outputs
   const comparisons = [
@@ -379,10 +355,7 @@ async function main() {
     compareMetric({ module: 'H. Viability', name: 'Total Project Cost', excelSheet: 'FINANCIAL VIABILITY', excelCell: 'J45', excelFormula: cellInfo(wsFin, 'J45').formula, excelResult: numVal(cellInfo(wsFin, 'J45')), ds16Result: financialMetrics.totalProjectCost, unit: 'INR', tolerance: 1, classificationIfDiff: 'EXPLAINED_BY_STATUTORY_AND_PLINE_DIFFS' }),
     compareMetric({ module: 'H. Viability', name: 'Net Profit', excelSheet: 'FINANCIAL VIABILITY', excelCell: 'D70', excelFormula: cellInfo(wsFin, 'D70').formula, excelResult: numVal(cellInfo(wsFin, 'D70')), ds16Result: financialMetrics.netProfit, unit: 'INR', tolerance: 1, classificationIfDiff: 'EXPLAINED_BY_COST_AND_RECEIPT_DIFFS' }),
 
-    // I. Multi-Plot Redevelopment
-    compareMetric({ module: 'I. Multi-Plot', name: 'Plot 01 Liaisoning Cost', excelSheet: 'Financial Statement for Society', excelCell: 'D10', excelFormula: null, excelResult: numVal(cellInfo(wsSociety, 'D10')), ds16Result: redevSummary.plots[0].liaisoning_cost.amount, unit: 'INR', tolerance: 0.01 }),
-    compareMetric({ module: 'I. Multi-Plot', name: 'Plot 02 Liaisoning Cost', excelSheet: 'Financial Statement for Society', excelCell: 'D19', excelFormula: null, excelResult: numVal(cellInfo(wsSociety, 'D19')), ds16Result: redevSummary.plots[1].liaisoning_cost.amount, unit: 'INR', tolerance: 0.01 }),
-    compareMetric({ module: 'I. Multi-Plot', name: 'Combined Profit (Plot 01 & 02)', excelSheet: 'Financial Statement for Society', excelCell: 'D24', excelFormula: cellInfo(wsSociety, 'D24').formula, excelResult: numVal(cellInfo(wsSociety, 'D24')), ds16Result: redevSummary.totalProfitAllPlots, unit: 'INR', tolerance: 0.01 })
+
   ];
 
   const passedCount = comparisons.filter((c) => c.status === 'PASS').length;

@@ -92,12 +92,9 @@ describe('Phase 9: Scope-Corrected DS16 Feasibility Rebuild Suite', () => {
       const stmt = {
         plot_area_sqm: 1000,
         dp_deductions_sqm: 0,
-        basic_fsi_factor: 1.1,
-        paid_fsi_factor: 0.5,
+        plot_classification: 'nmc',
+        road_width_category: '12_15',
         proposed_paid_fsi_factor: 0.2,
-        regular_tdr_factor: 0.325,
-        slum_tdr_factor: 0.325,
-        total_tdr_factor: 0.65,
         proposed_regular_tdr_factor: 0,
         proposed_slum_tdr_factor: 0.1,
         building_use: 'Residential'
@@ -125,7 +122,7 @@ describe('Phase 9: Scope-Corrected DS16 Feasibility Rebuild Suite', () => {
       expect(fin.costOfTdrB).toBe(2200000);
     });
 
-    test('FR-08: Gunthewari locks Regular TDR eligibility to 0, computes Slum TDR only, preserves underlying split, and rejects invalid Regular TDR inputs', () => {
+    test('FR-08: Gunthewari 15-24m permits 50% of NMC TDR (0.45 = 0.225 Regular + 0.225 Slum) and rejects excess Regular TDR', () => {
       const { validateAreaStatementInputs } = require('../services/feasibilityEngine');
       const invalidCheck = validateAreaStatementInputs({
         plot_area_sqm: 1000,
@@ -145,14 +142,12 @@ describe('Phase 9: Scope-Corrected DS16 Feasibility Rebuild Suite', () => {
       }, []);
 
       expect(m.isGunthewari).toBe(true);
-      // Underlying road-width 50/50 split preserved (0.80 -> 0.40 + 0.40)
-      expect(m.totalTdrFactor).toBe(0.80);
-      expect(m.regularTdrFactor).toBe(0.40);
-      expect(m.slumTdrFactor).toBe(0.40);
-      // Gunthewari eligibility = 50% of Road Total TDR split equally (25% Regular + 25% Slum = 0.20 + 0.20 = 0.40)
-      expect(m.eligibleRegularTdrFactor).toBe(0.20);
-      expect(m.eligibleSlumTdrFactor).toBe(0.20);
-      expect(m.eligibleTdrFactor).toBe(0.40);
+      expect(m.totalTdrFactor).toBe(0.45);
+      expect(m.regularTdrFactor).toBe(0.225);
+      expect(m.slumTdrFactor).toBe(0.225);
+      expect(m.eligibleRegularTdrFactor).toBe(0.225);
+      expect(m.eligibleSlumTdrFactor).toBe(0.225);
+      expect(m.eligibleTdrFactor).toBe(0.45);
       expect(m.effectiveProposedRegularTdrFactor).toBe(0);
     });
 
@@ -257,7 +252,7 @@ describe('Phase 9: Scope-Corrected DS16 Feasibility Rebuild Suite', () => {
       expect(prevRes.body.financialMetrics.tdrPurchaseFactor).toBe(0.60);
     });
 
-    test('PUT /area rejects Gunthewari Proposed Regular TDR > 25% limit and persists approved inputs + optimistic version check', async () => {
+    test('PUT /area rejects non-zero Gunthewari Proposed Regular TDR and persists approved inputs + optimistic version check', async () => {
       const badGunth = await request(app)
         .put(`/api/projects/${testProjectId}/feasibility/area`)
         .set('Authorization', `Bearer ${adminUser.token}`)
@@ -497,25 +492,18 @@ describe('Phase 9: Scope-Corrected DS16 Feasibility Rebuild Suite', () => {
         .send({ road_width_m: 12, is_gunthewari: false, proposed_regular_tdr_factor: 0.30, proposed_slum_tdr_factor: 0.30 });
       expect(setRegProp.status).toBe(200);
 
-      // Switching to Gunthewari WITHOUT resetting invalidates existing proposed_regular_tdr_factor (0.30 > 0)
-      const switchNoReset = await request(app)
+      // Switching to Gunthewari automatically resets proposed overrides and applies 50/50 Gunthewari master factors (0.1625/0.1625)
+      const switchToGunth = await request(app)
         .put(`/api/projects/${testProjectId}/feasibility/area`)
         .set('Authorization', `Bearer ${adminUser.token}`)
         .send({ is_gunthewari: true });
-      expect(switchNoReset.status).toBe(400);
-
-      // Switching to Gunthewari WITH reset_proposed: true succeeds, preserves underlying split (0.325/0.325), and restricts eligibility to Slum only
-      const switchWithReset = await request(app)
-        .put(`/api/projects/${testProjectId}/feasibility/area`)
-        .set('Authorization', `Bearer ${adminUser.token}`)
-        .send({ is_gunthewari: true, reset_proposed: true });
-      expect(switchWithReset.status).toBe(200);
-      expect(parseFloat(switchWithReset.body.statement.total_tdr_factor)).toBe(0.65);
-      expect(parseFloat(switchWithReset.body.statement.regular_tdr_factor)).toBe(0.325);
-      expect(parseFloat(switchWithReset.body.statement.slum_tdr_factor)).toBe(0.325);
-      expect(switchWithReset.body.areaMetrics.eligibleRegularTdrFactor).toBe(0.1625);
-      expect(switchWithReset.body.areaMetrics.eligibleSlumTdrFactor).toBe(0.1625);
-      expect(switchWithReset.body.areaMetrics.eligibleTdrFactor).toBe(0.325);
+      expect(switchToGunth.status).toBe(200);
+      expect(parseFloat(switchToGunth.body.statement.total_tdr_factor)).toBe(0.325);
+      expect(parseFloat(switchToGunth.body.statement.regular_tdr_factor)).toBe(0.1625);
+      expect(parseFloat(switchToGunth.body.statement.slum_tdr_factor)).toBe(0.1625);
+      expect(switchToGunth.body.areaMetrics.eligibleRegularTdrFactor).toBe(0.1625);
+      expect(switchToGunth.body.areaMetrics.eligibleSlumTdrFactor).toBe(0.1625);
+      expect(switchToGunth.body.areaMetrics.eligibleTdrFactor).toBe(0.325);
     });
   });
 });

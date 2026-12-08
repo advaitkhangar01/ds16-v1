@@ -16,15 +16,16 @@ const {
   DEFAULT_ADDITIONAL_EXPENSES,
   parseNum,
   parseOptNum,
+  CLASSIFICATION_CODES,
+  ROAD_WIDTH_CATEGORIES,
+  normalizePlotClassification,
+  normalizeRoadWidthCategory,
+  resolvePermissibleTdr,
   isParkingOnlyFloor,
   isGroundParkingFloor,
   validateAreaStatementInputs,
   calculateAreaMetrics,
   calculateFinancialMetrics,
-  evaluateRedevelopmentPlots,
-  ROAD_WIDTH_TDR_MAP,
-  ROAD_WIDTH_TOTAL_TDR_MAP,
-  deriveTdrSplit
 } = require('../services/feasibilityEngine');
 const { reconcileBuildingFloors } = require('../services/buildingHierarchyService');
 const {
@@ -66,63 +67,6 @@ const DEFAULT_STATUTORY_CATALOG = [
   { code: 'RAIN_WATER_HARVESTING', name: 'RAIN WATER HARVESTING CHARGES', basis: 'manual', mult: 0, rr_pct: null, amount: null },
   { code: 'AMALGAMATION', name: 'AMALGAMATION CHARGES', basis: 'plot_area_rate_per_sqm', mult: 0, rr_pct: null }
 ];
-
-async function loadRedevelopmentPlotsEvaluated(clientOrPool, projectId, parentFinancialMetrics) {
-  const { rows: redevRows } = await clientOrPool.query(
-    `SELECT prp.*, lp.name AS linked_project_name
-     FROM project_redevelopment_plots prp
-     LEFT JOIN projects lp ON lp.id = prp.linked_project_id
-     WHERE prp.project_id = $1 AND prp.is_active = TRUE
-     ORDER BY prp.order_index ASC, prp.id ASC`,
-    [projectId]
-  );
-
-  const linkedIds = [...new Set(
-    redevRows
-      .filter((r) => r.source_mode === 'linked_project' && r.linked_project_id && Number(r.linked_project_id) !== Number(projectId))
-      .map((r) => Number(r.linked_project_id))
-  )];
-
-  const linkedMetricsByProjectId = {};
-  for (const lid of linkedIds) {
-    const linkedData = await getLinkedProjectFinancialMetrics(clientOrPool, lid);
-    if (linkedData) {
-      linkedMetricsByProjectId[lid] = linkedData;
-    }
-  }
-
-  return evaluateRedevelopmentPlots(redevRows, parentFinancialMetrics, linkedMetricsByProjectId);
-}
-
-async function getLinkedProjectFinancialMetrics(clientOrPool, linkedProjectId) {
-  const { rows: [stmt] } = await clientOrPool.query(
-    'SELECT * FROM project_area_statements WHERE project_id = $1',
-    [linkedProjectId]
-  );
-  if (!stmt) return null;
-  const { rows: fls } = await clientOrPool.query(
-    'SELECT * FROM project_area_floors WHERE area_statement_id = $1 AND is_active = TRUE ORDER BY floor_order ASC, id ASC',
-    [stmt.id]
-  );
-  const { rows: [fin] } = await clientOrPool.query(
-    'SELECT * FROM project_financial_viabilities WHERE project_id = $1',
-    [linkedProjectId]
-  );
-  const { rows: statCharges } = fin
-    ? await clientOrPool.query(
-        'SELECT * FROM project_statutory_charges WHERE financial_viability_id = $1 AND is_deleted = FALSE ORDER BY order_index ASC, id ASC',
-        [fin.id]
-      )
-    : { rows: [] };
-  const { rows: units } = fin
-    ? await clientOrPool.query(
-        'SELECT * FROM project_salable_units WHERE financial_viability_id = $1 ORDER BY order_index ASC, id ASC',
-        [fin.id]
-      )
-    : { rows: [] };
-  const am = calculateAreaMetrics(stmt, fls);
-  return calculateFinancialMetrics(fin || {}, statCharges, units, am);
-}
 
 async function getRecalculatedFeasibility(clientOrPool, projectId) {
   const { rows: [project] } = await clientOrPool.query(
@@ -171,7 +115,6 @@ async function getRecalculatedFeasibility(clientOrPool, projectId) {
 
   const areaMetrics = calculateAreaMetrics(statement, floors);
   const financialMetrics = calculateFinancialMetrics(financial || {}, statutoryCharges, salableUnits, areaMetrics);
-  const redevelopmentSummary = await loadRedevelopmentPlotsEvaluated(clientOrPool, projectId, financialMetrics);
 
   return {
     project,
@@ -181,9 +124,7 @@ async function getRecalculatedFeasibility(clientOrPool, projectId) {
     statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
     salableUnits: financialMetrics.evaluatedSalableUnits,
     areaMetrics,
-    financialMetrics,
-    redevelopmentPlots: redevelopmentSummary.plots,
-    redevelopmentSummary
+    financialMetrics
   };
 }
 
@@ -211,8 +152,8 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
       const roundedPlot = Math.round(defaultPlotArea * 10000) / 10000;
       const { rows: [newStmt] } = await client.query(
         `INSERT INTO project_area_statements
-          (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, total_tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, road_width_m, created_by)
-         VALUES ($1, $2, 0, 0, 0, 0, 1.6, 1.1, 0.5, 0.65, NULL, NULL, 'Residential', NULL, NULL, false, null, $3)
+          (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, total_tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, plot_classification, road_width_category, road_width_m, created_by)
+         VALUES ($1, $2, 0, 0, 0, 0, 1.6, 1.1, 0, 0, 0, NULL, 'Residential', 0, 0, false, 'nmc', 'below_9', null, $3)
          RETURNING *`,
         [projectId, roundedPlot, req.user.id]
       );
@@ -307,7 +248,6 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
 
     const areaMetrics = calculateAreaMetrics(statement, floors);
     const financialMetrics = calculateFinancialMetrics(financial, statutoryCharges, salableUnits, areaMetrics);
-    const redevelopmentSummary = await loadRedevelopmentPlotsEvaluated(pool, projectId, financialMetrics);
 
     res.json({
       project: projRows[0],
@@ -317,9 +257,7 @@ router.get('/', authenticate, checkProjectAccess(), requireFeasibilityAccess, as
       statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
       salableUnits: financialMetrics.evaluatedSalableUnits,
       areaMetrics,
-      financialMetrics,
-      redevelopmentPlots: redevelopmentSummary.plots,
-      redevelopmentSummary
+      financialMetrics
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -355,16 +293,13 @@ router.post('/preview', authenticate, checkProjectAccess(), requireFeasibilityAc
 
     const areaMetrics = calculateAreaMetrics(draftStatement, draftFloors);
     const financialMetrics = calculateFinancialMetrics(draftFinancial, draftStatutory, draftUnits, areaMetrics);
-    const redevelopmentSummary = await loadRedevelopmentPlotsEvaluated(pool, projectId, financialMetrics);
 
     res.json({
       floors: areaMetrics.evaluatedFloors,
       areaMetrics,
       financialMetrics,
       statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
-      salableUnits: financialMetrics.evaluatedSalableUnits,
-      redevelopmentPlots: redevelopmentSummary.plots,
-      redevelopmentSummary
+      salableUnits: financialMetrics.evaluatedSalableUnits
     });
   } catch (err) {
     console.error('Error computing live feasibility preview:', err);
@@ -395,6 +330,8 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     slum_tdr_factor,
     is_regular_tdr_overridden,
     is_gunthewari,
+    plot_classification,
+    road_width_category,
     road_width_m,
     building_use,
     primary_fsi_residential_pct,
@@ -411,12 +348,11 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     expected_version
   } = req.body;
 
-  const validRoadWidths = [9, 12, 15, 18, 24];
-  if (road_width_m !== undefined && road_width_m !== null && road_width_m !== '') {
-    const pw = parseFloat(road_width_m);
-    if (!validRoadWidths.includes(pw)) {
-      return res.status(400).json({ error: 'Invalid road width. Supported road widths are strictly 9m, 12m, 15m, 18m, or 24m.' });
-    }
+  if (plot_classification !== undefined && !CLASSIFICATION_CODES.includes(plot_classification)) {
+    return res.status(400).json({ error: 'Invalid plot classification. Choose nmc, nmrda, or gunthewari.' });
+  }
+  if (road_width_category !== undefined && !ROAD_WIDTH_CATEGORIES.some((band) => band.value === road_width_category)) {
+    return res.status(400).json({ error: 'Invalid road-width category.' });
   }
 
   const parseNumParam = (val, name, allowNegative = false) => {
@@ -429,7 +365,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
 
   let pPlotArea, pCitySurvey, pSiteArea, pDp, pExistingBuiltup, pMargin, pDivFactor;
   let pBasicFsi, pPaidFsi, pProposedPaidFsi, pTdrFactor, pReqTotalTdr, pLegacyPropTdr;
-  let pPropRegTdr, pPropSlumTdr, pPrimaryResPct, pPrimaryCommPct, pAncComm, pAncRes;
+  let pReqRegularTdr, pReqSlumTdr, pPropRegTdr, pPropSlumTdr, pPrimaryResPct, pPrimaryCommPct, pAncComm, pAncRes;
   let pPropResAnc, pPropCommAnc, pLobbyAreaPct;
 
   try {
@@ -445,6 +381,8 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
     pProposedPaidFsi = parseNumParam(proposed_paid_fsi_factor, 'proposed_paid_fsi_factor');
     pTdrFactor = parseNumParam(tdr_factor, 'tdr_factor');
     pReqTotalTdr = parseNumParam(total_tdr_factor, 'total_tdr_factor');
+    pReqRegularTdr = parseNumParam(regular_tdr_factor, 'regular_tdr_factor');
+    pReqSlumTdr = parseNumParam(slum_tdr_factor, 'slum_tdr_factor');
     pLegacyPropTdr = parseNumParam(proposed_tdr_factor, 'proposed_tdr_factor');
     pPropRegTdr = parseNumParam(proposed_regular_tdr_factor, 'proposed_regular_tdr_factor');
     pPropSlumTdr = parseNumParam(proposed_slum_tdr_factor, 'proposed_slum_tdr_factor');
@@ -507,19 +445,75 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
       });
     }
 
-    const parsedWidth = road_width_m !== undefined
-      ? (road_width_m === null || road_width_m === '' ? null : parseFloat(road_width_m))
-      : (existing.road_width_m !== null && existing.road_width_m !== undefined ? parseFloat(existing.road_width_m) : null);
-    const gunthFlag = is_gunthewari !== undefined ? Boolean(is_gunthewari) : Boolean(existing.is_gunthewari);
-
-    const effectivePaidLimit = pPaidFsi !== null ? pPaidFsi : parseNum(existing.paid_fsi_factor, 0.5);
-    const resultingPaidProposed = Object.prototype.hasOwnProperty.call(req.body, 'proposed_paid_fsi_factor')
-      ? pProposedPaidFsi
-      : parseOptNum(existing.proposed_paid_fsi_factor);
-    if (resultingPaidProposed !== null && resultingPaidProposed > effectivePaidLimit + 0.0001) {
+    if (is_gunthewari !== undefined && typeof is_gunthewari !== 'boolean') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'is_gunthewari must be a boolean when supplied.' });
+    }
+    let nextClassification = plot_classification !== undefined
+      ? plot_classification
+      : (is_gunthewari !== undefined
+        ? (is_gunthewari ? 'gunthewari' : 'nmc')
+        : normalizePlotClassification(existing));
+    if (plot_classification !== undefined && is_gunthewari !== undefined && (is_gunthewari !== (plot_classification === 'gunthewari'))) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'plot_classification conflicts with legacy is_gunthewari value.' });
+    }
+    const legacyWidthProvided = road_width_m !== undefined;
+    const parsedSubmittedWidth = legacyWidthProvided ? parseNumParam(road_width_m, 'road_width_m') : null;
+    const categoryFromLegacyWidth = legacyWidthProvided
+      ? normalizeRoadWidthCategory({ road_width_m: parsedSubmittedWidth })
+      : null;
+    const nextRoadCategory = road_width_category !== undefined
+      ? road_width_category
+      : (categoryFromLegacyWidth || normalizeRoadWidthCategory(existing));
+    if (road_width_category !== undefined && categoryFromLegacyWidth && road_width_category !== categoryFromLegacyWidth) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'road_width_category conflicts with road_width_m.' });
+    }
+    const roadCategoryChanged = nextRoadCategory !== normalizeRoadWidthCategory(existing);
+    const classificationChanged = nextClassification !== normalizePlotClassification(existing);
+    const band = ROAD_WIDTH_CATEGORIES.find((item) => item.value === nextRoadCategory);
+    const parsedWidth = road_width_category !== undefined || legacyWidthProvided
+      ? (band.minInclusive === null ? null : band.minInclusive)
+      : (existing.road_width_m === null || existing.road_width_m === undefined ? null : parseFloat(existing.road_width_m));
+    const matrixFactors = resolvePermissibleTdr({
+      plot_classification: nextClassification,
+      road_width_category: nextRoadCategory,
+      road_width_m: parsedWidth
+    });
+    const factorChecks = [
+      ['basic_fsi_factor', pBasicFsi, matrixFactors.basicFsi],
+      ['paid_fsi_factor', pPaidFsi, matrixFactors.premiumFsi ?? 0],
+      ['total_tdr_factor', pReqTotalTdr, matrixFactors.totalTdr],
+      ['tdr_factor', pTdrFactor, matrixFactors.totalTdr],
+      ['regular_tdr_factor', pReqRegularTdr, matrixFactors.regularTdr],
+      ['slum_tdr_factor', pReqSlumTdr, matrixFactors.slumTdr]
+    ];
+    const conflictingFactor = factorChecks.find(([, submitted, master]) => submitted !== null && Math.abs(submitted - master) > 0.0000001);
+    if (conflictingFactor) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        error: `Proposed Paid FSI factor (${resultingPaidProposed}) cannot exceed maximum eligible Paid FSI (${effectivePaidLimit})`
+        error: `${conflictingFactor[0]} is controlled by the plot-classification/road-width master table (${conflictingFactor[2]}).`
+      });
+    }
+    pBasicFsi = matrixFactors.basicFsi;
+    pPaidFsi = matrixFactors.premiumFsi ?? 0;
+    pTdrFactor = matrixFactors.totalTdr;
+    const effectivePaidLimit = pPaidFsi;
+    const hasPropPaidKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_paid_fsi_factor');
+    const hasPropRegKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_regular_tdr_factor');
+    const hasPropSlumKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_slum_tdr_factor');
+    const hasLegacyPropTdrKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_tdr_factor');
+    const hasRoadWidthKey = legacyWidthProvided || road_width_category !== undefined;
+    const resultingPaidProposed = hasPropPaidKey
+      ? pProposedPaidFsi
+      : (classificationChanged || roadCategoryChanged || req.body.reset_proposed
+        ? null
+        : parseOptNum(existing.proposed_paid_fsi_factor));
+    if (resultingPaidProposed !== null && resultingPaidProposed > effectivePaidLimit + 0.0000001) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: `Proposed Premium FSI (${resultingPaidProposed}) cannot exceed ${matrixFactors.premiumFsi === null ? 'N/A (0)' : effectivePaidLimit} for ${matrixFactors.classificationLabel}, ${matrixFactors.roadWidthCategoryLabel}.`
       });
     }
 
@@ -572,175 +566,22 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
       finalPrimaryCommPct = 0;
     }
 
-    // Resolve Permissible TDR per Section 4 & FR-08:
-    // - Road-width plots always keep the underlying 50/50 (or Admin-overridden) Total TDR split intact across classification switches.
-    // - Gunthewari locks Eligible Regular TDR = 0 and Eligible Slum TDR = 50% of Total TDR without clobbering underlying split.
-    let resolvedTotalTdr = pReqTotalTdr;
-    let resolvedRegularTdr = null;
-    let resolvedSlumTdr = null;
-    let nextIsRegOverridden = null;
-    let eligibleRegLimit = 0;
-    let eligibleSlumLimit = 0;
-
-    const existingWidth = existing.road_width_m !== null && existing.road_width_m !== undefined ? parseFloat(existing.road_width_m) : null;
-    const isRoadWidthChanged = parsedWidth !== null && existingWidth !== parsedWidth;
-    const isSwitchedFromGunth = Boolean(existing.is_gunthewari) && !gunthFlag;
-
-    if (gunthFlag) {
-      if (parsedWidth && ROAD_WIDTH_TOTAL_TDR_MAP[parsedWidth] !== undefined) {
-        const roadTotalTdr = ROAD_WIDTH_TOTAL_TDR_MAP[parsedWidth];
-        const gunthTotal = ROAD_WIDTH_TDR_MAP[parsedWidth].gunthewari;
-        const gunthReg = ROAD_WIDTH_TDR_MAP[parsedWidth].gunthewari_regular;
-        const gunthSlum = ROAD_WIDTH_TDR_MAP[parsedWidth].gunthewari_slum;
-
-        if (pReqTotalTdr !== null && Math.abs(pReqTotalTdr - roadTotalTdr) > 0.0001 && Math.abs(pReqTotalTdr - gunthTotal) > 0.0001) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({
-            error: `Total TDR for ${parsedWidth}m road is strictly ${roadTotalTdr} (Gunthewari Eligible TDR = ${gunthTotal}).`
-          });
-        }
-        eligibleRegLimit = gunthReg;
-        eligibleSlumLimit = gunthSlum;
-
-        // Preserve underlying road split without overwriting when merely toggling classification
-        const split = deriveTdrSplit(roadTotalTdr, isRoadWidthChanged ? null : (existing.is_regular_tdr_overridden ? existing.regular_tdr_factor : null));
-        resolvedTotalTdr = split.totalTdrFactor;
-        resolvedRegularTdr = split.regularTdrFactor;
-        resolvedSlumTdr = split.slumTdrFactor;
-        if (isRoadWidthChanged) nextIsRegOverridden = false;
-      } else {
-        resolvedTotalTdr = parseOptNum(existing.total_tdr_factor) ?? 0;
-        const gunthTotal = Math.round(resolvedTotalTdr * 0.5 * 10000) / 10000;
-        eligibleRegLimit = Math.round(gunthTotal * 0.5 * 10000) / 10000;
-        eligibleSlumLimit = Math.round((gunthTotal - eligibleRegLimit) * 10000) / 10000;
-        resolvedRegularTdr = parseOptNum(existing.regular_tdr_factor) ?? eligibleRegLimit;
-        resolvedSlumTdr = parseOptNum(existing.slum_tdr_factor) ?? eligibleSlumLimit;
-      }
-    } else if (parsedWidth && ROAD_WIDTH_TOTAL_TDR_MAP[parsedWidth] !== undefined) {
-      const roadTotalTdr = ROAD_WIDTH_TOTAL_TDR_MAP[parsedWidth];
-      if (pReqTotalTdr !== null && Math.abs(pReqTotalTdr - roadTotalTdr) > 0.0001) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({
-          error: `Total TDR is strictly road-width derived (${roadTotalTdr} for ${parsedWidth}m road); unrestricted Total TDR override is not permitted.`
-        });
-      }
-      resolvedTotalTdr = roadTotalTdr;
-
-      if (req.body.reset_regular_tdr === true || req.body.regular_tdr_factor === null) {
-        const split = deriveTdrSplit(resolvedTotalTdr, null);
-        resolvedRegularTdr = split.regularTdrFactor;
-        resolvedSlumTdr = split.slumTdrFactor;
-        nextIsRegOverridden = false;
-      } else if (req.body.regular_tdr_factor !== undefined) {
-        if (req.body.regular_tdr_factor === '') {
-          await client.query('ROLLBACK');
-          return res.status(400).json({ error: 'Regular TDR factor must be a valid number or null to reset' });
-        }
-        const split = deriveTdrSplit(resolvedTotalTdr, req.body.regular_tdr_factor);
-        if (!split.isSplitValid) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({ error: split.validationError });
-        }
-        resolvedRegularTdr = split.regularTdrFactor;
-        resolvedSlumTdr = split.slumTdrFactor;
-        nextIsRegOverridden = split.isRegularTdrOverridden;
-      } else {
-        const existingRegular = parseOptNum(existing.regular_tdr_factor);
-        const existingWasOverridden = Boolean(existing.is_regular_tdr_overridden);
-
-        if (isRoadWidthChanged && !existingWasOverridden) {
-          // Changing road width on non-overridden split cleanly derives new 50/50 split
-          const split = deriveTdrSplit(resolvedTotalTdr, null);
-          resolvedRegularTdr = split.regularTdrFactor;
-          resolvedSlumTdr = split.slumTdrFactor;
-          nextIsRegOverridden = false;
-        } else if (existingRegular !== null && existingWasOverridden) {
-          if (isRoadWidthChanged && existingRegular > resolvedTotalTdr) {
-            await client.query('ROLLBACK');
-            return res.status(400).json({
-              error: `Existing Regular TDR override (${existingRegular}) exceeds new Total Road TDR (${resolvedTotalTdr}) for ${parsedWidth}m road width. Please specify a valid regular_tdr_factor or explicitly reset it.`
-            });
-          }
-          const split = deriveTdrSplit(resolvedTotalTdr, existingRegular);
-          resolvedRegularTdr = split.regularTdrFactor;
-          resolvedSlumTdr = split.slumTdrFactor;
-          nextIsRegOverridden = split.isRegularTdrOverridden;
-        } else {
-          const split = deriveTdrSplit(resolvedTotalTdr, null);
-          resolvedRegularTdr = split.regularTdrFactor;
-          resolvedSlumTdr = split.slumTdrFactor;
-          nextIsRegOverridden = false;
-        }
-      }
-
-      if (slum_tdr_factor !== undefined && slum_tdr_factor !== null && slum_tdr_factor !== '') {
-        const reqSlum = parseFloat(slum_tdr_factor);
-        if (!isNaN(reqSlum) && Math.abs(reqSlum - resolvedSlumTdr) > 0.0001) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({
-            error: `Slum TDR (${resolvedSlumTdr}) is automatically calculated as remaining balance (Total ${resolvedTotalTdr} − Regular ${resolvedRegularTdr}); independent Slum TDR overrides are not permitted.`
-          });
-        }
-      }
-      eligibleRegLimit = resolvedRegularTdr;
-      eligibleSlumLimit = resolvedSlumTdr;
-    } else if (pReqTotalTdr !== null) {
-      const split = deriveTdrSplit(pReqTotalTdr, regular_tdr_factor !== undefined ? regular_tdr_factor : existing.regular_tdr_factor);
-      if (!split.isSplitValid) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: split.validationError });
-      }
-      resolvedRegularTdr = split.regularTdrFactor;
-      resolvedSlumTdr = split.slumTdrFactor;
-      nextIsRegOverridden = is_regular_tdr_overridden !== undefined ? Boolean(is_regular_tdr_overridden) : split.isRegularTdrOverridden;
-      eligibleRegLimit = resolvedRegularTdr;
-      eligibleSlumLimit = resolvedSlumTdr;
-    } else {
-      eligibleRegLimit = parseNum(existing.regular_tdr_factor, 0);
-      eligibleSlumLimit = parseNum(existing.slum_tdr_factor, 0);
-    }
-
-    // Revalidate resulting Proposed TDR consumption against classification-specific limits (Section 4.4 & FR-09)
-    const maxRegLimit = eligibleRegLimit;
-    const maxSlumLimit = eligibleSlumLimit;
-
-    const hasPropPaidKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_paid_fsi_factor');
-    const hasPropRegKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_regular_tdr_factor');
-    const hasPropSlumKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_slum_tdr_factor');
-    const hasLegacyPropTdrKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_tdr_factor');
-    const hasRoadWidthKey = Object.prototype.hasOwnProperty.call(req.body, 'road_width_m');
+    // Classification and road-width factors are table-owned; legacy factor inputs are never used as a second rule source.
+    const resolvedTotalTdr = matrixFactors.totalTdr;
+    const resolvedRegularTdr = matrixFactors.regularTdr;
+    const resolvedSlumTdr = matrixFactors.slumTdr;
+    const nextIsRegOverridden = false;
 
     const checkFinalPropReg = hasPropRegKey
       ? pPropRegTdr
-      : (req.body.reset_proposed ? null : parseOptNum(existing.proposed_regular_tdr_factor));
+      : (req.body.reset_proposed || classificationChanged || roadCategoryChanged ? null : parseOptNum(existing.proposed_regular_tdr_factor));
     const checkFinalPropSlum = hasPropSlumKey
       ? pPropSlumTdr
-      : (req.body.reset_proposed ? null : parseOptNum(existing.proposed_slum_tdr_factor));
+      : (req.body.reset_proposed || classificationChanged || roadCategoryChanged ? null : parseOptNum(existing.proposed_slum_tdr_factor));
 
-    if (checkFinalPropReg !== null && checkFinalPropReg > maxRegLimit + 0.0001) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({
-        error: `Proposed Regular TDR (${checkFinalPropReg}) cannot exceed Permissible Regular TDR (${maxRegLimit})`
-      });
-    }
-    if (checkFinalPropSlum !== null && checkFinalPropSlum > maxSlumLimit + 0.0001) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({
-        error: `Proposed Slum TDR (${checkFinalPropSlum}) cannot exceed Permissible Slum TDR (${maxSlumLimit})`
-      });
-    }
-    const maxCombinedLimit = Math.round((maxRegLimit + maxSlumLimit) * 10000) / 10000;
-    const combinedPropTdr = (checkFinalPropReg || 0) + (checkFinalPropSlum || 0);
-    if (combinedPropTdr > maxCombinedLimit + 0.0001) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({
-        error: `Combined Proposed TDR (${combinedPropTdr}) cannot exceed Total Eligible TDR (${maxCombinedLimit}).`
-      });
-    }
-
-    const finalPropPaid = req.body.reset_proposed && !hasPropPaidKey ? null : pProposedPaidFsi;
-    const finalPropReg = hasPropRegKey ? pPropRegTdr : (req.body.reset_proposed ? null : existing.proposed_regular_tdr_factor);
-    const finalPropSlum = hasPropSlumKey ? pPropSlumTdr : (req.body.reset_proposed ? null : existing.proposed_slum_tdr_factor);
+    const finalPropPaid = (req.body.reset_proposed || classificationChanged || roadCategoryChanged) && !hasPropPaidKey ? null : pProposedPaidFsi;
+    const finalPropReg = hasPropRegKey ? pPropRegTdr : (req.body.reset_proposed || classificationChanged || roadCategoryChanged ? null : existing.proposed_regular_tdr_factor);
+    const finalPropSlum = hasPropSlumKey ? pPropSlumTdr : (req.body.reset_proposed || classificationChanged || roadCategoryChanged ? null : existing.proposed_slum_tdr_factor);
 
     const hasPropResAncKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_residential_ancillary_sqm');
     const hasPropCommAncKey = Object.prototype.hasOwnProperty.call(req.body, 'proposed_commercial_ancillary_sqm');
@@ -751,13 +592,15 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
       ...existing,
       plot_area_sqm: pPlotArea !== null ? pPlotArea : existing.plot_area_sqm,
       dp_deductions_sqm: effectiveDpVal,
-      basic_fsi_factor: pBasicFsi !== null ? pBasicFsi : existing.basic_fsi_factor,
+      basic_fsi_factor: pBasicFsi,
       paid_fsi_factor: effectivePaidLimit,
       road_width_m: parsedWidth,
-      is_gunthewari: gunthFlag,
-      regular_tdr_factor: resolvedRegularTdr !== null ? resolvedRegularTdr : existing.regular_tdr_factor,
-      slum_tdr_factor: resolvedSlumTdr !== null ? resolvedSlumTdr : existing.slum_tdr_factor,
-      total_tdr_factor: resolvedTotalTdr !== null ? resolvedTotalTdr : existing.total_tdr_factor,
+      road_width_category: nextRoadCategory,
+      plot_classification: nextClassification,
+      is_gunthewari: nextClassification === 'gunthewari',
+      regular_tdr_factor: resolvedRegularTdr,
+      slum_tdr_factor: resolvedSlumTdr,
+      total_tdr_factor: resolvedTotalTdr,
       building_use: resultingUse,
       primary_fsi_residential_pct: finalPrimaryResPct,
       primary_fsi_commercial_pct: finalPrimaryCommPct,
@@ -821,6 +664,8 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         slum_tdr_factor = COALESCE($21, slum_tdr_factor),
         is_regular_tdr_overridden = COALESCE($38, is_regular_tdr_overridden),
         is_gunthewari = COALESCE($22, is_gunthewari),
+        plot_classification = $50,
+        road_width_category = $51,
         road_width_m = CASE WHEN $23::boolean THEN $24::numeric ELSE road_width_m END,
         building_use = COALESCE($25, building_use),
         primary_fsi_residential_pct = CASE WHEN $26::boolean THEN $27::numeric ELSE primary_fsi_residential_pct END,
@@ -856,7 +701,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         pPaidFsi,
         pTdrFactor,
         resolvedTotalTdr,
-        hasLegacyPropTdrKey || Boolean(req.body.reset_proposed),
+        hasLegacyPropTdrKey || Boolean(req.body.reset_proposed) || classificationChanged || roadCategoryChanged,
         pLegacyPropTdr,
         hasPropPaidKey || Boolean(req.body.reset_proposed),
         finalPropPaid,
@@ -866,7 +711,7 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         finalPropSlum,
         resolvedRegularTdr,
         resolvedSlumTdr,
-        is_gunthewari !== undefined ? Boolean(is_gunthewari) : null,
+        nextClassification === 'gunthewari',
         hasRoadWidthKey,
         parsedWidth,
         building_use ? building_use.trim() : null,
@@ -893,7 +738,9 @@ router.put('/area', authenticate, checkProjectAccess(), requireFeasibilityEdit, 
         nextResAncBasis,
         commAncValueChanged,
         nextCommAncBasis,
-        pLobbyAreaPct
+        pLobbyAreaPct,
+        nextClassification,
+        nextRoadCategory
       ]
     );
 
@@ -952,8 +799,8 @@ router.post('/area/floors', authenticate, checkProjectAccess(), requireFeasibili
       const defaultPlotArea = parseFloat(projRows[0].area_sq_ft) ? (parseFloat(projRows[0].area_sq_ft) / SQM_TO_SQFT) : 0;
       const { rows: [newStmt] } = await pool.query(
         `INSERT INTO project_area_statements
-          (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, road_width_m, created_by)
-         VALUES ($1, $2, 0, 0, 0, 0, 1.6, 1.1, 0.5, 0.65, NULL, 'Residential', NULL, NULL, false, null, $3)
+          (project_id, plot_area_sqm, city_survey_area_sqm, site_area_sqm, dp_deductions_sqm, existing_builtup_area_sqm, dividing_factor, basic_fsi_factor, paid_fsi_factor, tdr_factor, total_tdr_factor, proposed_tdr_factor, building_use, regular_tdr_factor, slum_tdr_factor, is_gunthewari, plot_classification, road_width_category, road_width_m, created_by)
+         VALUES ($1, $2, 0, 0, 0, 0, 1.6, 1.1, 0, 0, 0, NULL, 'Residential', 0, 0, false, 'nmc', 'below_9', null, $3)
          RETURNING *`,
         [projectId, Math.round(defaultPlotArea * 10000) / 10000, req.user.id]
       );
@@ -2387,8 +2234,6 @@ router.post('/snapshots', authenticate, checkProjectAccess(), requireFeasibility
           statutoryCharges: recalc?.statutoryCharges || [],
           salableUnits: recalc?.salableUnits || [],
           financialMetrics: recalc?.financialMetrics || {},
-          redevelopmentPlots: recalc?.redevelopmentPlots || [],
-          redevelopmentSummary: recalc?.redevelopmentSummary || { plots: [], plotCount: 0, configuredProfitCount: 0, totalProfitAllPlots: 0 }
         };
       }
     }
@@ -2501,7 +2346,6 @@ async function getReadOnlyFeasibility(client, projectId) {
 
   const areaMetrics = calculateAreaMetrics(statement, floors);
   const financialMetrics = calculateFinancialMetrics(financial || {}, statutoryCharges, salableUnits, areaMetrics);
-  const redevelopmentSummary = await loadRedevelopmentPlotsEvaluated(client, projectId, financialMetrics);
 
   return {
     project,
@@ -2511,13 +2355,11 @@ async function getReadOnlyFeasibility(client, projectId) {
     statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
     salableUnits: financialMetrics.evaluatedSalableUnits,
     areaMetrics,
-    financialMetrics,
-    redevelopmentPlots: redevelopmentSummary.plots,
-    redevelopmentSummary
+    financialMetrics
   };
 }
 
-async function resolveExportData(projectId, snapshotIdParam, plotProjectIdsParam = null) {
+async function resolveExportData(projectId, snapshotIdParam) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -2552,13 +2394,6 @@ async function resolveExportData(projectId, snapshotIdParam, plotProjectIdsParam
       const salableUnits = finSnap.salableUnits || [];
       const areaMetrics = areaSnap.areaMetrics || calculateAreaMetrics(statement, floors);
       const financialMetrics = finSnap.financialMetrics || calculateFinancialMetrics(financial, statutoryCharges, salableUnits, areaMetrics);
-      const redevelopmentPlots = Array.isArray(finSnap.redevelopmentPlots) ? finSnap.redevelopmentPlots : [];
-      const redevelopmentSummary = finSnap.redevelopmentSummary || {
-        plots: redevelopmentPlots,
-        plotCount: redevelopmentPlots.length,
-        configuredProfitCount: redevelopmentPlots.filter((p) => p.expected_profit_salable !== null && p.expected_profit_salable !== undefined).length,
-        totalProfitAllPlots: redevelopmentPlots.reduce((s, p) => s + (Number(p.expected_profit_salable) || 0), 0)
-      };
       baseData = {
         project,
         statement,
@@ -2568,8 +2403,6 @@ async function resolveExportData(projectId, snapshotIdParam, plotProjectIdsParam
         salableUnits: financialMetrics.evaluatedSalableUnits || salableUnits,
         areaMetrics,
         financialMetrics,
-        redevelopmentPlots,
-        redevelopmentSummary,
         snapshotMeta: {
           snapshotId: snap.id,
           version: snap.version_number,
@@ -2583,27 +2416,6 @@ async function resolveExportData(projectId, snapshotIdParam, plotProjectIdsParam
         return null;
       }
       baseData.snapshotMeta = { snapshotId: null, version: 'live', snapshotName: null };
-    }
-
-    if (plotProjectIdsParam) {
-      const ids = String(plotProjectIdsParam)
-        .split(',')
-        .map((s) => parseInt(s.trim(), 10))
-        .filter((n) => Number.isInteger(n) && n > 0);
-      if (ids.length > 0) {
-        const plots = [];
-        for (const pid of ids) {
-          if (pid === projectId) {
-            plots.push(baseData);
-          } else {
-            const plotData = await getReadOnlyFeasibility(client, pid);
-            if (plotData) plots.push(plotData);
-          }
-        }
-        if (plots.length > 0) {
-          baseData.plots = plots;
-        }
-      }
     }
 
     await client.query('COMMIT');
@@ -2620,7 +2432,7 @@ async function resolveExportData(projectId, snapshotIdParam, plotProjectIdsParam
 router.get('/export/excel', authenticate, checkProjectAccess(), requireFeasibilityAccess, async (req, res) => {
   const projectId = parseInt(req.params.projectId, 10);
   try {
-    const data = await resolveExportData(projectId, req.query.snapshotId, req.query.plotProjectIds);
+    const data = await resolveExportData(projectId, req.query.snapshotId);
     if (!data) return res.status(404).json({ error: 'Project or feasibility data not found' });
     if (data.notFoundSnapshot) return res.status(404).json({ error: 'Requested feasibility snapshot not found' });
 
@@ -2639,7 +2451,7 @@ router.get('/export/excel', authenticate, checkProjectAccess(), requireFeasibili
 router.get('/export/pdf', authenticate, checkProjectAccess(), requireFeasibilityAccess, async (req, res) => {
   const projectId = parseInt(req.params.projectId, 10);
   try {
-    const data = await resolveExportData(projectId, req.query.snapshotId, req.query.plotProjectIds);
+    const data = await resolveExportData(projectId, req.query.snapshotId);
     if (!data) return res.status(404).json({ error: 'Project or feasibility data not found' });
     if (data.notFoundSnapshot) return res.status(404).json({ error: 'Requested feasibility snapshot not found' });
 
@@ -2722,227 +2534,6 @@ router.get('/export', authenticate, checkProjectAccess(), requireFeasibilityAcce
   } catch (err) {
     console.error('Error generating feasibility export:', err);
     res.status(500).json({ error: 'Failed to generate feasibility export document' });
-  }
-});
-
-// 16. MULTI-PLOT FINANCIAL STATEMENT OF REDEVELOPMENT CRUD
-router.get('/redevelopment-plots', authenticate, checkProjectAccess(), requireFeasibilityAccess, async (req, res) => {
-  const projectId = parseInt(req.params.projectId, 10);
-  try {
-    const recalc = await getRecalculatedFeasibility(pool, projectId);
-    if (!recalc) return res.status(404).json({ error: 'Project or feasibility data not found' });
-
-    const { rows: availableLinkProjects } = await pool.query(
-      `SELECT p.id, p.name, p.location
-       FROM projects p
-       INNER JOIN project_area_statements pas ON pas.project_id = p.id
-       WHERE p.id <> $1
-       ORDER BY p.id DESC
-       LIMIT 100`,
-      [projectId]
-    );
-
-    res.json({
-      plots: recalc.redevelopmentPlots,
-      summary: recalc.redevelopmentSummary,
-      availableLinkProjects
-    });
-  } catch (err) {
-    console.error('Error fetching redevelopment plots:', err);
-    res.status(500).json({ error: 'Failed to load redevelopment plots' });
-  }
-});
-
-function parseNonNegOptMoney(rawVal, fieldLabel) {
-  if (rawVal === null || rawVal === undefined || rawVal === '') {
-    return { valid: true, value: null };
-  }
-  const parsed = Number(rawVal);
-  if (!Number.isFinite(parsed) || parsed < 0) {
-    return { valid: false, error: `${fieldLabel} must be a non-negative number.` };
-  }
-  return { valid: true, value: Math.round((parsed + Number.EPSILON) * 100) / 100 };
-}
-
-router.post('/redevelopment-plots', authenticate, checkProjectAccess(), requireFeasibilityEdit, async (req, res) => {
-  const projectId = parseInt(req.params.projectId, 10);
-  const {
-    plot_identifier,
-    source_mode = 'unattributed',
-    linked_project_id = null,
-    expected_profit_salable = null,
-    liaisoning_cost = null,
-    order_index
-  } = req.body;
-
-  const cleanIdent = typeof plot_identifier === 'string' ? plot_identifier.trim() : '';
-  if (!cleanIdent) {
-    return res.status(400).json({ error: 'Plot Number / Identifier is required.' });
-  }
-  if (!['parent_project', 'linked_project', 'unattributed'].includes(source_mode)) {
-    return res.status(400).json({ error: 'Invalid source_mode.' });
-  }
-
-  const profitCheck = parseNonNegOptMoney(expected_profit_salable, 'Expected Profit from Salable Components');
-  if (!profitCheck.valid) return res.status(400).json({ error: profitCheck.error });
-  const parsedProfit = profitCheck.value;
-
-  const liaisonCheck = parseNonNegOptMoney(liaisoning_cost, 'Liaisoning Cost');
-  if (!liaisonCheck.valid) return res.status(400).json({ error: liaisonCheck.error });
-  const parsedLiaisoning = liaisonCheck.value;
-
-  let parsedLinkedId = null;
-  if (source_mode === 'linked_project') {
-    parsedLinkedId = parseInt(linked_project_id, 10);
-    if (!Number.isInteger(parsedLinkedId) || parsedLinkedId <= 0 || parsedLinkedId === projectId) {
-      return res.status(400).json({ error: 'A valid independent linked project ID is required for linked_project source mode.' });
-    }
-    const { rows: [lp] } = await pool.query('SELECT id FROM projects WHERE id = $1', [parsedLinkedId]);
-    if (!lp) return res.status(404).json({ error: 'Linked project not found.' });
-  }
-
-  try {
-    const { rows: [maxOrd] } = await pool.query(
-      'SELECT COALESCE(MAX(order_index), -1) + 1 AS next_ord FROM project_redevelopment_plots WHERE project_id = $1 AND is_active = TRUE',
-      [projectId]
-    );
-    const nextOrder = Number.isInteger(order_index) ? order_index : (maxOrd?.next_ord ?? 0);
-
-    const { rows: [created] } = await pool.query(
-      `INSERT INTO project_redevelopment_plots
-        (project_id, plot_identifier, source_mode, linked_project_id, expected_profit_salable, liaisoning_cost, order_index, engine_version, business_rule_version, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
-       RETURNING *`,
-      [projectId, cleanIdent, source_mode, parsedLinkedId, parsedProfit, parsedLiaisoning, nextOrder, ENGINE_VERSION, BUSINESS_RULE_VERSION, req.user.id]
-    );
-
-    const recalc = await getRecalculatedFeasibility(pool, projectId);
-    res.status(201).json({
-      plot: created,
-      redevelopmentPlots: recalc?.redevelopmentPlots || [],
-      redevelopmentSummary: recalc?.redevelopmentSummary || {}
-    });
-  } catch (err) {
-    if (err.code === '23505') {
-      if (String(err.constraint || '').includes('single_parent_source')) {
-        return res.status(409).json({ error: 'Parent project cost attribution is already assigned to another plot. Choose an independent linked project or unattributed to avoid duplicating parent costs.' });
-      }
-      return res.status(409).json({ error: `Plot identifier "${cleanIdent}" already exists in this project.` });
-    }
-    console.error('Error creating redevelopment plot:', err);
-    res.status(500).json({ error: 'Failed to create redevelopment plot' });
-  }
-});
-
-router.patch('/redevelopment-plots/:plotId', authenticate, checkProjectAccess(), requireFeasibilityEdit, async (req, res) => {
-  const projectId = parseInt(req.params.projectId, 10);
-  const plotId = parseInt(req.params.plotId, 10);
-
-  try {
-    const { rows: [existing] } = await pool.query(
-      'SELECT * FROM project_redevelopment_plots WHERE id = $1 AND project_id = $2 AND is_active = TRUE',
-      [plotId, projectId]
-    );
-    if (!existing) return res.status(404).json({ error: 'Redevelopment plot not found.' });
-
-    const nextIdent = req.body.plot_identifier !== undefined
-      ? String(req.body.plot_identifier).trim()
-      : existing.plot_identifier;
-    if (!nextIdent) {
-      return res.status(400).json({ error: 'Plot Number / Identifier cannot be empty.' });
-    }
-
-    const nextSourceMode = req.body.source_mode !== undefined ? req.body.source_mode : existing.source_mode;
-    if (!['parent_project', 'linked_project', 'unattributed'].includes(nextSourceMode)) {
-      return res.status(400).json({ error: 'Invalid source_mode.' });
-    }
-
-    let nextLinkedId = req.body.linked_project_id !== undefined ? req.body.linked_project_id : existing.linked_project_id;
-    if (nextSourceMode === 'linked_project') {
-      nextLinkedId = parseInt(nextLinkedId, 10);
-      if (!Number.isInteger(nextLinkedId) || nextLinkedId <= 0 || nextLinkedId === projectId) {
-        return res.status(400).json({ error: 'A valid independent linked project ID is required.' });
-      }
-      const { rows: [lp] } = await pool.query('SELECT id FROM projects WHERE id = $1', [nextLinkedId]);
-      if (!lp) return res.status(404).json({ error: 'Linked project not found.' });
-    } else {
-      nextLinkedId = null;
-    }
-
-    let nextProfit = existing.expected_profit_salable;
-    if (req.body.expected_profit_salable !== undefined) {
-      const profitCheck = parseNonNegOptMoney(req.body.expected_profit_salable, 'Expected Profit from Salable Components');
-      if (!profitCheck.valid) return res.status(400).json({ error: profitCheck.error });
-      nextProfit = profitCheck.value;
-    }
-
-    let nextLiaisoning = existing.liaisoning_cost;
-    if (req.body.liaisoning_cost !== undefined) {
-      const liaisonCheck = parseNonNegOptMoney(req.body.liaisoning_cost, 'Liaisoning Cost');
-      if (!liaisonCheck.valid) return res.status(400).json({ error: liaisonCheck.error });
-      nextLiaisoning = liaisonCheck.value;
-    }
-
-    const nextOrder = req.body.order_index !== undefined ? parseInt(req.body.order_index, 10) : existing.order_index;
-
-    const { rows: [updated] } = await pool.query(
-      `UPDATE project_redevelopment_plots
-       SET plot_identifier = $1,
-           source_mode = $2,
-           linked_project_id = $3,
-           expected_profit_salable = $4,
-           liaisoning_cost = $5,
-           order_index = $6,
-           engine_version = $7,
-           business_rule_version = $8,
-           updated_by = $9,
-           updated_at = NOW()
-       WHERE id = $10 AND project_id = $11
-       RETURNING *`,
-      [nextIdent, nextSourceMode, nextLinkedId, nextProfit, nextLiaisoning, nextOrder, ENGINE_VERSION, BUSINESS_RULE_VERSION, req.user.id, plotId, projectId]
-    );
-
-    const recalc = await getRecalculatedFeasibility(pool, projectId);
-    res.json({
-      plot: updated,
-      redevelopmentPlots: recalc?.redevelopmentPlots || [],
-      redevelopmentSummary: recalc?.redevelopmentSummary || {}
-    });
-  } catch (err) {
-    if (err.code === '23505') {
-      if (String(err.constraint || '').includes('single_parent_source')) {
-        return res.status(409).json({ error: 'Parent project cost attribution is already assigned to another plot.' });
-      }
-      return res.status(409).json({ error: 'Plot identifier already exists in this project.' });
-    }
-    console.error('Error updating redevelopment plot:', err);
-    res.status(500).json({ error: 'Failed to update redevelopment plot' });
-  }
-});
-
-router.delete('/redevelopment-plots/:plotId', authenticate, checkProjectAccess(), requireFeasibilityEdit, async (req, res) => {
-  const projectId = parseInt(req.params.projectId, 10);
-  const plotId = parseInt(req.params.plotId, 10);
-
-  try {
-    const { rows: [deleted] } = await pool.query(
-      `UPDATE project_redevelopment_plots
-       SET is_active = FALSE, updated_by = $1, updated_at = NOW()
-       WHERE id = $2 AND project_id = $3 AND is_active = TRUE
-       RETURNING id`,
-      [req.user.id, plotId, projectId]
-    );
-    if (!deleted) return res.status(404).json({ error: 'Redevelopment plot not found.' });
-
-    const recalc = await getRecalculatedFeasibility(pool, projectId);
-    res.json({
-      deletedId: deleted.id,
-      redevelopmentPlots: recalc?.redevelopmentPlots || [],
-      redevelopmentSummary: recalc?.redevelopmentSummary || {}
-    });
-  } catch (err) {
-    console.error('Error removing redevelopment plot:', err);
-    res.status(500).json({ error: 'Failed to remove redevelopment plot' });
   }
 });
 

@@ -64,17 +64,18 @@ describe('Remediation Verification Suite — 7 Audit Findings', () => {
   // Section 9: 24m Road Default Decision (1.10 vs 1.15)
   // =========================================================================
   describe('Road Width TDR Default Configuration Matrix', () => {
-    test('Standard matrix matches regulatory decision (24m = 1.10, 9m = 0.40)', () => {
-      expect(ROAD_WIDTH_TOTAL_TDR_MAP[9]).toBe(0.40);
-      expect(ROAD_WIDTH_TOTAL_TDR_MAP[12]).toBe(0.65);
-      expect(ROAD_WIDTH_TOTAL_TDR_MAP[15]).toBe(0.80);
-      expect(ROAD_WIDTH_TOTAL_TDR_MAP[18]).toBe(0.90);
-      expect(ROAD_WIDTH_TOTAL_TDR_MAP[24]).toBe(1.10);
+    test('Standard NMC matrix matches approved master table', () => {
+      expect(ROAD_WIDTH_TOTAL_TDR_MAP.below_9).toBe(0);
+      expect(ROAD_WIDTH_TOTAL_TDR_MAP['9_12']).toBe(0.40);
+      expect(ROAD_WIDTH_TOTAL_TDR_MAP['12_15']).toBe(0.65);
+      expect(ROAD_WIDTH_TOTAL_TDR_MAP['15_24']).toBe(0.90);
+      expect(ROAD_WIDTH_TOTAL_TDR_MAP['24_30']).toBe(1.15);
+      expect(ROAD_WIDTH_TOTAL_TDR_MAP['30_plus']).toBe(1.40);
 
-      expect(ROAD_WIDTH_TDR_MAP[9].regular).toBe(0.20);
-      expect(ROAD_WIDTH_TDR_MAP[9].slum).toBe(0.20);
-      expect(ROAD_WIDTH_TDR_MAP[24].regular).toBe(0.55);
-      expect(ROAD_WIDTH_TDR_MAP[24].slum).toBe(0.55);
+      expect(ROAD_WIDTH_TDR_MAP['9_12'].regularTdr).toBe(0.20);
+      expect(ROAD_WIDTH_TDR_MAP['9_12'].slumTdr).toBe(0.20);
+      expect(ROAD_WIDTH_TDR_MAP['24_30'].regularTdr).toBe(0.575);
+      expect(ROAD_WIDTH_TDR_MAP['24_30'].slumTdr).toBe(0.575);
     });
   });
 
@@ -82,28 +83,28 @@ describe('Remediation Verification Suite — 7 Audit Findings', () => {
   // FIND-02: Preserve TDR Overrides on Partial Updates
   // =========================================================================
   describe('FIND-02: TDR Override Preservation', () => {
-    test('calculateAreaMetrics preserves explicit Regular TDR override when plot area changes', () => {
+    test('calculateAreaMetrics preserves explicit proposed Regular/Slum TDR when plot area changes', () => {
       const statement1 = {
         plot_area_sqm: 1000,
-        road_width_m: 12,
-        basic_fsi_factor: 1.1,
-        paid_fsi_factor: 0.5,
-        regular_tdr_factor: 0.40 // Custom override on 0.65 total
+        plot_classification: 'nmc',
+        road_width_category: '12_15',
+        proposed_regular_tdr_factor: 0.25,
+        proposed_slum_tdr_factor: 0.20
       };
       const metrics1 = calculateAreaMetrics(statement1, []);
-      expect(metrics1.regularTdrFactor).toBe(0.40);
-      expect(metrics1.slumTdrFactor).toBe(0.25);
-      expect(metrics1.isRegularTdrOverridden).toBe(true);
+      expect(metrics1.effectiveProposedRegularTdrFactor).toBe(0.25);
+      expect(metrics1.effectiveProposedSlumTdrFactor).toBe(0.20);
+      expect(metrics1.regularTdrSqm).toBeCloseTo(250, 2);
 
-      // Now update plot area without changing regular_tdr_factor
+      // Now update plot area without changing proposed TDR factors
       const statement2 = {
         ...statement1,
         plot_area_sqm: 1500
       };
       const metrics2 = calculateAreaMetrics(statement2, []);
-      expect(metrics2.regularTdrFactor).toBe(0.40);
-      expect(metrics2.slumTdrFactor).toBe(0.25);
-      expect(metrics2.isRegularTdrOverridden).toBe(true);
+      expect(metrics2.effectiveProposedRegularTdrFactor).toBe(0.25);
+      expect(metrics2.effectiveProposedSlumTdrFactor).toBe(0.20);
+      expect(metrics2.regularTdrSqm).toBeCloseTo(375, 2);
       expect(metrics2.plotableAreaSqm).toBe(1500);
     });
   });

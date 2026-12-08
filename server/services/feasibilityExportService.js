@@ -37,7 +37,7 @@ const FONT_MUTED = { name: 'Calibri', size: 8, italic: true, color: { argb: 'FF6
 
 const FMT_AREA3 = '#,##0.000';
 const FMT_AREA2 = '#,##0.00';
-const FMT_FACTOR = '0.000';
+const FMT_FACTOR = '0.0000';
 const FMT_INR = '₹#,##0.00';
 const FMT_PCT = '0.00%';
 const FMT_INT = '#,##0';
@@ -96,7 +96,7 @@ function buildAreaSheets(wb, data) {
     ws.getRow(1).height = 24;
 
     ws.mergeCells('A2:G2');
-    ws.getCell('A2').value = `Project: ${projectTitle}  |  Building Use: ${areaMetrics.buildingUse || 'Residential'}  |  Classification: ${areaMetrics.isGunthewari ? 'Gunthewari (50% TDR: 25% Regular + 25% Slum)' : 'Regular Development'}  |  Road Width: ${areaMetrics.roadWidth ? `${areaMetrics.roadWidth} m` : 'N/A'}`;
+    ws.getCell('A2').value = `Project: ${projectTitle}  |  Building Use: ${areaMetrics.buildingUse || 'Residential'}  |  Classification: ${areaMetrics.classificationLabel || 'NMC Plot Development'}  |  Road Width: ${areaMetrics.roadWidthCategoryLabel || 'Below 9 m'}`;
     ws.getCell('A2').font = FONT_SUBTITLE;
     ws.getCell('A2').fill = FILL_SUBHEADER;
     ws.getCell('A2').alignment = { vertical: 'middle', horizontal: 'left' };
@@ -116,7 +116,7 @@ function buildAreaSheets(wb, data) {
   // R8: 4. Deductions For Proposed D.P.
   // R9: A. Plotable area (=E5-E8)
   // R10: B. Basic Permissible FSI
-  // R11: C. Paid FSI
+  // R11: C. Premium FSI
   // R12: D1. Regular TDR
   // R13: D2. Slum TDR
   // R14: D. Total TDR (=E12+E13)
@@ -149,8 +149,9 @@ function buildAreaSheets(wb, data) {
   const surveyArea = parseNum(statement.city_survey_area_sqm, 0);
   const siteArea = parseNum(statement.site_area_sqm, 0);
   const dpDed = parseNum(statement.dp_deductions_sqm, 0);
-  const basicFactor = parseNum(statement.basic_fsi_factor, 1.1);
-  const maxPaidFactor = parseNum(statement.paid_fsi_factor, 0.5);
+  const basicFactor = parseNum(areaMetrics.basicFsiFactor, 1.1);
+  const premiumFactor = areaMetrics.premiumFsiFactor;
+  const maxPaidFactor = premiumFactor === null ? 0 : parseNum(premiumFactor, 0);
   const propPaidFactor = parseNum(areaMetrics.effectiveProposedPaidFsiFactor, 0);
   const permRegFactor = parseNum(areaMetrics.eligibleRegularTdrFactor ?? areaMetrics.regularTdrFactor, 0);
   const permSlumFactor = parseNum(areaMetrics.eligibleSlumTdrFactor ?? areaMetrics.slumTdrFactor, 0);
@@ -171,9 +172,9 @@ function buildAreaSheets(wb, data) {
     { r: 8, sr: '4', part: 'Deductions For Proposed D.P.', note: 'Road / DP deduction', perm: dpDed, prop: '-' },
     { r: 9, sr: 'A', part: 'Plotable area', note: 'Plot Area - D.P. Deductions', permFormula: 'E5-E8', propFormula: 'E9', bold: true, fill: FILL_SUBHEADER, valPerm: areaMetrics.plotableAreaSqm, valProp: areaMetrics.plotableAreaSqm },
     { r: 10, sr: 'B', part: 'Basic Permissible FSI', note: `${basicFactor.toFixed(2)} of Plotable`, permFactor: basicFactor, propFactor: basicFactor, permFormula: 'E9*D10', propFormula: 'F9*G10', valPerm: areaMetrics.permissibleFsiSqm, valProp: areaMetrics.proposedBasicFsiSqm },
-    { r: 11, sr: 'C', part: 'Paid FSI', note: `Max ${maxPaidFactor.toFixed(3)} / Auto ${parseNum(areaMetrics.suggestedPaidFsiFactor, 0).toFixed(3)} / Prop ${propPaidFactor.toFixed(3)}`, permFactor: maxPaidFactor, propFactor: propPaidFactor, permFormula: 'E9*D11', propFormula: 'F9*G11', valPerm: areaMetrics.permissiblePaidFsiSqm, valProp: areaMetrics.proposedPaidFsiSqm },
-    { r: 12, sr: 'D1', part: 'Regular TDR', note: areaMetrics.isGunthewari ? `Gunthewari Regular TDR (25% of Total = ${permRegFactor.toFixed(3)})` : `Regular TDR share (${underlyingRegTdr.toFixed(3)})`, permFactor: permRegFactor, propFactor: propRegFactor, permFormula: 'E9*D12', propFormula: 'F9*G12', valPerm: areaMetrics.permissibleRegularTdrSqm, valProp: areaMetrics.regularTdrSqm },
-    { r: 13, sr: 'D2', part: 'Slum TDR', note: areaMetrics.isGunthewari ? `Gunthewari Slum TDR (25% of Total = ${permSlumFactor.toFixed(3)})` : `Remaining balance (${underlyingSlumTdr.toFixed(3)})`, permFactor: permSlumFactor, propFactor: propSlumFactor, permFormula: 'E9*D13', propFormula: 'F9*G13', valPerm: areaMetrics.permissibleSlumTdrSqm, valProp: areaMetrics.slumTdrSqm },
+    { r: 11, sr: 'C', part: 'Premium FSI', note: `Max ${premiumFactor === null ? 'N/A' : maxPaidFactor.toFixed(4)} / Auto ${parseNum(areaMetrics.suggestedPaidFsiFactor, 0).toFixed(4)} / Prop ${propPaidFactor.toFixed(4)}`, ...(premiumFactor === null ? { permFactor: 'N/A', perm: 0 } : { permFactor: maxPaidFactor, permFormula: 'E9*D11', valPerm: areaMetrics.permissiblePaidFsiSqm }), propFactor: propPaidFactor, propFormula: 'F9*G11', valProp: areaMetrics.proposedPaidFsiSqm },
+    { r: 12, sr: 'D1', part: 'Regular TDR', note: `Eligible Regular TDR factor (${underlyingRegTdr.toFixed(4)})`, permFactor: permRegFactor, propFactor: propRegFactor, permFormula: 'E9*D12', propFormula: 'F9*G12', valPerm: areaMetrics.permissibleRegularTdrSqm, valProp: areaMetrics.regularTdrSqm },
+    { r: 13, sr: 'D2', part: 'Slum TDR', note: `Eligible Slum TDR factor (${underlyingSlumTdr.toFixed(4)})`, permFactor: permSlumFactor, propFactor: propSlumFactor, permFormula: 'E9*D13', propFormula: 'F9*G13', valPerm: areaMetrics.permissibleSlumTdrSqm, valProp: areaMetrics.slumTdrSqm },
     { r: 14, sr: 'D', part: 'Total / Eligible TDR (D1 + D2)', note: `Road Total ${underlyingTotalTdr.toFixed(3)} | Rem Eligible ${(parseNum(areaMetrics.remainingTdrFactor, 0)).toFixed(3)}`, permFactorFormula: 'D12+D13', propFactorFormula: 'G12+G13', valFactorPerm: permRegFactor + permSlumFactor, valFactorProp: propRegFactor + propSlumFactor, permFormula: 'E12+E13', propFormula: 'F12+F13', bold: true, valPerm: areaMetrics.permissibleTdrSqm, valProp: areaMetrics.proposedTdrSqm },
     { r: 15, sr: 'E', part: 'Primary FSI / Total Builtup Area (B+C+D)', note: 'Base + Paid + Consumed TDR', permFormula: 'E10+E11+E14', propFormula: 'F10+F11+F14', bold: true, fill: FILL_SUBHEADER, valPerm: areaMetrics.permissibleTotalBuiltupSqm, valProp: areaMetrics.proposedTotalBuiltupSqm },
     { r: 16, sr: 'F', part: 'TOTAL FSI Ratio', note: 'Dimensionless FSI ratio', isRatio: true, permFormula: 'IF(E9>0,E15/E9,0)', propFormula: 'IF(F9>0,F15/F9,0)', valPerm: areaMetrics.permissibleTotalFsi, valProp: areaMetrics.proposedTotalFsi },
@@ -939,180 +940,12 @@ function buildFinancialSheet(wb, data, areaMeta, reportModel = null) {
   ws.getRow(vProfRow).getCell(4).numFmt = FMT_INR;
   styleRowCells(ws, vProfRow, 1, 4, { font: { ...FONT_TD_BOLD, size: 11 }, fill: FILL_ACCENT, border: BORDER_TOTAL, align: { 1: { horizontal: 'center' }, 4: { horizontal: 'right' } } });
 
-  let lastPrintRow = vProfRow;
-  const redev = reportModel?.redevelopmentSection;
-  if (redev && Array.isArray(redev.plots) && redev.plots.length > 0) {
-    currRow++; // spacer
-    const redevBanner = currRow++;
-    ws.mergeCells(`A${redevBanner}:D${redevBanner}`);
-    ws.getCell(`A${redevBanner}`).value = redev.heading || 'FINANCIAL STATEMENT OF REDEVELOPMENT';
-    ws.getCell(`A${redevBanner}`).font = FONT_TITLE;
-    ws.getCell(`A${redevBanner}`).fill = FILL_HEADER;
-    ws.getCell(`A${redevBanner}`).alignment = { vertical: 'middle', horizontal: 'center' };
-    ws.getRow(redevBanner).height = 22;
-
-    const profitRefs = [];
-    redev.plots.forEach((plot) => {
-      const pHdr = currRow++;
-      ws.mergeCells(`A${pHdr}:D${pHdr}`);
-      ws.getCell(`A${pHdr}`).value = plot.projectName ? `${plot.plotLabel} — ${plot.projectName}` : plot.plotLabel;
-      ws.getCell(`A${pHdr}`).font = FONT_SUBTITLE;
-      ws.getCell(`A${pHdr}`).fill = FILL_SUBHEADER;
-      ws.getCell(`A${pHdr}`).border = BORDER_THIN;
-
-      const cHdr = currRow++;
-      ws.getRow(cHdr).getCell(1).value = 'Sr.';
-      ws.getRow(cHdr).getCell(2).value = 'Particulars';
-      ws.getRow(cHdr).getCell(3).value = 'Status';
-      ws.getRow(cHdr).getCell(4).value = 'Amount (Rs.)';
-      styleRowCells(ws, cHdr, 1, 4, {
-        font: FONT_TH,
-        fill: FILL_SUBHEADER,
-        border: BORDER_THIN,
-        align: { 1: { horizontal: 'center' }, 3: { horizontal: 'center' }, 4: { horizontal: 'right' } }
-      });
-
-      plot.rows.forEach((r, idx) => {
-        const rn = currRow++;
-        const rowObj = ws.getRow(rn);
-        rowObj.getCell(1).value = idx + 1;
-        rowObj.getCell(2).value = r.label;
-        rowObj.getCell(3).value = r.status === 'unresolved'
-          ? 'Unresolved'
-          : (r.status === 'unattributed' ? 'Unattributed' : (r.status === 'unconfigured' ? 'Not Entered' : r.status));
-        if (r.status === 'unresolved' || r.status === 'unattributed' || r.status === 'unconfigured' || r.amount === null || r.amount === undefined) {
-          rowObj.getCell(4).value = r.status === 'unattributed'
-            ? 'Unattributed'
-            : (r.status === 'unconfigured' ? 'Not Entered' : 'Unresolved');
-        } else {
-          rowObj.getCell(4).value = r.amount;
-          rowObj.getCell(4).numFmt = FMT_INR;
-        }
-        if (r.isProfitRow) profitRefs.push(`D${rn}`);
-        styleRowCells(ws, rn, 1, 4, {
-          font: r.isProfitRow ? FONT_TD_BOLD : FONT_TD,
-          fill: r.isProfitRow ? FILL_GREEN : null,
-          border: r.isProfitRow ? BORDER_TOTAL : BORDER_THIN,
-          align: { 1: { horizontal: 'center' }, 3: { horizontal: 'center' }, 4: { horizontal: 'right' } }
-        });
-      });
-    });
-
-    const combRow = currRow++;
-    ws.mergeCells(`A${combRow}:C${combRow}`);
-    ws.getCell(`A${combRow}`).value = redev.combinedTotalLabel;
-    ws.getCell(`D${combRow}`).value = profitRefs.length > 0
-      ? { formula: `SUM(${profitRefs.join(',')})`, result: redev.combinedProfit || 0 }
-      : 0;
-    ws.getCell(`D${combRow}`).numFmt = FMT_INR;
-    styleRowCells(ws, combRow, 1, 4, {
-      font: { ...FONT_TD_BOLD, size: 11 },
-      fill: FILL_ACCENT,
-      border: BORDER_TOTAL,
-      align: { 1: { horizontal: 'left' }, 4: { horizontal: 'right' } }
-    });
-    lastPrintRow = combRow;
-  }
-
+  const lastPrintRow = vProfRow;
   ws.pageSetup.printArea = `A1:I${lastPrintRow}`;
 }
 
 function roundVal(v) {
   return Number.isFinite(v) ? v : 0;
-}
-
-/**
- * Populate 'REDEVELOPMENT STATEMENT' worksheet from the common report model.
- */
-function buildRedevelopmentSheet(wb, reportModel) {
-  const redev = reportModel.redevelopmentSection;
-  if (!redev || !Array.isArray(redev.plots) || redev.plots.length === 0) return;
-
-  const ws = wb.addWorksheet('REDEVELOPMENT STATEMENT', {
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
-  });
-
-  ws.getColumn(1).width = 10;
-  ws.getColumn(2).width = 48;
-  ws.getColumn(3).width = 24;
-  ws.getColumn(4).width = 22;
-
-  ws.mergeCells('A1:D1');
-  ws.getCell('A1').value = redev.heading || 'FINANCIAL STATEMENT OF REDEVELOPMENT';
-  ws.getCell('A1').font = FONT_TITLE;
-  ws.getCell('A1').fill = FILL_HEADER;
-  ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
-  ws.getRow(1).height = 24;
-
-  let currRow = 3;
-  const profitCellRefs = [];
-
-  redev.plots.forEach((plot) => {
-    ws.mergeCells(`A${currRow}:D${currRow}`);
-    ws.getCell(`A${currRow}`).value = plot.projectName ? `${plot.plotLabel} — ${plot.projectName}` : plot.plotLabel;
-    ws.getCell(`A${currRow}`).font = FONT_SUBTITLE;
-    ws.getCell(`A${currRow}`).fill = FILL_SUBHEADER;
-    ws.getCell(`A${currRow}`).border = BORDER_THIN;
-    ws.getRow(currRow).height = 20;
-    currRow++;
-
-    const hdrRow = ws.getRow(currRow);
-    hdrRow.getCell(1).value = 'Sr.';
-    hdrRow.getCell(2).value = 'Particulars';
-    hdrRow.getCell(3).value = 'Status / Source';
-    hdrRow.getCell(4).value = 'Amount (Rs.)';
-    styleRowCells(ws, currRow, 1, 4, {
-      font: FONT_TH,
-      fill: FILL_SUBHEADER,
-      border: BORDER_THIN,
-      align: { 1: { horizontal: 'center' }, 3: { horizontal: 'center' }, 4: { horizontal: 'right' } }
-    });
-    currRow++;
-
-    plot.rows.forEach((r, idx) => {
-      const row = ws.getRow(currRow);
-      row.getCell(1).value = idx + 1;
-      row.getCell(2).value = r.label;
-      row.getCell(3).value = r.status === 'unresolved'
-        ? 'Unresolved'
-        : (r.status === 'unattributed' ? 'Unattributed' : (r.status === 'unconfigured' ? 'Not Entered' : r.status));
-      if (r.status === 'unresolved' || r.status === 'unattributed' || r.status === 'unconfigured' || r.amount === null || r.amount === undefined) {
-        row.getCell(4).value = r.status === 'unattributed'
-          ? 'Unattributed'
-          : (r.status === 'unconfigured' ? 'Not Entered' : 'Unresolved');
-      } else {
-        row.getCell(4).value = r.amount;
-        row.getCell(4).numFmt = FMT_INR;
-      }
-      if (r.isProfitRow) {
-        profitCellRefs.push(`D${currRow}`);
-      }
-      styleRowCells(ws, currRow, 1, 4, {
-        font: r.isProfitRow ? FONT_TD_BOLD : FONT_TD,
-        fill: r.isProfitRow ? FILL_GREEN : null,
-        border: r.isProfitRow ? BORDER_TOTAL : BORDER_THIN,
-        align: { 1: { horizontal: 'center' }, 3: { horizontal: 'center' }, 4: { horizontal: 'right' } }
-      });
-      currRow++;
-    });
-
-    currRow++; // spacer
-  });
-
-  const totRow = ws.getRow(currRow);
-  ws.mergeCells(`A${currRow}:C${currRow}`);
-  totRow.getCell(1).value = redev.combinedTotalLabel;
-  totRow.getCell(4).value = profitCellRefs.length > 0
-    ? { formula: profitCellRefs.join('+'), result: redev.combinedProfit || 0 }
-    : 0;
-  totRow.getCell(4).numFmt = FMT_INR;
-  styleRowCells(ws, currRow, 1, 4, {
-    font: { ...FONT_TD_BOLD, size: 11 },
-    fill: FILL_ACCENT,
-    border: BORDER_TOTAL,
-    align: { 1: { horizontal: 'left' }, 4: { horizontal: 'right' } }
-  });
-  ws.pageSetup.printArea = `A1:D${currRow}`;
 }
 
 /**
@@ -1280,11 +1113,10 @@ function fmtOptionalInrPdf(fieldObj) {
  *   1. Area Statement
  *   2. Financial Viability
  *   3. Project Viability Summary
- *   4. Financial Statement of Redevelopment (final section)
  */
 async function generateFeasibilityPdfBuffer(data, options = {}) {
   const reportModel = buildFeasibilityReportModel(data, options);
-  const { metadata, areaSection, financialSection, viabilitySection, redevelopmentSection } = reportModel;
+  const { metadata, areaSection, financialSection, viabilitySection } = reportModel;
 
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
@@ -1309,7 +1141,7 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
     // SECTION 1: AREA STATEMENT (LANDSCAPE)
     // =========================================================================
     const idInfo = areaSection.projectIdentity;
-    const areaSubtitle = `Project: ${idInfo.name}${idInfo.location ? ` (${idInfo.location})` : ''}  |  Use: ${idInfo.buildingUse}  |  ${idInfo.classificationLabel}  |  Road: ${idInfo.roadWidth || '—'} m  |  ${versionTag}`;
+    const areaSubtitle = `Project: ${idInfo.name}${idInfo.location ? ` (${idInfo.location})` : ''}  |  Use: ${idInfo.buildingUse}  |  ${idInfo.classificationLabel}  |  Road Width: ${idInfo.roadWidthCategoryLabel || 'Below 9 m'}  |  ${versionTag}`;
     drawPdfSectionBanner(doc, 'DESIGN STUDIO 16 — AREA STATEMENT', areaSubtitle);
 
     const areaTableRows = areaSection.table1Rows.map((row) => {
@@ -1548,88 +1380,6 @@ async function generateFeasibilityPdfBuffer(data, options = {}) {
       doc.rect(leftX, boxY, maxWidth, textH).fillAndStroke('#F8FAFC', '#CBD5E1');
       doc.fillColor('#0F172A').font('Helvetica').fontSize(8).text(stmtText, leftX + 8, boxY + 6, { width: maxWidth - 16 });
       doc.y = boxY + textH + 8;
-    }
-
-    // =========================================================================
-    // SECTION 4: FINANCIAL STATEMENT OF REDEVELOPMENT (FINAL SECTION, LANDSCAPE)
-    // =========================================================================
-    if (redevelopmentSection.plots && redevelopmentSection.plots.length > 0) {
-      doc.addPage(PDF_PAGE_OPTIONS);
-      const redevSubtitle = `Project: ${metadata.projectName}  |  Plots Included: ${redevelopmentSection.plots.length}  |  ${versionTag}`;
-      drawPdfSectionBanner(doc, redevelopmentSection.heading, redevSubtitle);
-
-      // Four Financial Summary Boxes in one horizontal row
-      {
-        const leftX = PDF_PAGE_OPTIONS.margins.left;
-        const maxWidth = doc.page.width - leftX - PDF_PAGE_OPTIONS.margins.right;
-        const gap = 10;
-        const boxW = (maxWidth - gap * 3) / 4;
-        const boxH = 44;
-        const boxY = doc.y;
-        const summaryBoxes = [
-          { label: 'TOTAL PROJECT COST', value: fmtInrPdf(viabilitySection.totalProjectCost), bg: '#F8FAFC', border: '#94A3B8', valColor: '#0F172A' },
-          { label: 'TOTAL RECEIPTS', value: fmtInrPdf(viabilitySection.totalReceipts), bg: '#F8FAFC', border: '#94A3B8', valColor: '#0F172A' },
-          { label: 'TOTAL EXPENSES', value: fmtInrPdf(viabilitySection.totalExpenses), bg: '#F8FAFC', border: '#94A3B8', valColor: '#0F172A' },
-          { label: 'PROFIT', value: fmtInrPdf(viabilitySection.netProfit), bg: '#ECFDF5', border: '#059669', valColor: '#065F46' }
-        ];
-        summaryBoxes.forEach((b, idx) => {
-          const bx = leftX + idx * (boxW + gap);
-          doc.rect(bx, boxY, boxW, boxH).fillAndStroke(b.bg, b.border);
-          doc.fillColor('#475569').font('Helvetica-Bold').fontSize(7.2).text(b.label, bx + 8, boxY + 7, { width: boxW - 16, align: 'center', lineBreak: false });
-          doc.fillColor(b.valColor).font('Helvetica-Bold').fontSize(10.5).text(b.value, bx + 8, boxY + 21, { width: boxW - 16, align: 'center', lineBreak: false });
-        });
-        doc.y = boxY + boxH + 10;
-      }
-
-      redevelopmentSection.plots.forEach((plot) => {
-        const plotTitle = plot.projectName ? `${plot.plotLabel}  (${plot.projectName})` : plot.plotLabel;
-        const plotRows = plot.rows.map((r) => {
-          let valStr;
-          const isUnavail = r.status === 'unresolved' || r.status === 'unattributed' || r.status === 'unconfigured' || r.amount === null || r.amount === undefined;
-          if (r.status === 'unresolved') {
-            valStr = 'Not Provided';
-          } else if (r.status === 'unattributed') {
-            valStr = 'Not Linked';
-          } else if (r.status === 'unconfigured' || r.amount === null || r.amount === undefined) {
-            valStr = 'Not Entered';
-          } else {
-            valStr = fmtInrPdf(r.amount);
-          }
-          const rowArr = [r.label, valStr];
-          if (r.isProfitRow) {
-            rowArr._bold = true;
-            rowArr._highlight = true;
-          }
-          if (isUnavail) {
-            rowArr._muted = true;
-          }
-          return rowArr;
-        });
-
-        drawPdfTable(doc, {
-          title: plotTitle,
-          keepTogether: true,
-          continuationBanner: { title: redevelopmentSection.heading, subtitle: redevSubtitle },
-          columns: [
-            { label: 'Particulars', w: 550 },
-            { label: 'Amount (Rs.)', w: 215, align: 'right' }
-          ],
-          rows: plotRows
-        });
-      });
-
-      drawPdfTable(doc, {
-        title: 'COMBINED REDEVELOPMENT PROFIT SUMMARY',
-        keepTogether: true,
-        continuationBanner: { title: redevelopmentSection.heading, subtitle: redevSubtitle },
-        columns: [
-          { label: 'Particulars', w: 550 },
-          { label: 'Amount (Rs.)', w: 215, align: 'right' }
-        ],
-        rows: [
-          Object.assign([redevelopmentSection.combinedTotalLabel, fmtInrPdf(redevelopmentSection.combinedProfit)], { _bold: true, _highlight: true })
-        ]
-      });
     }
 
     // Stamp page numbers on every page (reset bottom margin to 0 so PDFKit NEVER adds trailing blank pages)

@@ -53,7 +53,6 @@ async function main() {
 
   const wsBasic = wb.getWorksheet('AREA BASIC (SQ M)');
   const wsFin = wb.getWorksheet('FINANCIAL VIABILITY');
-  const wsSociety = wb.getWorksheet('Financial Statement for Society');
 
   const plotAreaSqm = numVal(wsBasic, 'E7'); // 532.2743
   const project = {
@@ -160,39 +159,6 @@ async function main() {
   const areaMetrics = calculateAreaMetrics(statement, floors);
   const financialMetrics = calculateFinancialMetrics(financial, statutoryItems, salableUnits, areaMetrics);
 
-  // Two-plot Financial Statement for Society from Excel C5:D24
-  const redevelopmentPlots = [
-    {
-      id: 1,
-      project_id: 0,
-      plot_identifier: 'PLOT NO. 01',
-      source_mode: 'manual_statement',
-      source_label: 'Financial Statement for Society',
-      cost_of_construction: { amount: numVal(wsSociety, 'D7'), status: 'manual', source: 'Financial Statement for Society!D7' },
-      cost_of_tdr: { amount: numVal(wsSociety, 'D8'), status: 'manual', source: 'Financial Statement for Society!D8' },
-      sanctioning_cost: { amount: numVal(wsSociety, 'D9'), status: 'manual', source: 'Financial Statement for Society!D9' },
-      liaisoning_cost: { amount: numVal(wsSociety, 'D10'), status: 'manual', source: 'Financial Statement for Society!D10' },
-      rent_to_be_given: { amount: numVal(wsSociety, 'D11'), status: 'manual', source: 'Financial Statement for Society!D11' },
-      expected_profit_salable: numVal(wsSociety, 'D12'),
-      expected_profit_status: 'manual'
-    },
-    {
-      id: 2,
-      project_id: 0,
-      plot_identifier: 'PLOT NO. 02',
-      source_mode: 'manual_statement',
-      source_label: 'Financial Statement for Society',
-      cost_of_construction: { amount: numVal(wsSociety, 'D16'), status: 'manual', source: 'Financial Statement for Society!D16' },
-      cost_of_tdr: { amount: numVal(wsSociety, 'D17'), status: 'manual', source: 'Financial Statement for Society!D17' },
-      sanctioning_cost: { amount: numVal(wsSociety, 'D18'), status: 'manual', source: 'Financial Statement for Society!D18' },
-      liaisoning_cost: { amount: numVal(wsSociety, 'D19'), status: 'manual', source: 'Financial Statement for Society!D19' },
-      rent_to_be_given: { amount: numVal(wsSociety, 'D20'), status: 'manual', source: 'Financial Statement for Society!D20' },
-      expected_profit_salable: numVal(wsSociety, 'D21'),
-      expected_profit_status: 'manual'
-    }
-  ];
-  const totalProfitAllPlots = numVal(wsSociety, 'D12') + numVal(wsSociety, 'D21');
-
   const pdfBuffer = await generateFeasibilityPdfBuffer({
     project,
     statement,
@@ -201,14 +167,7 @@ async function main() {
     statutoryCharges: financialMetrics.evaluatedStatutoryCharges,
     salableUnits: financialMetrics.evaluatedSalableUnits,
     areaMetrics,
-    financialMetrics,
-    redevelopmentPlots,
-    redevelopmentSummary: {
-      plots: redevelopmentPlots,
-      plotCount: 2,
-      configuredProfitCount: 2,
-      totalProfitAllPlots
-    }
+    financialMetrics
   });
 
   fs.mkdirSync(REPORT_DIR, { recursive: true });
@@ -229,7 +188,7 @@ print(json.dumps({"pageCount": len(doc), "pages": pages}))
 
   // Terminology audit register
   const terminologyAudit = [
-    { page: '1, 4', currentTerm: 'Live (ds16-engine-2.2.0)', issue: 'Technically internal', recommendedTerm: 'Date: 04 Dec 2026', action: 'Replaced internal engine tag with report generation date' },
+    { page: '1, 3', currentTerm: 'Live (ds16-engine-2.2.0)', issue: 'Technically internal', recommendedTerm: 'Date: 04 Dec 2026', action: 'Replaced internal engine tag with report generation date' },
     { page: '1', currentTerm: 'Plotable area', issue: 'Incorrect spelling', recommendedTerm: 'Plottable Area', action: 'Corrected spelling and capitalization' },
     { page: '1', currentTerm: 'Total Builtup Area', issue: 'Incorrect spelling', recommendedTerm: 'Total Built-up Area', action: 'Corrected hyphenation' },
     { page: '1', currentTerm: 'TOTAL FSI Ratio', issue: 'Correct and necessary', recommendedTerm: 'TOTAL FSI Ratio', action: 'Retained' },
@@ -240,9 +199,7 @@ print(json.dumps({"pageCount": len(doc), "pages": pages}))
     { page: '3', currentTerm: 'Area (Sq fts) / Super B/Up Area / Rate/ Sq ft', issue: 'Inconsistent abbreviations', recommendedTerm: 'Area (sq. ft) / Super Built-up Area / Rate / sq. ft', action: 'Standardized unit labels' },
     { page: '3', currentTerm: 'RESIDENTIAL UNITS 101 (Residential)', issue: 'Redundant', recommendedTerm: 'RESIDENTIAL UNITS 101', action: 'Removed duplicate use suffix when already in unit name' },
     { page: '3', currentTerm: 'Sr. = 3 on Total Receipts row', issue: 'Misleading / Excel row artifact', recommendedTerm: 'Blank Sr.', action: 'Cleared stray Sr. number on total row' },
-    { page: '4', currentTerm: 'Unresolved (Not Mapped)', issue: 'Technically internal', recommendedTerm: 'Not Provided (or mapped Excel value)', action: 'Replaced internal label; mapped all Plot 01 & Plot 02 values' },
-    { page: '4', currentTerm: 'Unattributed (No Plot Source)', issue: 'Technically internal', recommendedTerm: 'Not Linked', action: 'Replaced internal label' },
-    { page: '1–4', currentTerm: 'Footer missing date', issue: 'Missing', recommendedTerm: 'Include generation date in footer', action: 'Added generation date to footer' }
+    { page: '1–3', currentTerm: 'Footer missing date', issue: 'Missing', recommendedTerm: 'Include generation date in footer', action: 'Added generation date to footer' }
   ];
   fs.writeFileSync(TERM_JSON_PATH, JSON.stringify({ generatedAt: new Date().toISOString(), entries: terminologyAudit }, null, 2), 'utf8');
 
@@ -272,13 +229,7 @@ print(json.dumps({"pageCount": len(doc), "pages": pages}))
     { sheet: 'FINANCIAL VIABILITY', cell: 'I59', label: 'Total Receipts', excelVal: numVal(wsFin, 'I59'), pdfVal: financialMetrics.totalReceipts, token: fmt2(financialMetrics.totalReceipts), status: 'TOLERANCE_MATCH' },
     { sheet: 'FINANCIAL VIABILITY', cell: 'J45', label: 'Total Project Cost', excelVal: numVal(wsFin, 'J45'), pdfVal: financialMetrics.totalProjectCost, token: fmt2(financialMetrics.totalProjectCost), status: 'EXPLAINED_CASCADE' },
     { sheet: 'FINANCIAL VIABILITY', cell: 'D70', label: 'Net Profit', excelVal: numVal(wsFin, 'D70'), pdfVal: financialMetrics.netProfit, token: fmt2(financialMetrics.netProfit), status: 'EXPLAINED_CASCADE' },
-    { sheet: 'Financial Statement for Society', cell: 'D7', label: 'Plot 01 Cost of Construction', excelVal: numVal(wsSociety, 'D7'), pdfVal: numVal(wsSociety, 'D7'), token: fmt2(numVal(wsSociety, 'D7')), status: 'EXACT_MATCH' },
-    { sheet: 'Financial Statement for Society', cell: 'D10', label: 'Plot 01 Liaisoning Cost', excelVal: numVal(wsSociety, 'D10'), pdfVal: numVal(wsSociety, 'D10'), token: fmt2(numVal(wsSociety, 'D10')), status: 'EXACT_MATCH' },
-    { sheet: 'Financial Statement for Society', cell: 'D12', label: 'Plot 01 Expected Profit', excelVal: numVal(wsSociety, 'D12'), pdfVal: numVal(wsSociety, 'D12'), token: fmt2(numVal(wsSociety, 'D12')), status: 'EXACT_MATCH' },
-    { sheet: 'Financial Statement for Society', cell: 'D16', label: 'Plot 02 Cost of Construction', excelVal: numVal(wsSociety, 'D16'), pdfVal: numVal(wsSociety, 'D16'), token: fmt2(numVal(wsSociety, 'D16')), status: 'EXACT_MATCH' },
-    { sheet: 'Financial Statement for Society', cell: 'D19', label: 'Plot 02 Liaisoning Cost', excelVal: numVal(wsSociety, 'D19'), pdfVal: numVal(wsSociety, 'D19'), token: fmt2(numVal(wsSociety, 'D19')), status: 'EXACT_MATCH' },
-    { sheet: 'Financial Statement for Society', cell: 'D21', label: 'Plot 02 Expected Profit', excelVal: numVal(wsSociety, 'D21'), pdfVal: numVal(wsSociety, 'D21'), token: fmt2(numVal(wsSociety, 'D21')), status: 'EXACT_MATCH' },
-    { sheet: 'Financial Statement for Society', cell: 'D24', label: 'Total Profit from Plot No. 01 & 02', excelVal: numVal(wsSociety, 'D24'), pdfVal: totalProfitAllPlots, token: fmt2(totalProfitAllPlots), status: 'EXACT_MATCH' }
+
   ];
 
   const mappedChecks = checks.map((c) => {

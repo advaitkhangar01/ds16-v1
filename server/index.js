@@ -2,9 +2,10 @@
 // Main Express entry point — DS16 backend server
 
 const dotenv = require('dotenv');
-const dotenvPath = require('path').join(__dirname, '.env');
+const path = require('path');
+const dotenvPath = path.join(__dirname, '.env');
 if (process.env.NODE_ENV === 'test') {
-  dotenv.config({ path: dotenvPath });
+  dotenv.config({ path: path.join(__dirname, '.env.test'), override: true });
 } else {
   dotenv.config({ path: dotenvPath, override: true });
 }
@@ -13,7 +14,6 @@ const rateLimit = require('express-rate-limit');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const path = require('path');
 
 const authRoutes = require('./routes/auth');
 const attendanceRoutes = require('./routes/attendance');
