@@ -1117,6 +1117,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   let proposedResidentialAncillarySqm = 0;
   let proposedCommercialAncillarySqm = 0;
   let totalProposedPlineSqm = 0;
+  let floorPlineSumRawSqm = 0;
   let totalLobbyAreaSqm = 0;
   let totalSaleableRaw = 0;
   let totalHeightMeters = 0;
@@ -1222,6 +1223,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
 
     if (isHabitable) {
       totalProposedPlineSqm += pline;
+      floorPlineSumRawSqm += pline;
       totalLobbyAreaSqm += lobby;
       totalSaleableRaw += saleRaw;
       totalUnitsCount += noOfUnits;
@@ -1305,9 +1307,14 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   const areaBalanceSqm = roundTo(areaBalanceExactSqm, 2);
   const singleAncillaryPct = isCommercial ? commAncillaryPct : resAncillaryPct;
   const table1ProposedPlineTotalSqm = roundTo(proposedTotalBuiltupSqm + table1ProposedTotalAncSqm, 2);
-  const targetVsFloorSumDiffSqm = roundTo(table1ProposedPlineTotalSqm - totalProposedPlineSqm, 4);
+  const table1ProposedPlineTotalExactSqm = proposedTotalBuiltupSqm + table1ProposedTotalAncSqm;
+  const projectProposedPlineExactSqm = isProposedPlineOverridden && totalProposedPlineOverrideSqm !== null
+    ? totalProposedPlineOverrideSqm
+    : table1ProposedPlineTotalExactSqm;
+  const targetVsFloorSumDiffExactSqm = projectProposedPlineExactSqm - floorPlineSumRawSqm;
+  const targetVsFloorSumDiffSqm = roundTo(targetVsFloorSumDiffExactSqm, 4);
   const isAreaBalanceWithinTolerance = Math.abs(areaBalanceExactSqm) <= AREA_BALANCE_ROUNDING_TOLERANCE_SQM;
-  const isFloorSumWithinRoundingTolerance = Math.abs(targetVsFloorSumDiffSqm) <= AREA_BALANCE_ROUNDING_TOLERANCE_SQM;
+  const isFloorSumWithinRoundingTolerance = Math.abs(targetVsFloorSumDiffExactSqm) <= AREA_BALANCE_ROUNDING_TOLERANCE_SQM;
 
   const isConfigured = (plotAreaSqm > 0) || (activeFloors.length > 0);
   const requiredTdrSqm = Math.max(0, proposedTotalBuiltupSqm - proposedBasicFsiSqm - proposedPaidFsiSqm);
@@ -1461,6 +1468,9 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     sourceUnallocatedCommercialAncillarySqm,
     sourceUnallocatedPermissiblePlineSqm,
     floorSumPlineSqm,
+    floorSumPlineExactSqm: floorPlineSumRawSqm,
+    table1ProposedPlineTotalExactSqm,
+    projectProposedPlineExactSqm,
     sourceProposedPlineDifferenceSqm,
 
     // Floor Totals, P-Line, Height & Margin H/5
@@ -1497,6 +1507,7 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     areaBalanceExactSqm,
     areaBalanceSqm,
     targetVsFloorSumDiffSqm,
+    targetVsFloorSumDiffExactSqm,
     roundingToleranceSqm: AREA_BALANCE_ROUNDING_TOLERANCE_SQM,
     isAreaBalanceWithinTolerance,
     isFloorSumWithinRoundingTolerance,

@@ -779,50 +779,10 @@ export default function AreaStatementForm({
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{Math.round(resAncPct * 100)}% sug.</td>
                 <td className="py-1.5 px-3 text-right">
-                  {canEdit ? (
-                    <div className="inline-flex items-center gap-1.5 justify-end">
-                      <AreaUnitInput
-                        decimals={2}
-                        nullable={true}
-                        valueSqm={
-                          statement.proposed_residential_ancillary_sqm !== null && statement.proposed_residential_ancillary_sqm !== undefined
-                            ? statement.proposed_residential_ancillary_sqm
-                            : areaMetrics.proposedResidentialAncillarySqm
-                        }
-                        unitDisplay={unitDisplay}
-                        className={`w-28 px-2 py-1 text-right text-xs border rounded font-mono ${
-                          areaMetrics.hasResAncillaryOverride
-                            ? 'bg-amber-50 border-amber-400 font-semibold text-amber-900'
-                            : 'bg-white border-slate-300'
-                        }`}
-                        onChangeSqm={(sqm) =>
-                          onUpdateStatement({
-                            proposed_residential_ancillary_sqm: sqm,
-                            ...(statement.proposed_res_ancillary_basis_sqm === null || statement.proposed_res_ancillary_basis_sqm === undefined
-                              ? { proposed_res_ancillary_basis_sqm: areaMetrics.suggestedResidentialAncillarySqm }
-                              : {})
-                          })
-                        }
-                      />
-                      {areaMetrics.hasResAncillaryOverride && (
-                        <button
-                          type="button"
-                          title="Reset Residential Ancillary to calculated suggestion"
-                          onClick={() =>
-                            onUpdateStatement(
-                              { proposed_residential_ancillary_sqm: null, proposed_res_ancillary_basis_sqm: null },
-                              true
-                            )
-                          }
-                          className="text-amber-700 hover:text-amber-950 p-0.5"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    formatArea(areaMetrics.proposedResidentialAncillarySqm, unitDisplay, 3)
-                  )}
+                  <span title="Authoritative editable value is shown in the Proposed Ancillary Area table">
+                    {formatArea(statement.proposed_residential_ancillary_sqm ?? areaMetrics.proposedResidentialAncillarySqm, unitDisplay, 3)}
+                    {canEdit && <span className="ml-1 text-[9px] text-slate-400">(see below)</span>}
+                  </span>
                 </td>
               </tr>
               <tr>
@@ -853,50 +813,10 @@ export default function AreaStatementForm({
                 </td>
                 <td className="py-1.5 px-3 text-right border-r border-slate-200">{Math.round(commAncPct * 100)}% sug.</td>
                 <td className="py-1.5 px-3 text-right">
-                  {canEdit ? (
-                    <div className="inline-flex items-center gap-1.5 justify-end">
-                      <AreaUnitInput
-                        decimals={2}
-                        nullable={true}
-                        valueSqm={
-                          statement.proposed_commercial_ancillary_sqm !== null && statement.proposed_commercial_ancillary_sqm !== undefined
-                            ? statement.proposed_commercial_ancillary_sqm
-                            : areaMetrics.proposedCommercialAncillarySqm
-                        }
-                        unitDisplay={unitDisplay}
-                        className={`w-28 px-2 py-1 text-right text-xs border rounded font-mono ${
-                          areaMetrics.hasCommAncillaryOverride
-                            ? 'bg-amber-50 border-amber-400 font-semibold text-amber-900'
-                            : 'bg-white border-slate-300'
-                        }`}
-                        onChangeSqm={(sqm) =>
-                          onUpdateStatement({
-                            proposed_commercial_ancillary_sqm: sqm,
-                            ...(statement.proposed_comm_ancillary_basis_sqm === null || statement.proposed_comm_ancillary_basis_sqm === undefined
-                              ? { proposed_comm_ancillary_basis_sqm: areaMetrics.suggestedCommercialAncillarySqm }
-                              : {})
-                          })
-                        }
-                      />
-                      {areaMetrics.hasCommAncillaryOverride && (
-                        <button
-                          type="button"
-                          title="Reset Commercial Ancillary to calculated suggestion"
-                          onClick={() =>
-                            onUpdateStatement(
-                              { proposed_commercial_ancillary_sqm: null, proposed_comm_ancillary_basis_sqm: null },
-                              true
-                            )
-                          }
-                          className="text-amber-700 hover:text-amber-950 p-0.5"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    formatArea(areaMetrics.proposedCommercialAncillarySqm, unitDisplay, 3)
-                  )}
+                  <span title="Authoritative editable value is shown in the Proposed Ancillary Area table">
+                    {formatArea(statement.proposed_commercial_ancillary_sqm ?? areaMetrics.proposedCommercialAncillarySqm, unitDisplay, 3)}
+                    {canEdit && <span className="ml-1 text-[9px] text-slate-400">(see below)</span>}
+                  </span>
                 </td>
               </tr>
               <tr className="bg-slate-50 font-semibold">
@@ -1032,7 +952,7 @@ export default function AreaStatementForm({
                 <tr className="bg-emerald-50 text-slate-700 border-b border-emerald-200 text-[11px]">
                   <th className="py-2 px-2.5 text-left border-r border-slate-200">Use</th>
                   <th className="py-2 px-2.5 text-right border-r border-slate-200">Suggested</th>
-                  <th className="py-2 px-2.5 text-right border-r border-slate-200">Proposed (Editable)</th>
+              <th className="py-2 px-2.5 text-right border-r border-slate-200">Proposed{canEdit ? ' (Editable)' : ''}</th>
                   <th className="py-2 px-2.5 text-right border-r border-slate-200">Max Permissible</th>
                   <th className="py-2 px-2.5 text-right border-r border-slate-200">Balance</th>
                   <th className="py-2 px-2.5 text-center">Status</th>
@@ -1408,6 +1328,20 @@ export default function AreaStatementForm({
                   {(areaMetrics.totalUnitsCount || 0) > 0
                     ? `Avg: ${formatArea(areaMetrics.weightedAverageAreaPerUnitRaw ?? areaMetrics.weightedAverageAreaPerUnitSqm, unitDisplay, 3)}`
                     : '—'}
+                </td>
+              </tr>
+              <tr className={`border-t border-slate-200 text-[11px] ${areaMetrics.isFloorSumWithinRoundingTolerance ? 'bg-emerald-50/60' : 'bg-rose-50'}`}>
+                <td colSpan={2} className="py-1.5 px-3 font-semibold text-slate-700 border-r border-slate-200">
+                  Project Proposed P-Line vs Applicable Floor Sum
+                </td>
+                <td className="py-1.5 px-3 text-right font-mono border-r border-slate-200">
+                  Project: {formatArea(areaMetrics.projectProposedPlineExactSqm ?? areaMetrics.effectiveProposedPlineSqm ?? areaMetrics.table1ProposedPlineTotalSqm, unitDisplay, 4)}
+                </td>
+                <td className="py-1.5 px-3 text-right font-mono border-r border-slate-200">
+                  Floors: {formatArea(areaMetrics.floorSumPlineExactSqm ?? areaMetrics.totalProposedPlineSqm, unitDisplay, 4)}
+                </td>
+                <td colSpan={2} className={`py-1.5 px-3 text-right font-semibold ${areaMetrics.isFloorSumWithinRoundingTolerance ? 'text-emerald-800' : 'text-rose-800'}`}>
+                  Δ {formatArea(areaMetrics.targetVsFloorSumDiffSqm ?? 0, unitDisplay, 4)} · {areaMetrics.isFloorSumWithinRoundingTolerance ? 'Reconciled (≤ 0.05 m²)' : 'Discrepancy (> 0.05 m²)'}
                 </td>
               </tr>
               <tr className="bg-emerald-50/60 border-t border-slate-200 text-[11px]">

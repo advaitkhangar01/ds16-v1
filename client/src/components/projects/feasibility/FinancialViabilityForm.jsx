@@ -678,6 +678,23 @@ export default function FinancialViabilityForm({
               </div>
             </div>
 
+            {/* C8 Advocate Fees: persisted project input included once by the calculation engine. */}
+            <div className="px-4 py-1.5 flex items-center justify-between gap-2">
+              <span className="text-slate-700 font-medium">8. Advocate Fees</span>
+              <div className="flex items-center gap-1">
+                <span className="text-slate-400">₹</span>
+                <NumInput
+                  decimals={2}
+                  nullable
+                  placeholder="Blank"
+                  disabled={!canEdit}
+                  value={financial.advocate_fees ?? ''}
+                  className={inlineInputCls}
+                  onChangeNum={(v) => onUpdateFinancial({ advocate_fees: v })}
+                />
+              </div>
+            </div>
+
             <div className="px-4 py-2 bg-slate-100 flex items-center justify-between font-bold text-slate-900">
               <span>TOTAL ADDITIONAL EXPENSES (C)</span>
               <span className="font-mono">{formatINR(financialMetrics.totalExpensesC)}</span>
