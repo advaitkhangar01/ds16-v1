@@ -138,8 +138,22 @@ Desktop.ini
 server/uploads/*
 !server/uploads/.gitkeep
 eslint_our_files.txt
-scratch/*.txt
-scratch/*.log
+scratch/
 server/scripts/reports/*.txt
+server/scripts/reports/*.pdf
 DS16_CRM_Portal_Software_License_and_Technical_Documentation.txt
+DS16_CRM_Portal_Software_License_and_Technical_Documentation.docx
 DS16_CRM_Portal_User_Manual.txt
+DS16_CRM_Portal_User_Manual.docx
+( AKSHAY GULHANE ) Area Statement__25 NOV._2026.xlsx
+DS16_Feasibility_Akshay_Gulhane_Dabha.xlsx
+DS16_Feasibility_Report_Akshay_Gulhane_Dabha.pdf
+DS16_Feasibility_Report_PLot_No_146__Dabha.pdf
+MANEWADA_ Commercial_ADVANCE PROPOSEL_(G+9)..24-11-2026.pdf
+Sample Financial Viability Asolkar Sir.xlsx
+SHAUBHAGYA SARITA KALMESHWER  Quick Report.pdf
+Screenshot 2026-*.png
+WhatsApp Image 2026-*.jpeg
+baseline_figures_pre_cleanup.json
+next_session_prompt.md
+session_summary.md
