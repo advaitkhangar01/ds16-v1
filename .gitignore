@@ -1,44 +1,141 @@
-# Dependency directories
+# ==============================================================================
+# DS16 CRM Portal — Repository .gitignore
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Dependencies
+# ------------------------------------------------------------------------------
 node_modules/
 jspm_packages/
 
-# Build outputs
-dist/
-build/
-bin/
-obj/
-
-# Environment variables
+# ------------------------------------------------------------------------------
+# Environment and Secrets
+# ------------------------------------------------------------------------------
 .env
+.env.*
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
-server/.env
-server/.env.*
+
+# Preserve safe environment templates
+!.env.example
+!.env.sample
+!.env.template
+!.env.*.example
+!client/.env.example
+!server/.env.example
 !server/.env.test.example
 
-# Debug logs
+# Private keys, certificates, and credentials
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.secrets
+
+# ------------------------------------------------------------------------------
+# Build Output
+# ------------------------------------------------------------------------------
+dist/
+dist-ssr/
+build/
+out/
+bin/
+obj/
+.vite/
+*.tsbuildinfo
+
+# ------------------------------------------------------------------------------
+# Runtime and Logs
+# ------------------------------------------------------------------------------
+logs/*
+server/logs/*
+!server/logs/README.txt
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-*.log
+pnpm-debug.log*
+lerna-debug.log*
+*.pid
+*.seed
+*.pid.lock
 
-# Editor-specific files
-.vscode/
+# ------------------------------------------------------------------------------
+# Caches and Temporary Files
+# ------------------------------------------------------------------------------
+.cache/
+.eslintcache
+.parcel-cache/
+.turbo/
+.next/
+.nuxt/
+.swc/
+.temp/
+.tmp/
+
+# ------------------------------------------------------------------------------
+# Testing and Coverage
+# ------------------------------------------------------------------------------
+coverage/
+.nyc_output/
+*.lcov
+junit.xml
+playwright-report/
+test-results/
+.playwright/
+cypress/videos/
+cypress/screenshots/
+
+# ------------------------------------------------------------------------------
+# Database and Local Data
+# (Migrations, schema.sql, seed.sql, seed.js, and scripts/*.sql remain tracked)
+# ------------------------------------------------------------------------------
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+*.dump
+*.sql.gz
+*.bak
+*.backup
+
+# ------------------------------------------------------------------------------
+# IDE and Operating System
+# ------------------------------------------------------------------------------
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
 .idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*~
+*.orig
+*.rej
 .DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
 
-# Misc
-.cache/
-.temp/
-.tmp/
-server/logs/
-server/uploads/
-*.csv
-*.txt
+# ------------------------------------------------------------------------------
+# Uploads and Generated Local Reports
+# (Application assets in client/public and client/src/assets remain tracked)
+# ------------------------------------------------------------------------------
+server/uploads/*
+!server/uploads/.gitkeep
+eslint_our_files.txt
+scratch/*.txt
+scratch/*.log
+server/scripts/reports/*.txt
+DS16_CRM_Portal_Software_License_and_Technical_Documentation.txt
+DS16_CRM_Portal_User_Manual.txt
