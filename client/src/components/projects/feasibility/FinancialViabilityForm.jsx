@@ -218,7 +218,7 @@ export default function FinancialViabilityForm({
       source_floor_id: String(fl.floor_id),
       unit_name: p.unit_name || `${fl.floor_name} Units`,
       building_use: fl.usage_type === 'Commercial' ? 'Commercial' : 'Residential',
-      carpet_area_sqft: Number(fl.area_for_1_unit_sqft || 0).toFixed(4),
+      carpet_area_sqft: Number(fl.area_per_unit_sqft ?? fl.area_for_1_unit_sqft ?? 0).toFixed(4),
       unit_count: String(fl.no_of_units || 0)
     }));
   };
@@ -504,7 +504,7 @@ export default function FinancialViabilityForm({
                           onChangeNum={(v) => onUpdateStatutoryCharge(sc.id, { amount: v })}
                         />
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-[10px] text-slate-500 font-medium">{sc.calculation_basis_label || '—'}</span>
                       )}
                     </td>
                     <td className="py-1.5 px-3 text-right font-mono border-r border-slate-200">
@@ -720,7 +720,15 @@ export default function FinancialViabilityForm({
             Project Development Costs (Sections H, D, Infrastructure, Interest, E, F, G)
           </h3>
           <span className="text-xs font-mono font-bold text-amber-300">
-            Total Cost: {formatINR(financialMetrics.totalProjectCost)}
+            Dev. Subtotal: {formatINR(financialMetrics.developmentCostsSubtotal ?? (
+              (financialMetrics.costOfPlotH || 0) +
+              (financialMetrics.costOfConstructionD || 0) +
+              (financialMetrics.costOfInfrastructure || 0) +
+              (financialMetrics.interestAmount || 0) +
+              (financialMetrics.costOfBasementE || 0) +
+              (financialMetrics.rentCostF || 0) +
+              (financialMetrics.stackedParkingCostG || 0)
+            ))}
           </span>
         </div>
 
@@ -1005,6 +1013,36 @@ export default function FinancialViabilityForm({
               </tr>
             </tbody>
             <tfoot>
+              <tr className="bg-slate-100 font-semibold border-t border-slate-300 text-slate-800">
+                <td colSpan={4} className="py-2 px-4 text-right border-r border-slate-200">
+                  DEVELOPMENT COSTS SUBTOTAL (H + D + Infra + Interest + E + F + G)
+                </td>
+                <td className="py-2 px-3 text-right font-mono border-r border-slate-200">
+                  {formatINR(financialMetrics.developmentCostsSubtotal ?? (
+                    (financialMetrics.costOfPlotH || 0) +
+                    (financialMetrics.costOfConstructionD || 0) +
+                    (financialMetrics.costOfInfrastructure || 0) +
+                    (financialMetrics.interestAmount || 0) +
+                    (financialMetrics.costOfBasementE || 0) +
+                    (financialMetrics.rentCostF || 0) +
+                    (financialMetrics.stackedParkingCostG || 0)
+                  ))}
+                </td>
+                <td />
+              </tr>
+              <tr className="bg-slate-50 text-[11px] text-slate-600 border-t border-slate-200">
+                <td colSpan={4} className="py-1.5 px-4 text-right border-r border-slate-200">
+                  Plus Statutory (A: {formatINR(financialMetrics.totalStatutoryDemandA)}) + TDR (B: {formatINR(financialMetrics.costOfTdrB)}) + Additional (C: {formatINR(financialMetrics.totalExpensesC)})
+                </td>
+                <td className="py-1.5 px-3 text-right font-mono border-r border-slate-200">
+                  {formatINR(
+                    (financialMetrics.totalStatutoryDemandA || 0) +
+                    (financialMetrics.costOfTdrB || 0) +
+                    (financialMetrics.totalExpensesC || 0)
+                  )}
+                </td>
+                <td />
+              </tr>
               <tr className="bg-amber-50 font-bold border-t-2 border-slate-400 text-slate-900">
                 <td colSpan={4} className="py-2.5 px-4 text-right border-r border-slate-200">
                   TOTAL PROJECT COST (A + B + C + D + E + F + G + H + Infra + Interest)
@@ -1072,12 +1110,12 @@ export default function FinancialViabilityForm({
               {floorUnitAreas.map((fl) => (
                 <span key={fl.floor_id} className="font-mono">
                   <span className="font-sans font-medium text-slate-800">{fl.floor_name}</span>:{' '}
-                  {fl.no_of_units} × {formatNum(fl.area_for_1_unit_sqm, 3)} m² ({formatNum(fl.area_for_1_unit_sqft, 2)} ft²)
+                  {fl.no_of_units} × {formatNum(fl.area_per_unit_sqm ?? fl.area_for_1_unit_sqm, 3)} m² ({formatNum(fl.area_per_unit_sqft ?? fl.area_for_1_unit_sqft, 2)} ft²)
                 </span>
               ))}
             </div>
             <span className="font-mono text-indigo-900 font-semibold">
-              Weighted Avg: {formatNum(financialMetrics.weightedAverageAreaPerUnitSqft, 2)} ft²/unit
+              Weighted Avg: {formatNum(financialMetrics.weightedAverageAreaPerUnitSqft ?? areaMetrics.weightedAverageAreaPerUnitSqft, 2)} ft²/unit
             </span>
           </div>
         )}
@@ -1106,7 +1144,7 @@ export default function FinancialViabilityForm({
                   <option value="">Manual Custom Unit Row (Unlinked)</option>
                   {floorUnitAreas.map((fl) => (
                     <option key={fl.floor_id} value={fl.floor_id}>
-                      {fl.floor_name} ({fl.usage_type}) — {fl.no_of_units} units @ {formatNum(fl.area_for_1_unit_sqm, 3)} m² ({formatNum(fl.area_for_1_unit_sqft, 2)} ft²)
+                      {fl.floor_name} ({fl.usage_type}) — {fl.no_of_units} units @ {formatNum(fl.area_per_unit_sqm ?? fl.area_for_1_unit_sqm, 3)} m² ({formatNum(fl.area_per_unit_sqft ?? fl.area_for_1_unit_sqft, 2)} ft²)
                     </option>
                   ))}
                 </select>
@@ -1288,7 +1326,7 @@ export default function FinancialViabilityForm({
                         </div>
                         {u.is_floor_linked && (
                           <div className="text-[10px] text-indigo-700 font-medium">
-                            Synced: {u.source_floor_name || `Floor #${u.source_floor_id}`} ({formatNum(u.area_for_1_unit_sqm, 3)} m²)
+                            Synced: {u.source_floor_name || `Floor #${u.source_floor_id}`} ({formatNum(u.carpet_area_sqm ?? u.area_for_1_unit_sqm, 3)} m²)
                           </div>
                         )}
                         <div className="text-[10px] text-slate-600">

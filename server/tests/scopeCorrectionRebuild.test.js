@@ -372,7 +372,7 @@ describe('Phase 9: Scope-Corrected DS16 Feasibility Rebuild Suite', () => {
         .send({ floors: batchPayload });
       expect(batchRes.status).toBe(200);
       const firstHabitable = batchRes.body.floors.find((f) => f.floor_type === 'habitable');
-      const expectedSale = Math.max(0, firstHabitable.pline_area_sqm - firstHabitable.lobby_area_sqm);
+      const expectedSale = Math.max(0, firstHabitable.pline_area_sqm - (firstHabitable.lobby_area_raw ?? firstHabitable.lobby_area_sqm));
       expect(firstHabitable.builtup_for_sale_sqm).toBeCloseTo(expectedSale, 1);
       expect(firstHabitable.area_for_1_unit_raw).toBeCloseTo(expectedSale / 4, 3);
 

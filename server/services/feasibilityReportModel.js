@@ -183,13 +183,16 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
         ? (isUnconfiguredManual ? 'Manual (Unset)' : 'Manual')
         : (sc.has_override ? 'Override' : 'Formula');
 
+    const basisSuffix = sc.charge_code === 'AMALGAMATION'
+      ? ` (${(areaMetrics.plotAreaSqm || 0).toFixed(2)} m² × Rs. ${parseNum(sc.rate_multiplier, 0).toFixed(2)}/m²)`
+      : (sc.calculation_basis_label ? ` [${sc.calculation_basis_label}]` : '');
+
     return {
       sr: idx + 1,
       chargeCode: sc.charge_code,
       chargeName: sc.charge_name,
-      particulars: sc.charge_code === 'AMALGAMATION'
-        ? `${sc.charge_name} (${(areaMetrics.plotAreaSqm || 0).toFixed(2)} m² × Rs. ${parseNum(sc.rate_multiplier, 0).toFixed(2)}/m²)`
-        : sc.charge_name,
+      particulars: `${sc.charge_name}${basisSuffix}`,
+      calculationBasisLabel: sc.calculation_basis_label || null,
       type: typeLabel,
       isEnabled,
       isManual: Boolean(sc.is_manual),
@@ -288,6 +291,7 @@ function buildFeasibilityReportModel(data = {}, options = {}) {
       costOfBasementE: classifyCostItem(financialMetrics.costOfBasementE_details, financialMetrics.costOfBasementE),
       rentCostF: classifyCostItem(financialMetrics.rentCostF_details, financialMetrics.rentCostF),
       stackedParkingCostG: classifyCostItem(financialMetrics.stackedParkingCostG_details, financialMetrics.stackedParkingCostG),
+      developmentCostsSubtotal: round2(financialMetrics.developmentCostsSubtotal),
       totalProjectCost: round2(financialMetrics.totalProjectCost)
     },
     receipts: {

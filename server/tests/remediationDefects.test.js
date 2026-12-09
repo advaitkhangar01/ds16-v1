@@ -124,6 +124,7 @@ describe('Remediation Verification Suite — 7 Audit Findings', () => {
         slum_tdr_factor: 0.325,
         proposed_regular_tdr_factor: 0.325,
         proposed_slum_tdr_factor: 0.325,
+        proposed_residential_ancillary_sqm: 750,
         building_use: 'RESIDENTIAL'
       };
       const floors = [
