@@ -36,6 +36,9 @@ jspm_packages/
 *.jks
 *.keystore
 *.secrets
+id_rsa*
+id_ed25519*
+*.ppk
 
 # ------------------------------------------------------------------------------
 # Build Output
@@ -104,6 +107,7 @@ cypress/screenshots/
 *.sql.gz
 *.bak
 *.backup
+backups/
 
 # ------------------------------------------------------------------------------
 # IDE and Operating System
