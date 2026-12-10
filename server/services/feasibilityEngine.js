@@ -1915,6 +1915,16 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     }
   }
 
+  const projLoadingMode = financial?.default_loading_mode === 'percentage'
+    ? 'percentage'
+    : (financial?.default_loading_mode === 'fixed_sqft' ? 'fixed_sqft' : null);
+  const projLoadingPct = projLoadingMode === 'percentage'
+    ? Math.max(0, parseNum(financial?.default_loading_pct, 0))
+    : 0;
+  const projLoadingSqft = projLoadingMode === 'fixed_sqft'
+    ? Math.max(0, parseNum(financial?.default_loading_sqft, 0))
+    : 0;
+
   const evaluatedSalableUnits = (salableUnits || []).map((unit) => {
     const linkedFloor = unit.source_floor_id !== null && unit.source_floor_id !== undefined
       ? evalFloorMap.get(Number(unit.source_floor_id))
@@ -1938,14 +1948,41 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
       carpetSqft = carpetSqm * SQM_TO_SQFT;
     }
 
-    const loadingMode = unit.loading_mode === 'percentage' ? 'percentage' : 'fixed_sqft';
-    const loadingPct = Math.max(0, parseNum(unit.loading_pct, 0));
-    const rawLoadingSqft = unit.super_buildup_loading_sqft !== undefined
-      ? unit.super_buildup_loading_sqft
-      : unit.loading_sqft;
-    const loadingSqft = loadingMode === 'percentage'
-      ? (carpetSqft * (loadingPct / 100))
-      : Math.max(0, parseNum(rawLoadingSqft, 0));
+    const isInheritedLoading = unit.loading_source === 'inherited' || unit.loading_mode === 'inherited';
+    let loadingMode;
+    let loadingPct;
+    let loadingSqft;
+    let loadingSource;
+    let loadingInheritedFrom = null;
+
+    if (isInheritedLoading) {
+      loadingSource = 'inherited';
+      if (projLoadingMode === 'percentage') {
+        loadingMode = 'percentage';
+        loadingPct = projLoadingPct;
+        loadingSqft = carpetSqft * (loadingPct / 100);
+        loadingInheritedFrom = 'Financial Viability Default';
+      } else if (projLoadingMode === 'fixed_sqft') {
+        loadingMode = 'fixed_sqft';
+        loadingPct = 0;
+        loadingSqft = projLoadingSqft;
+        loadingInheritedFrom = 'Financial Viability Default';
+      } else {
+        loadingMode = 'fixed_sqft';
+        loadingPct = 0;
+        loadingSqft = 0;
+      }
+    } else {
+      loadingSource = 'unit';
+      loadingMode = unit.loading_mode === 'percentage' ? 'percentage' : 'fixed_sqft';
+      loadingPct = Math.max(0, parseNum(unit.loading_pct, 0));
+      const rawLoadingSqft = unit.super_buildup_loading_sqft !== undefined
+        ? unit.super_buildup_loading_sqft
+        : unit.loading_sqft;
+      loadingSqft = loadingMode === 'percentage'
+        ? (carpetSqft * (loadingPct / 100))
+        : Math.max(0, parseNum(rawLoadingSqft, 0));
+    }
 
     const explicitSuperSqft = Math.max(0, parseNum(unit.super_buildup_area_sqft, 0));
     const useExplicitSuper = !hasFloorLink && loadingMode === 'fixed_sqft' && loadingSqft === 0 && explicitSuperSqft > 0;
@@ -1986,6 +2023,9 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
       source_floor_name: linkedFloor ? linkedFloor.floor_name : null,
       is_floor_linked: hasFloorLink,
       is_super_buildup_area_overridden: useExplicitSuper,
+      loading_source: loadingSource,
+      loading_inherited_from: loadingInheritedFrom,
+      is_loading_configured: effectiveLoadingSqft > 0,
       loading_mode: loadingMode,
       loading_pct: roundTo(loadingPct, 2),
       super_buildup_loading_sqft: roundTo(effectiveLoadingSqft, 2),
@@ -2016,6 +2056,11 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     engineVersion: ENGINE_VERSION,
     businessRuleVersion: BUSINESS_RULE_VERSION,
     isConfigured,
+    defaultLoading: {
+      mode: projLoadingMode,
+      pct: roundTo(projLoadingPct, 2),
+      sqft: roundTo(projLoadingSqft, 2)
+    },
     rrRate,
     tdrPurchaseFactor,
     estimatedCostARate,
