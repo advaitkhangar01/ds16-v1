@@ -1,0 +1,174 @@
+{
+  "fixture_name": "Sample_Financial_Viability_Asolkar_Sir.xlsx (Plot 270 m2)",
+  "tolerance": {
+    "money": "1",
+    "area": "0.001",
+    "ratio": "0.001"
+  },
+  "inputs": {
+    "area": {
+      "city_survey_area_sqm": "270",
+      "reference_area_source": "city_survey",
+      "dp_deductions_sqm": "0"
+    },
+    "scenarios": [
+      {
+        "id": "scenario_1_285",
+        "name": "2.85 m, rows 23-30",
+        "isActive": true,
+        "existing_builtup_sqm": "0",
+        "floors": [
+          { "id": "gf", "floor_name": "Ground Floor", "height_m": "2.85", "pline_area_sqm": "120.000", "pline_source": "manual", "lobby_pct": "100", "saleable_buildup_sqm": "0" },
+          { "id": "f1", "floor_name": "First Floor", "height_m": "2.85", "pline_area_sqm": "135.863", "pline_source": "manual", "lobby_area_sqm": "20.379", "lobby_source": "manual", "saleable_buildup_sqm": "262.083" },
+          { "id": "f2", "floor_name": "Second Floor", "height_m": "2.85", "pline_area_sqm": "142.964", "pline_source": "manual", "lobby_area_sqm": "21.445", "lobby_source": "manual", "saleable_buildup_sqm": "0" },
+          { "id": "f3", "floor_name": "Third Floor", "height_m": "2.85", "pline_area_sqm": "142.964", "pline_source": "inherited", "lobby_area_sqm": "21.445", "lobby_source": "manual", "saleable_buildup_sqm": "0" },
+          { "id": "f4", "floor_name": "Fourth Floor", "height_m": "2.85", "pline_area_sqm": "142.964", "pline_source": "inherited", "lobby_area_sqm": "21.445", "lobby_source": "manual", "saleable_buildup_sqm": "0" },
+          { "id": "f5", "floor_name": "Fifth Floor", "height_m": "2.85", "pline_area_sqm": "142.964", "pline_source": "inherited", "lobby_area_sqm": "21.445", "lobby_source": "manual", "saleable_buildup_sqm": "0" },
+          { "id": "f6", "floor_name": "Sixth Floor", "height_m": "2.85", "pline_area_sqm": "142.964", "pline_source": "inherited", "lobby_area_sqm": "21.445", "lobby_source": "manual", "saleable_buildup_sqm": "0" }
+        ]
+      },
+      {
+        "id": "scenario_2_330",
+        "name": "3.3 m, rows 49-55",
+        "isActive": false,
+        "existing_builtup_sqm": "0",
+        "floors": [
+          { "id": "s2_total", "floor_name": "Aggregate 3.3m", "height_m": "19.8", "pline_area_sqm": "910.642", "pline_source": "manual", "lobby_area_sqm": "0", "lobby_source": "manual", "saleable_buildup_sqm": "0" }
+        ]
+      },
+      {
+        "id": "scenario_3_330",
+        "name": "3.3 m, rows 67-73",
+        "isActive": false,
+        "existing_builtup_sqm": "0",
+        "floors": [
+          { "id": "s3_total", "floor_name": "Aggregate 3.3m alt", "height_m": "19.8", "pline_area_sqm": "859.5225", "pline_source": "manual", "lobby_area_sqm": "0", "lobby_source": "manual", "saleable_buildup_sqm": "0" }
+        ]
+      }
+    ],
+    "financial": {
+      "rr_rate": "24340",
+      "parking_area_sqm": "225",
+      "basement_area_sqm": "0",
+      "additional_expenses": {
+        "minor_expenses": "234233",
+        "bpms_staff_charges": "10000",
+        "airport_noc": "15000",
+        "fire_noc": "300000",
+        "entertainment_charges": "350000",
+        "extra_stamp_duty": "250000"
+      },
+      "rent_per_tenement": "15000",
+      "rent_tenements": "3",
+      "rent_months": "24",
+      "parking_stacks": "10"
+    },
+    "unit_rows": [
+      {
+        "id": "row_1",
+        "description": "Sample Row 1",
+        "floor_refs": ["f1", "f2"],
+        "base_area_sqm": "286.5075",
+        "loading_method": "fixed",
+        "loading_value": "300",
+        "rate_per_ft2": "6000",
+        "units": "3"
+      },
+      {
+        "id": "row_2",
+        "description": "Sample Row 2",
+        "floor_refs": ["f2", "f3"],
+        "base_area_sqm": "286.5075",
+        "loading_method": "fixed",
+        "loading_value": "300",
+        "rate_per_ft2": "6000",
+        "units": "3"
+      },
+      {
+        "id": "row_3",
+        "description": "Sample Row 3",
+        "floor_refs": ["f3", "f4"],
+        "base_area_sqm": "286.5075",
+        "loading_method": "fixed",
+        "loading_value": "300",
+        "rate_per_ft2": "6000",
+        "units": "3"
+      }
+    ]
+  },
+  "expected": {
+    "area": {
+      "permissible": {
+        "plotable_area_sqm": "270",
+        "basic_sqm": "297",
+        "premium_sqm": "135",
+        "tdr_sqm": "175.5",
+        "builtup_sqm": "607.5",
+        "total_fsi": "2.25",
+        "residential_ancillary_sqm": "364.5",
+        "pline_sqm": "972"
+      },
+      "proposed": {
+        "plotable_area_sqm": "270",
+        "basic_sqm": "297",
+        "premium_sqm": "135",
+        "tdr_sqm": "147.15",
+        "builtup_sqm": "579.15",
+        "total_fsi": "2.145",
+        "residential_ancillary_sqm": "347.49",
+        "pline_sqm": "926.64"
+      }
+    },
+    "scenarios": {
+      "scenario_1_285": { "total_pline_sqm": "970.683", "area_balance_sqm": "1.317" },
+      "scenario_2_330": { "total_pline_sqm": "910.642", "area_balance_sqm": "61.358" },
+      "scenario_3_330": { "total_pline_sqm": "859.5225", "area_balance_sqm": "112.4775" }
+    },
+    "scenario_1_reconciliations": {
+      "proposed_after_existing_sqm": "970.683",
+      "dividing_result_sqm": "606.677",
+      "ancillary_reconciliation_sqm": "364.006",
+      "basic_fsi_recon_sqm": "297",
+      "tdr_recon_sqm": "81",
+      "paid_fsi_required_sqm": "228.677",
+      "margin_m": "3.99"
+    },
+    "financial": {
+      "cost_a": "13899600",
+      "cost_b": "24667156.80",
+      "charges": {
+        "plan_registration": "5467.18",
+        "security_deposit": "75000",
+        "stacking": "50000",
+        "ancillary": "845790.66",
+        "sewer": "2316.60",
+        "development": "451088.35",
+        "premium_fsi": "1314360",
+        "tree_plantation": "6234.12",
+        "heritage_fund": "9021.77",
+        "labour_welfare_cess": "246671.57",
+        "tdr_loading": "107448.93",
+        "amalgamation": "54000",
+        "parking_labour_welfare": "59895"
+      },
+      "category_a_nmc_demand": "3227294.18",
+      "category_b_cost_of_tdr": "1969897.05",
+      "category_c_excluding_minor": "925000",
+      "category_c_including_minor": "1159233",
+      "category_d_construction": "18532800",
+      "category_e_basement": "0",
+      "category_f_rent": "1080000",
+      "category_g_stacked_parking": "2000000",
+      "category_h_plot": "13500000",
+      "workbook_total_cost": "38154991.23",
+      "corrected_total_cost": "41469224.23"
+    },
+    "receipts_and_viability": {
+      "single_row_receipts": "60911401.14",
+      "workbook_total_receipts": "60911401.14",
+      "workbook_profit": "22756409.91",
+      "corrected_total_receipts": "182734203.42",
+      "corrected_profit": "141264979.19"
+    }
+  }
+}
