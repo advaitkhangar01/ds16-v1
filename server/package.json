@@ -8,7 +8,8 @@
     "start": "node index.js",
     "migrate": "node utils/migrator.js",
     "seed": "node db/seed.js",
-    "test": "jest --runInBand --detectOpenHandles"
+    "test": "jest --runInBand --detectOpenHandles",
+    "test:golden": "jest tests/golden --runInBand --detectOpenHandles"
   },
   "keywords": [],
   "author": "",
