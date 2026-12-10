@@ -148,13 +148,39 @@ app.get('/api/health/ready', async (req, res) => {
   });
 });
 
+// Healthz endpoint — returns app status, DB connectivity, ENGINE_VERSION and RULESET_VERSION
+app.get('/healthz', async (req, res) => {
+  const { ready, checks } = await checkReadiness();
+  const { ENGINE_VERSION, BUSINESS_RULE_VERSION } = require('./services/feasibilityEngine');
+  const engineVersion = process.env.ENGINE_VERSION || ENGINE_VERSION;
+  const rulesetVersion = process.env.RULESET_VERSION || BUSINESS_RULE_VERSION;
+  res.status(ready ? 200 : 503).json({
+    status: ready ? 'ok' : 'error',
+    ready,
+    database: checks.database,
+    storage: checks.storage,
+    checks,
+    engineVersion,
+    rulesetVersion,
+    ENGINE_VERSION: engineVersion,
+    RULESET_VERSION: rulesetVersion,
+    time: new Date().toISOString(),
+    service: 'DS16 API',
+  });
+});
+
 // Backward-compatible health check (verifies readiness)
 app.get('/api/health', async (req, res) => {
   const { ready, checks } = await checkReadiness();
+  const { ENGINE_VERSION, BUSINESS_RULE_VERSION } = require('./services/feasibilityEngine');
+  const engineVersion = process.env.ENGINE_VERSION || ENGINE_VERSION;
+  const rulesetVersion = process.env.RULESET_VERSION || BUSINESS_RULE_VERSION;
   res.status(ready ? 200 : 503).json({
     status: ready ? 'ok' : 'error',
     ready,
     checks,
+    engineVersion,
+    rulesetVersion,
     time: new Date().toISOString(),
     service: 'DS16 API',
   });

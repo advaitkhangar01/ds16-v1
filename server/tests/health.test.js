@@ -33,4 +33,15 @@ describe('Health Endpoints (/api/health, /api/health/live, /api/health/ready)', 
     expect(res.body).toHaveProperty('checks.database', 'ok');
     expect(res.body).toHaveProperty('checks.storage', 'ok');
   });
+
+  it('GET /healthz should return 200 with DB connectivity, ENGINE_VERSION and RULESET_VERSION', async () => {
+    const res = await request(app).get('/healthz');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toHaveProperty('status', 'ok');
+    expect(res.body).toHaveProperty('database', 'ok');
+    expect(res.body).toHaveProperty('ENGINE_VERSION');
+    expect(res.body).toHaveProperty('RULESET_VERSION');
+    expect(JSON.stringify(res.body)).not.toMatch(/DATABASE_URL|JWT_SECRET|postgres:\/\//i);
+  });
 });
