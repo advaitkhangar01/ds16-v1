@@ -1,7 +1,7 @@
 # DS16 — Excel Formula Correction Report
 
 **Date:** 2026-12-12  
-**Scope:** Confirmed DS16 discrepancies against `Sample Financial Viability Asolkar Sir.xlsx` (no broad rewrite; targeted fixes only).
+**Scope:** Confirmed DS16 discrepancies against `DS16_Excel_Formula_Reference_v6.xlsx` (no broad rewrite; targeted fixes only).
 
 ---
 

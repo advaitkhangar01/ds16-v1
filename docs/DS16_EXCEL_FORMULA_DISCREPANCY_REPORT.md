@@ -1,6 +1,6 @@
 # DS16 — Excel Formula Discrepancy & Error Register
 
-**Reference Workbook:** `Sample Financial Viability Asolkar Sir.xlsx` (`Sample Financial Viability Asolkar Sir(6).xlsx` not present in local workspace).
+**Reference Workbook:** `DS16_Excel_Formula_Reference_v6.xlsx` (`Sample Financial Viability Asolkar Sir(6).xlsx` not present in local workspace).
 
 ---
 
@@ -16,7 +16,7 @@
 | 6 | "1.6%" label vs division by `1.6` | `Area (SQ M)!B35` ("DIVIDING FACTOR 1.6%") vs `F35` (`=F34/1.6`) | **Label/Formula Mismatch** | Actual Excel formula divides by `1.6` (`F34 / 1.6`), not `1.6%`. DS16 divides by `1.6`. |
 | 7 | Incomplete commercial ancillary | `Area (SQ M)!C16` ("Comm. = 80%"), `E16`/`F16` empty | **Incomplete / Unused in Res-only sample** | Asolkar is 100% Residential, so `E16/F16` are blank. DS16 preserves separate 80% Commercial and 60% Residential ancillary rules. |
 | 8 | Broken basement construction ref | `FINANCIAL VIABILITY!G40` (`=#REF!*5500`) | **Broken Reference** | Missing basement area reference. DS16 uses configurable `basement_area_sqm * basement_rate_per_sqm` (`0` when no basement). |
-| 9 | Missing 3rd salable-unit formula chain | `FINANCIAL VIABILITY!Row 52` (`D52` has formula; `E52:I52` present in extract: `E52=D52+300`, `H52=E52*G52`, `I52=H52*F52`) | **Valid Excel Formula** | All 3 rows (`50, 51, 52`) actually have complete formulas in `Sample Financial Viability Asolkar Sir.xlsx` (`60,911,401.14` each). |
+| 9 | Missing 3rd salable-unit formula chain | `FINANCIAL VIABILITY!Row 52` (`D52` has formula; `E52:I52` present in extract: `E52=D52+300`, `H52=E52*G52`, `I52=H52*F52`) | **Valid Excel Formula** | All 3 rows (`50, 51, 52`) actually have complete formulas in `DS16_Excel_Formula_Reference_v6.xlsx` (`60,911,401.14` each). |
 | 10 | Incomplete total-receipts formula | `FINANCIAL VIABILITY!I53` (`=SUM(I50:J50)`) | **Incomplete Formula (Excel Bug)** | Sums only Row 50 (`60,911,401.14`) instead of `I50:I52` (`182,734,203.42`). DS16 intentionally sums all active developer rows (`182,734,203.42`). |
 | 11 | Project profit dependency on incomplete `I53` | `FINANCIAL VIABILITY!D63=I53`, `D64=D63-D62` | **Excel Formula Error Cascade** | Original Excel `D64 = 22,756,409.91` uses `I53 = 60,911,401.14` and `J43 = 38,154,991.23` (where `J40` was blank). DS16 computes `Total Receipts - Total Project Cost`. |
 | 12 | Absent Gross/Net Savings, ROI, Initial Investment | `FINANCIAL VIABILITY!Rows 54–57` | **Incomplete / Absent Formulas** | Labels only, no formulas in Excel. DS16 returns `null` / `'Not defined'` and never invents formulas. |

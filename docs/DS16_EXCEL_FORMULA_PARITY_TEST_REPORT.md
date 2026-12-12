@@ -1,7 +1,7 @@
 # DS16 — Excel Formula Parity Test Report
 
 **Date:** 2026-12-12  
-**Reference Workbook:** `Sample Financial Viability Asolkar Sir.xlsx` (Microsoft Excel 16.0 COM)  
+**Reference Workbook:** `DS16_Excel_Formula_Reference_v6.xlsx` (Microsoft Excel 16.0 COM)  
 **Fixtures:** `server/tests/fixtures/excel-formula-parity/asolkar_complete_parity.json`, `server/tests/fixtures/excel-golden-master/*.json`
 
 ---

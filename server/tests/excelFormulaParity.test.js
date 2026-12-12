@@ -17,7 +17,7 @@ const fixture = JSON.parse(
   )
 );
 
-describe('Phase 17: Complete Excel Formula Parity Suite (Sample Financial Viability Asolkar Sir.xlsx)', () => {
+describe('Phase 17: Complete Excel Formula Parity Suite (DS16_Excel_Formula_Reference_v6.xlsx)', () => {
   let adminToken;
   let testProjectId;
 
