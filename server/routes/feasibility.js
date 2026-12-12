@@ -65,7 +65,7 @@ const DEFAULT_STATUTORY_CATALOG = [
   { code: 'TDR_LOADING_CHARGES', name: 'TDR LOADING CHARGES', basis: 'pct_of_rr', mult: 0.03, rr_pct: 3.00 },
   { code: 'LABOUR_WELFARE_PARKING', name: 'LABOUR WELFARE ON PARKING AREA', basis: 'pct_of_parking_cost', mult: 0.01, rr_pct: null },
   { code: 'RAIN_WATER_HARVESTING', name: 'RAIN WATER HARVESTING CHARGES', basis: 'manual', mult: 0, rr_pct: null, amount: null },
-  { code: 'AMALGAMATION', name: 'AMALGAMATION CHARGES', basis: 'plot_area_rate_per_sqm', mult: 0, rr_pct: null }
+  { code: 'AMALGAMATION', name: 'AMALGAMATION CHARGES', basis: 'plot_area_rate_per_sqm', mult: 200, rr_pct: null }
 ];
 
 async function getRecalculatedFeasibility(clientOrPool, projectId) {

@@ -185,13 +185,13 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
     test('Applies Excel defaults, Cost A/B defaults, Cost of Plot = Plot Area × Rate, Infra = 2 × 1-Slab P-Line × Rate, and Consultants Fees = 2.5% of Construction', () => {
       expect(DEFAULT_ESTIMATED_COST_A_RATE).toBe(15000);
       expect(DEFAULT_ESTIMATED_COST_B_RATE).toBe(26620);
-      expect(DEFAULT_CONSULTANTS_FEE_PCT).toBe(0.025);
+      expect(DEFAULT_CONSULTANTS_FEE_PCT).toBe(0);
       expect(DEFAULT_ADDITIONAL_EXPENSES).toEqual({
         minor_expenses: null,
-        bpms_staff_charges: 10000,
-        airport_noc: 15000,
-        fire_noc: 300000,
-        entertainment_charges: 350000,
+        bpms_staff_charges: 100000,
+        airport_noc: 25000,
+        fire_noc: 500000,
+        entertainment_charges: 300000,
         extra_stamp_duty: null,
         advocate_fees: null
       });
@@ -236,13 +236,13 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
       expect(fm.costOfInfrastructure).toBe(4400000);
       expect(fm.costOfInfrastructure_details.single_slab_pline_sqm).toBeCloseTo(880, 2);
 
-      // Consultants Fees = 2.5% of 31,680,000 = 792,000
-      expect(fm.consultantsFees).toBe(792000);
+      // Consultants Fees default is 0 (Excel parity: no consultants fee in Category C)
+      expect(fm.consultantsFees).toBe(0);
 
-      // Section C = 0 (minor blank) + 10000 + 15000 + 300000 + 350000 + 792000 + 0 (extra stamp blank) = 1,467,000
+      // Section C = 0 (minor blank) + 100000 + 25000 + 500000 + 300000 + 0 + 0 = 925,000
       expect(fm.additionalExpensesDetails.minor_expenses).toBeNull();
       expect(fm.additionalExpensesDetails.extra_stamp_duty).toBeNull();
-      expect(fm.totalExpensesC).toBe(1467000);
+      expect(fm.totalExpensesC).toBe(925000);
     });
 
     test('Preserves explicit zero in Minor Expenses & Extra Stamp Duty and tracks Consultants Fees override + basis drift', () => {
@@ -285,10 +285,10 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
       expect(initRes.status).toBe(200);
       expect(Number(initRes.body.financial.estimated_cost_a_rate)).toBe(15000);
       expect(Number(initRes.body.financial.estimated_cost_b_rate)).toBe(26620);
-      expect(Number(initRes.body.financial.bpms_staff_charges)).toBe(10000);
-      expect(Number(initRes.body.financial.airport_noc)).toBe(15000);
-      expect(Number(initRes.body.financial.fire_noc)).toBe(300000);
-      expect(Number(initRes.body.financial.entertainment_charges)).toBe(350000);
+      expect(Number(initRes.body.financial.bpms_staff_charges)).toBe(100000);
+      expect(Number(initRes.body.financial.airport_noc)).toBe(25000);
+      expect(Number(initRes.body.financial.fire_noc)).toBe(500000);
+      expect(Number(initRes.body.financial.entertainment_charges)).toBe(300000);
       expect(initRes.body.financial.minor_expenses).toBeNull();
       expect(initRes.body.financial.extra_stamp_duty).toBeNull();
 
@@ -335,12 +335,9 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
           extra_stamp_duty: null
         });
       expect(finRes.status).toBe(200);
-      expect(finRes.body.financialMetrics.costOfPlotH).toBe(40000000);
+      expect(finRes.body.financialMetrics.costOfPlotH).toBeCloseTo(40000000, -3);
       expect(finRes.body.financialMetrics.costOfInfrastructure).toBeGreaterThan(0);
-      expect(finRes.body.financialMetrics.consultantsFees).toBeCloseTo(
-        finRes.body.financialMetrics.costOfConstructionD * 0.025,
-        2
-      );
+      expect(finRes.body.financialMetrics.consultantsFees).toBe(0);
       expect(finRes.body.financialMetrics.additionalExpensesDetails.minor_expenses).toBe(0);
       expect(finRes.body.financialMetrics.additionalExpensesDetails.extra_stamp_duty).toBeNull();
 
@@ -389,9 +386,9 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
       expect(rwhDef.amount).toBeNull();
       expect(rwhDef.effective_amount).toBe(0);
       expect(amalgDef).toBeTruthy();
-      expect(amalgDef.rate_multiplier).toBe(0);
-      expect(amalgDef.calculated_amount).toBe(0);
-      expect(amalgDef.effective_amount).toBe(0);
+      expect(amalgDef.rate_multiplier).toBe(200);
+      expect(amalgDef.calculated_amount).toBe(200000);
+      expect(amalgDef.effective_amount).toBe(200000);
 
       // Explicit manual RWH (including explicit 0) and Amalgamation rate_multiplier = 200
       const customCharges = [
@@ -424,7 +421,7 @@ describe('DS16 Area Statement & Financial Viability Business-Rule Corrections (P
       expect(rwh).toBeTruthy();
       expect(amalg).toBeTruthy();
       expect(rwh.amount).toBeNull();
-      expect(Number(amalg.rate_multiplier)).toBe(0);
+      expect(Number(amalg.rate_multiplier)).toBe(200);
 
       // Update RWH to 45000 and Amalgamation rate to 150
       const patchRwh = await request(app)

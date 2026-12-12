@@ -2,21 +2,21 @@
 // Authoritative calculation engine for Project Area Statement & Financial Viability
 // Implements all Scope-Corrected DS16 rules cleanly from one backend source of truth.
 
-const SQM_TO_SQFT = 10.7639104167;
+const SQM_TO_SQFT = 10.764;
 const AREA_BALANCE_ROUNDING_TOLERANCE_SQM = 0.05;
-const ENGINE_VERSION = 'ds16-engine-3.0.0';
-const BUSINESS_RULE_VERSION = 'ds16-rules-2026.4';
+const ENGINE_VERSION = 'ds16-engine-4.0.0';
+const BUSINESS_RULE_VERSION = 'ds16-rules-2026.5';
 
 const DEFAULT_LOBBY_AREA_PCT = 15.0;
 const DEFAULT_ESTIMATED_COST_A_RATE = 15000.00;
 const DEFAULT_ESTIMATED_COST_B_RATE = 26620.00;
-const DEFAULT_CONSULTANTS_FEE_PCT = 0.025;
+const DEFAULT_CONSULTANTS_FEE_PCT = 0;
 const DEFAULT_ADDITIONAL_EXPENSES = {
   minor_expenses: null,
-  bpms_staff_charges: 10000.00,
-  airport_noc: 15000.00,
-  fire_noc: 300000.00,
-  entertainment_charges: 350000.00,
+  bpms_staff_charges: 100000.00,
+  airport_noc: 25000.00,
+  fire_noc: 500000.00,
+  entertainment_charges: 300000.00,
   advocate_fees: null,
   extra_stamp_duty: null
 };
@@ -1318,6 +1318,63 @@ function calculateAreaMetrics(statement = {}, floors = []) {
   // Area Balance strictly = Permissible P-Line - Total Proposed Floor P-Line Sum (with documented tolerance)
   const areaBalanceExactSqm = roundTo(permissiblePlineTotalSqm - totalProposedPlineSqm, 4);
   const areaBalanceSqm = roundTo(areaBalanceExactSqm, 2);
+
+  // Hidden-row Dividing Factor & Paid FSI Reconciliation (Area (SQ M)!F33:F39)
+  const proposedAfterExistingSqm = roundTo(floorPlineSumRawSqm - existingBuiltup, 6);
+  const dividingResultSqm = roundTo(proposedAfterExistingSqm / dividingFactor, 6);
+  const ancillaryReconciliationSqm = roundTo(floorPlineSumRawSqm - dividingResultSqm, 6);
+  const basicFsiReconSqm = roundTo(plotableAreaSqm * basicFsiFactor, 6);
+  const reconTdrFactor = parseNum(statement.recon_tdr_factor, 0.3);
+  const tdrReconSqm = roundTo(plotableAreaSqm * reconTdrFactor, 6);
+  const paidFsiRequiredSqm = roundTo(dividingResultSqm - basicFsiReconSqm - tdrReconSqm, 6);
+
+  const calcTimestamp = new Date().toISOString();
+  const calculationTrace = {
+    plotable_area_sqm: {
+      formulaId: 'AS-02',
+      excelCell: 'Area (SQ M)!E10',
+      inputs: { plot_area_sqm: plotAreaSqm, dp_deductions_sqm: dpDeductionsSqm },
+      inputSources: { plot_area_sqm: 'manual', dp_deductions_sqm: 'manual' },
+      appliedFactors: {},
+      intermediate: { raw: plotAreaSqm - dpDeductionsSqm },
+      result: plotableAreaSqm,
+      timestamp: calcTimestamp,
+      manualOverrideStatus: false
+    },
+    permissible_pline_sqm: {
+      formulaId: 'AS-09',
+      excelCell: 'Area (SQ M)!E18',
+      inputs: { builtup: permissibleTotalBuiltupSqm, comm_anc: permissibleCommercialAncillarySqm, res_anc: permissibleResidentialAncillarySqm },
+      inputSources: { builtup: 'calculated', comm_anc: 'calculated', res_anc: 'calculated' },
+      appliedFactors: { basic: basicFsiFactor, paid: paidFsiFactor, tdr: permissibleTdrFactor, comm_anc_pct: commAncillaryPct, res_anc_pct: resAncillaryPct },
+      intermediate: { total_fsi: permissibleTotalFsi },
+      result: permissiblePlineTotalSqm,
+      timestamp: calcTimestamp,
+      manualOverrideStatus: false
+    },
+    proposed_pline_sqm: {
+      formulaId: 'AS-09',
+      excelCell: 'Area (SQ M)!F18',
+      inputs: { builtup: proposedTotalBuiltupSqm, comm_anc: effectiveProposedCommAncSqm, res_anc: effectiveProposedResAncSqm },
+      inputSources: { builtup: 'calculated', comm_anc: isProposedCommAncillaryEdited ? 'manual' : 'calculated', res_anc: isProposedResAncillaryEdited ? 'manual' : 'calculated' },
+      appliedFactors: { basic: basicFsiFactor, paid: effectiveProposedPaidFsiFactor, tdr: totalProposedTdrFactor },
+      intermediate: { total_fsi: proposedTotalFsi },
+      result: roundTo(proposedTotalBuiltupSqm + effectiveProposedCommAncSqm + effectiveProposedResAncSqm, 6),
+      timestamp: calcTimestamp,
+      manualOverrideStatus: isProposedPaidFsiEdited || isProposedTdrEdited || isAnyProposedAncillaryEdited
+    },
+    reconciliations: {
+      formulaId: 'AS-16',
+      excelCell: 'Area (SQ M)!F33:F39',
+      inputs: { floor_pline_sum: floorPlineSumRawSqm, existing_builtup_sqm: existingBuiltup, plotable_area_sqm: plotableAreaSqm },
+      inputSources: { floor_pline_sum: 'calculated', existing_builtup_sqm: 'manual', plotable_area_sqm: 'calculated' },
+      appliedFactors: { dividing_factor: dividingFactor, basic_fsi: basicFsiFactor, recon_tdr_factor: reconTdrFactor },
+      intermediate: { proposed_after_existing: proposedAfterExistingSqm, dividing_result: dividingResultSqm, ancillary_recon: ancillaryReconciliationSqm },
+      result: paidFsiRequiredSqm,
+      timestamp: calcTimestamp,
+      manualOverrideStatus: false
+    }
+  };
   const singleAncillaryPct = isCommercial ? commAncillaryPct : resAncillaryPct;
   const table1ProposedPlineTotalExactSqm = proposedTotalBuiltupSqm + table1ProposedTotalAncExactSqm;
   const table1ProposedPlineTotalSqm = roundTo(table1ProposedPlineTotalExactSqm, 2);
@@ -1525,6 +1582,17 @@ function calculateAreaMetrics(statement = {}, floors = []) {
     isAreaBalanceWithinTolerance,
     isFloorSumWithinRoundingTolerance,
 
+    reconciliations: {
+      proposed_after_existing_sqm: proposedAfterExistingSqm,
+      dividing_result_sqm: dividingResultSqm,
+      ancillary_reconciliation_sqm: ancillaryReconciliationSqm,
+      basic_fsi_recon_sqm: basicFsiReconSqm,
+      tdr_recon_sqm: tdrReconSqm,
+      paid_fsi_required_sqm: paidFsiRequiredSqm,
+      margin_m: marginHBy5Meters
+    },
+    calculationTrace,
+
     evaluatedFloors
   };
 }
@@ -1538,9 +1606,12 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
   const estimatedCostBRate = parseNum(financial.estimated_cost_b_rate, DEFAULT_ESTIMATED_COST_B_RATE);
 
   // Authoritative Proposed areas synced directly from Area Statement
-  const effectivePlineSqm = areaMetrics.totalProposedPlineSqm > 0
-    ? areaMetrics.totalProposedPlineSqm
-    : (areaMetrics.effectiveProposedPlineSqm || areaMetrics.proposedPlineTotalSqm || 0);
+  // Excel FINANCIAL VIABILITY!E8, E9, E13, E17, E18, E20, G37 all reference J6 (FSI-table Proposed P-Line),
+  // unless financial.area_basis_source === 'floor_wise'.
+  const useFloorBasis = financial.area_basis_source === 'floor_wise';
+  const effectivePlineSqm = useFloorBasis
+    ? (areaMetrics.totalProposedPlineSqm || 0)
+    : (areaMetrics.table1ProposedPlineTotalExactSqm ?? areaMetrics.effectiveProposedPlineSqm ?? areaMetrics.totalProposedPlineSqm ?? 0);
   const effectiveAncillarySqm = areaMetrics.totalProposedAncillarySqm !== undefined
     ? areaMetrics.totalProposedAncillarySqm
     : (areaMetrics.proposedAncillaryResSqm || 0);
@@ -1617,11 +1688,16 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
       case 'AMALGAMATION': {
         const amalgRate = (item.rate_multiplier !== null && item.rate_multiplier !== undefined && !isNaN(parseFloat(item.rate_multiplier)))
           ? Math.max(0, parseFloat(item.rate_multiplier))
-          : 0;
+          : 200;
         return roundTo(plotAreaSqm * amalgRate, 2);
       }
-      case 'LABOUR_WELFARE_PARKING':
+      case 'LABOUR_WELFARE_PARKING': {
+        const parkingAreaSqm = parseOptNum(financial.parking_area_sqm);
+        if (parkingAreaSqm !== null) {
+          return roundTo(Math.max(0, parkingAreaSqm) * estimatedCostBRate * 0.01, 2);
+        }
         return Math.max(0, parseNum(item?.amount, 0));
+      }
       default:
         return parseNum(item.amount, 0);
     }
@@ -1644,7 +1720,7 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
         { charge_code: 'TDR_LOADING_CHARGES', charge_name: 'TDR LOADING CHARGES', rr_percentage: 3.0, is_enabled: true },
         { charge_code: 'LABOUR_WELFARE_PARKING', charge_name: 'LABOUR WELFARE ON PARKING AREA', is_enabled: true },
         { charge_code: 'RAIN_WATER_HARVESTING', charge_name: 'RAIN WATER HARVESTING CHARGES', is_manual: true, amount: null, is_enabled: true },
-        { charge_code: 'AMALGAMATION', charge_name: 'AMALGAMATION CHARGES', calculation_basis: 'plot_area_rate_per_sqm', rate_multiplier: 0, is_enabled: true }
+        { charge_code: 'AMALGAMATION', charge_name: 'AMALGAMATION CHARGES', calculation_basis: 'plot_area_rate_per_sqm', rate_multiplier: 200, is_enabled: true }
       ].map((it, idx) => ({ id: `default-${idx}`, ...it }));
 
   const getStatutoryBasisLabel = (chargeCode, item, effRrPct) => {
@@ -1689,8 +1765,9 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
       : (defaultRrPercentages[item.charge_code] ?? null);
     const calculationBasisLabel = getStatutoryBasisLabel(item.charge_code, item, effRrPct);
 
-    // LABOUR_WELFARE_PARKING and RAIN_WATER_HARVESTING are direct manual admin inputs
-    if (item.charge_code === 'LABOUR_WELFARE_PARKING' || item.charge_code === 'RAIN_WATER_HARVESTING' || item.is_manual === true) {
+    // RAIN_WATER_HARVESTING is direct manual admin input; LABOUR_WELFARE_PARKING is manual only if parking_area_sqm is not provided
+    const hasParkingAreaInput = item.charge_code === 'LABOUR_WELFARE_PARKING' && parseOptNum(financial.parking_area_sqm) !== null;
+    if ((item.charge_code === 'LABOUR_WELFARE_PARKING' && !hasParkingAreaInput) || item.charge_code === 'RAIN_WATER_HARVESTING' || item.is_manual === true) {
       const hasAmount = item.amount !== null && item.amount !== undefined && item.amount !== '';
       const manualAmt = hasAmount ? Math.max(0, roundTo(parseNum(item.amount, 0), 2)) : null;
       const effectiveAmount = isEnabled ? (manualAmt ?? 0) : 0;
@@ -2001,8 +2078,8 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     const developerUnits = Math.max(0, totalUnitsCount - landownerUnits);
 
     const rateSqft = Math.max(0, parseNum(unit.rate_per_sqft, 0));
-    // Full precision for Section 8.6 floor-linked areas; legacy manual rows preserve 2-decimal super_buildup rounding parity
-    const effectiveAreaForPricing = hasFloorLink ? superSqft : roundTo(superSqft, 2);
+    // Full precision for all salable unit areas (matches Excel E50*G50 without premature 2-dp rounding)
+    const effectiveAreaForPricing = superSqft;
     const roundedSuperSqft = roundTo(superSqft, 2);
     const unitPrice = roundTo(effectiveAreaForPricing * rateSqft, 2);
     const developerAmount = roundTo(unitPrice * developerUnits, 2);
@@ -2121,7 +2198,25 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
     weightedAverageAreaPerUnitSqm: areaMetrics.weightedAverageAreaPerUnitSqm ?? null,
     weightedAverageAreaPerUnitSqft: areaMetrics.weightedAverageAreaPerUnitSqft ?? null,
     totalSalableCarpetSqft: roundTo(totalSalableCarpetSqft, 2),
-    totalSalableSuperSqft: roundTo(totalSalableSuperSqft, 2)
+    totalSalableSuperSqft: roundTo(totalSalableSuperSqft, 2),
+    calculationTrace: {
+      area_basis_used: useFloorBasis ? 'floor_wise' : 'fsi_table',
+      effective_pline_sqm: effectivePlineSqm,
+      cost_a: { formulaId: 'FV-01', excelCell: 'FINANCIAL VIABILITY!G8', inputs: { pline_sqm: effectivePlineSqm, rate: estimatedCostARate }, result: estimatedCostA },
+      cost_b: { formulaId: 'FV-01', excelCell: 'FINANCIAL VIABILITY!G9', inputs: { pline_sqm: effectivePlineSqm, rate: estimatedCostBRate }, result: estimatedCostB },
+      category_a_nmc_demand: { formulaId: 'FV-15', excelCell: 'FINANCIAL VIABILITY!J26', result: roundTo(totalStatutoryDemandA, 2) },
+      category_b_cost_of_tdr: { formulaId: 'FV-16', excelCell: 'FINANCIAL VIABILITY!J27', inputs: { tdr_sqm: effectiveTdrSqm, rr_rate: rrRate, tdr_purchase_factor: tdrPurchaseFactor }, result: costOfTdrB.effective, manualOverrideStatus: costOfTdrB.has_override },
+      category_c_expenses: { formulaId: 'FV-17', excelCell: 'FINANCIAL VIABILITY!J35', result: roundTo(totalExpensesC, 2) },
+      category_d_construction: { formulaId: 'FV-19', excelCell: 'FINANCIAL VIABILITY!J37', inputs: { pline_sqm: effectivePlineSqm, rate: constRate }, result: costOfConstructionD.effective, manualOverrideStatus: costOfConstructionD.has_override },
+      category_e_basement: { formulaId: 'FV-20', excelCell: 'FINANCIAL VIABILITY!G40', inputs: { area: basementArea, rate: basementRate }, result: costOfBasementE.effective, manualOverrideStatus: costOfBasementE.has_override },
+      category_f_rent: { formulaId: 'FV-21', excelCell: 'FINANCIAL VIABILITY!G41', inputs: { tenements: rentTenements, per_month: rentPerMonth, months: rentMonths }, result: rentCostF.effective, manualOverrideStatus: rentCostF.has_override },
+      category_g_stacked_parking: { formulaId: 'FV-22', excelCell: 'FINANCIAL VIABILITY!G42', inputs: { slots: parkingSlots, cost_per_slot: parkingSlotCost }, result: stackedParkingCostG.effective, manualOverrideStatus: stackedParkingCostG.has_override },
+      category_h_cost_of_plot: { formulaId: 'FV-18', excelCell: 'FINANCIAL VIABILITY!J36', inputs: { plot_area_sqm: plotAreaSqm, rate: effectivePlotRate }, result: costOfPlotH.effective, manualOverrideStatus: costOfPlotH.has_override },
+      total_project_cost: { formulaId: 'FV-23', excelCell: 'FINANCIAL VIABILITY!J43', result: roundTo(totalProjectCost, 2) },
+      total_receipts: { formulaId: 'FV-25', excelCell: 'FINANCIAL VIABILITY!I53', result: roundTo(totalReceipts, 2) },
+      net_profit: { formulaId: 'FV-26', excelCell: 'FINANCIAL VIABILITY!D64', result: roundTo(netProfit, 2) },
+      timestamp: new Date().toISOString()
+    }
   };
 }
 
