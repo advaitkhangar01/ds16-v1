@@ -65,7 +65,7 @@ const DEFAULT_STATUTORY_CATALOG = [
   { code: 'TDR_LOADING_CHARGES', name: 'TDR LOADING CHARGES', basis: 'pct_of_rr', mult: 0.03, rr_pct: 3.00 },
   { code: 'LABOUR_WELFARE_PARKING', name: 'LABOUR WELFARE ON PARKING AREA', basis: 'pct_of_parking_cost', mult: 0.01, rr_pct: null },
   { code: 'RAIN_WATER_HARVESTING', name: 'RAIN WATER HARVESTING CHARGES', basis: 'manual', mult: 0, rr_pct: null, amount: null },
-  { code: 'AMALGAMATION', name: 'AMALGAMATION CHARGES', basis: 'plot_area_rate_per_sqm', mult: 0, rr_pct: null }
+  { code: 'AMALGAMATION', name: 'AMALGAMATION CHARGES', basis: 'plot_area_rate_per_sqm', mult: 200, rr_pct: null }
 ];
 
 async function getRecalculatedFeasibility(clientOrPool, projectId) {
@@ -1432,7 +1432,10 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
     advocate_fees,
     period_months,
     notes,
-    expected_version
+    expected_version,
+    default_loading_mode,
+    default_loading_pct,
+    default_loading_sqft
   } = req.body;
 
   const parseFinParam = (val, name, isInteger = false, allowNegative = false) => {
@@ -1452,6 +1455,7 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
   let pRrRate, pTdrFactor, pCostARate, pCostBRate, pCostPlot, pCostPlotRate, pCostConstRate, pCostInfra, pInfraRate;
   let pCostBasement, pBasementArea, pBasementRate, pInterest, pRentAmt, pRentTenements, pRentPerMonth, pRentMonths;
   let pStackedCost, pStackedSlots, pStackedCostPerSlot, pMinorExp, pBpms, pAirport, pFire, pEntertainment, pExtraStamp, pAdvocate;
+  let pDefaultLoadingPct, pDefaultLoadingSqft;
 
   try {
     pRrRate = parseFinParam(rr_rate_per_sqm, 'rr_rate_per_sqm');
@@ -1481,6 +1485,8 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
     pEntertainment = parseFinParam(entertainment_charges, 'entertainment_charges');
     pExtraStamp = parseFinParam(extra_stamp_duty, 'extra_stamp_duty');
     pAdvocate = parseFinParam(advocate_fees, 'advocate_fees');
+    pDefaultLoadingPct = parseFinParam(default_loading_pct, 'default_loading_pct');
+    pDefaultLoadingSqft = parseFinParam(default_loading_sqft, 'default_loading_sqft');
   } catch (validationErr) {
     return res.status(400).json({ error: validationErr.message });
   }
@@ -1505,6 +1511,10 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
     const hasMinorExpKey = Object.prototype.hasOwnProperty.call(req.body, 'minor_expenses');
     const hasExtraStampKey = Object.prototype.hasOwnProperty.call(req.body, 'extra_stamp_duty');
     const hasAdvocateKey = Object.prototype.hasOwnProperty.call(req.body, 'advocate_fees');
+    const hasDefaultLoadingKey = Object.prototype.hasOwnProperty.call(req.body, 'default_loading_mode');
+    const normalizedDefaultLoadingMode = hasDefaultLoadingKey
+      ? (default_loading_mode === 'percentage' ? 'percentage' : (default_loading_mode === 'fixed_sqft' ? 'fixed_sqft' : null))
+      : undefined;
 
     const { rows: [updated] } = await client.query(
       `UPDATE project_financial_viabilities SET
@@ -1538,6 +1548,9 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
         period_months = COALESCE($27, period_months),
         notes = COALESCE($28, notes),
         is_cost_of_plot_included = COALESCE($29, is_cost_of_plot_included),
+        default_loading_mode = CASE WHEN $35::boolean THEN $36::varchar ELSE default_loading_mode END,
+        default_loading_pct = CASE WHEN $35::boolean THEN $37::numeric ELSE COALESCE($37::numeric, default_loading_pct) END,
+        default_loading_sqft = CASE WHEN $35::boolean THEN $38::numeric ELSE COALESCE($38::numeric, default_loading_sqft) END,
         version = version + 1,
         updated_at = NOW()
        WHERE project_id = $30
@@ -1576,9 +1589,39 @@ router.put('/financial', authenticate, checkProjectAccess(), requireFeasibilityE
         hasMinorExpKey,
         hasExtraStampKey,
         hasAdvocateKey,
-        pInfraRate
+        pInfraRate,
+        hasDefaultLoadingKey,
+        normalizedDefaultLoadingMode ?? null,
+        pDefaultLoadingPct,
+        pDefaultLoadingSqft
       ]
     );
+
+    if (hasDefaultLoadingKey) {
+      const { rows: inheritedUnits } = await client.query(
+        `SELECT * FROM project_salable_units WHERE financial_viability_id = $1 AND loading_source = 'inherited'`,
+        [updated.id]
+      );
+      for (const iu of inheritedUnits) {
+        const cSqft = parseNum(iu.carpet_area_sqft, 0);
+        const resolved = resolveInheritedLoading(updated, cSqft);
+        const sSqft = cSqft + resolved.loadingSqft;
+        const rate = parseNum(iu.rate_per_sqft, 0);
+        const uPrice = Math.round(sSqft * rate * 100) / 100;
+        const tAmt = Math.round(uPrice * (parseInt(iu.unit_count, 10) || 0) * 100) / 100;
+        await client.query(
+          `UPDATE project_salable_units SET
+            loading_mode = $1,
+            loading_pct = $2,
+            super_buildup_loading_sqft = $3,
+            super_buildup_area_sqft = $4,
+            unit_price = $5,
+            total_amount = $6
+           WHERE id = $7`,
+          [resolved.loadingMode, resolved.loadingPct, resolved.loadingSqft, sSqft, uPrice, tAmt, iu.id]
+        );
+      }
+    }
 
     await client.query(
       `INSERT INTO feasibility_audit_logs (project_id, user_id, action, module, entity_type, old_value, new_value)
@@ -1658,15 +1701,34 @@ function parseSalableUnitInput(body) {
   };
 }
 
+function resolveInheritedLoading(fin, carpetSqft) {
+  const mode = fin?.default_loading_mode === 'percentage'
+    ? 'percentage'
+    : (fin?.default_loading_mode === 'fixed_sqft' ? 'fixed_sqft' : null);
+  if (mode === 'percentage') {
+    const pct = Math.max(0, parseNum(fin.default_loading_pct, 0));
+    return { loadingMode: 'percentage', loadingPct: pct, loadingSqft: carpetSqft * (pct / 100) };
+  }
+  if (mode === 'fixed_sqft') {
+    const sqft = Math.max(0, parseNum(fin.default_loading_sqft, 0));
+    return { loadingMode: 'fixed_sqft', loadingPct: 0, loadingSqft: sqft };
+  }
+  return { loadingMode: 'fixed_sqft', loadingPct: 0, loadingSqft: 0 };
+}
+
 // 7. POST /api/projects/:projectId/feasibility/financial/salable-units
 router.post('/financial/salable-units', authenticate, checkProjectAccess(), requireFeasibilityEdit, async (req, res) => {
   const projectId = parseInt(req.params.projectId, 10);
   const parsed = parseSalableUnitInput(req.body);
+  const isInheritedLoading = req.body.loading_source === 'inherited' || req.body.loading_mode === 'inherited';
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
-    const { rows: [fin] } = await client.query('SELECT id FROM project_financial_viabilities WHERE project_id = $1 FOR UPDATE', [projectId]);
+    const { rows: [fin] } = await client.query(
+      'SELECT id, default_loading_mode, default_loading_pct, default_loading_sqft FROM project_financial_viabilities WHERE project_id = $1 FOR UPDATE',
+      [projectId]
+    );
     if (!fin) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Financial viability record not found' });
@@ -1695,15 +1757,31 @@ router.post('/financial/salable-units', authenticate, checkProjectAccess(), requ
     const finalLandowner = Math.min(finalUnits, parsed.landownerUnits);
     let finalCarpetSqm = parsed.carpetSqm;
     let finalCarpetSqft = parsed.carpetSqft;
+    let finalLoadingMode = parsed.loadingMode;
+    let finalLoadingPct = parsed.loadingPct;
     let finalLoadingSqft = parsed.loadingSqft;
+    let finalLoadingSource = isInheritedLoading ? 'inherited' : 'unit';
     let finalSuperSqft = parsed.superSqft;
     if (parsed.sourceFloorId && floorBuiltupSaleSqm > 0 && finalUnits > 0) {
       const perUnitSqm = floorBuiltupSaleSqm / finalUnits;
       finalCarpetSqm = perUnitSqm;
       finalCarpetSqft = perUnitSqm * SQM_TO_SQFT;
-      finalLoadingSqft = parsed.loadingMode === 'percentage'
-        ? (finalCarpetSqft * (parsed.loadingPct / 100))
-        : parsed.loadingSqft;
+      if (isInheritedLoading) {
+        const resolved = resolveInheritedLoading(fin, finalCarpetSqft);
+        finalLoadingMode = resolved.loadingMode;
+        finalLoadingPct = resolved.loadingPct;
+        finalLoadingSqft = resolved.loadingSqft;
+      } else {
+        finalLoadingSqft = parsed.loadingMode === 'percentage'
+          ? (finalCarpetSqft * (parsed.loadingPct / 100))
+          : parsed.loadingSqft;
+      }
+      finalSuperSqft = finalCarpetSqft + finalLoadingSqft;
+    } else if (isInheritedLoading) {
+      const resolved = resolveInheritedLoading(fin, finalCarpetSqft);
+      finalLoadingMode = resolved.loadingMode;
+      finalLoadingPct = resolved.loadingPct;
+      finalLoadingSqft = resolved.loadingSqft;
       finalSuperSqft = finalCarpetSqft + finalLoadingSqft;
     } else if (!parsed.sourceFloorId && parsed.loadingMode === 'fixed_sqft' && parsed.loadingSqft === 0) {
       const explicitSuper = Math.max(0, parseNum(req.body.super_buildup_area_sqft, 0));
@@ -1722,8 +1800,8 @@ router.post('/financial/salable-units', authenticate, checkProjectAccess(), requ
 
     const { rows: [newUnit] } = await client.query(
       `INSERT INTO project_salable_units
-        (financial_viability_id, source_floor_id, unit_name, carpet_area_sqm, carpet_area_sqft, super_buildup_area_sqft, super_buildup_loading_sqft, loading_mode, loading_pct, unit_count, landowner_unit_count, building_use, rate_per_sqft, unit_price, total_amount, order_index)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        (financial_viability_id, source_floor_id, unit_name, carpet_area_sqm, carpet_area_sqft, super_buildup_area_sqft, super_buildup_loading_sqft, loading_mode, loading_pct, loading_source, unit_count, landowner_unit_count, building_use, rate_per_sqft, unit_price, total_amount, order_index)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        RETURNING *`,
       [
         fin.id,
@@ -1733,8 +1811,9 @@ router.post('/financial/salable-units', authenticate, checkProjectAccess(), requ
         finalCarpetSqft,
         finalSuperSqft,
         finalLoadingSqft,
-        parsed.loadingMode,
-        parsed.loadingPct,
+        finalLoadingMode,
+        finalLoadingPct,
+        finalLoadingSource,
         finalUnits,
         finalLandowner,
         parsed.finalBuildingUse,
@@ -1773,12 +1852,16 @@ router.put('/financial/salable-units/:unitId', authenticate, checkProjectAccess(
   const projectId = parseInt(req.params.projectId, 10);
   const unitId = parseInt(req.params.unitId, 10);
   const parsed = parseSalableUnitInput(req.body);
+  const hasExplicitLoadingSource = Object.prototype.hasOwnProperty.call(req.body, 'loading_source')
+    || Object.prototype.hasOwnProperty.call(req.body, 'loading_mode');
+  const isInheritedLoading = req.body.loading_source === 'inherited' || req.body.loading_mode === 'inherited';
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
     const { rows: [existing] } = await client.query(
-      `SELECT u.* FROM project_salable_units u
+      `SELECT u.*, f.default_loading_mode, f.default_loading_pct, f.default_loading_sqft
+       FROM project_salable_units u
        JOIN project_financial_viabilities f ON f.id = u.financial_viability_id
        WHERE u.id = $1 AND f.project_id = $2 FOR UPDATE`,
       [unitId, projectId]
@@ -1812,15 +1895,32 @@ router.put('/financial/salable-units/:unitId', authenticate, checkProjectAccess(
     const finalLandowner = Math.min(finalUnits, hasExplicitLandowner ? parsed.landownerUnits : existing.landowner_unit_count);
     let finalCarpetSqm = parsed.carpetSqm;
     let finalCarpetSqft = parsed.carpetSqft;
+    let finalLoadingMode = parsed.loadingMode;
+    let finalLoadingPct = parsed.loadingPct;
     let finalLoadingSqft = parsed.loadingSqft;
+    const effectiveInherited = hasExplicitLoadingSource ? isInheritedLoading : (existing.loading_source === 'inherited');
+    const finalLoadingSource = effectiveInherited ? 'inherited' : 'unit';
     let finalSuperSqft = parsed.superSqft;
     if (resolvedFloorId && floorBuiltupSaleSqm > 0 && finalUnits > 0) {
       const perUnitSqm = floorBuiltupSaleSqm / finalUnits;
       finalCarpetSqm = perUnitSqm;
       finalCarpetSqft = perUnitSqm * SQM_TO_SQFT;
-      finalLoadingSqft = parsed.loadingMode === 'percentage'
-        ? (finalCarpetSqft * (parsed.loadingPct / 100))
-        : parsed.loadingSqft;
+      if (effectiveInherited) {
+        const resolved = resolveInheritedLoading(existing, finalCarpetSqft);
+        finalLoadingMode = resolved.loadingMode;
+        finalLoadingPct = resolved.loadingPct;
+        finalLoadingSqft = resolved.loadingSqft;
+      } else {
+        finalLoadingSqft = parsed.loadingMode === 'percentage'
+          ? (finalCarpetSqft * (parsed.loadingPct / 100))
+          : parsed.loadingSqft;
+      }
+      finalSuperSqft = finalCarpetSqft + finalLoadingSqft;
+    } else if (effectiveInherited) {
+      const resolved = resolveInheritedLoading(existing, finalCarpetSqft);
+      finalLoadingMode = resolved.loadingMode;
+      finalLoadingPct = resolved.loadingPct;
+      finalLoadingSqft = resolved.loadingSqft;
       finalSuperSqft = finalCarpetSqft + finalLoadingSqft;
     } else if (!resolvedFloorId && parsed.loadingMode === 'fixed_sqft' && parsed.loadingSqft === 0) {
       const explicitSuper = Math.max(0, parseNum(req.body.super_buildup_area_sqft, 0));
@@ -1842,6 +1942,7 @@ router.put('/financial/salable-units/:unitId', authenticate, checkProjectAccess(
         super_buildup_loading_sqft = $5,
         loading_mode = $6,
         loading_pct = $7,
+        loading_source = $16,
         unit_count = $8,
         landowner_unit_count = $9,
         building_use = COALESCE($10, building_use),
@@ -1856,8 +1957,8 @@ router.put('/financial/salable-units/:unitId', authenticate, checkProjectAccess(
         finalCarpetSqft,
         finalSuperSqft,
         finalLoadingSqft,
-        parsed.loadingMode,
-        parsed.loadingPct,
+        finalLoadingMode,
+        finalLoadingPct,
         finalUnits,
         finalLandowner,
         parsed.finalBuildingUse,
@@ -1865,7 +1966,8 @@ router.put('/financial/salable-units/:unitId', authenticate, checkProjectAccess(
         finalUnitPrice,
         finalTotalAmount,
         resolvedFloorId,
-        unitId
+        unitId,
+        finalLoadingSource
       ]
     );
 
@@ -1900,7 +2002,10 @@ router.post('/financial/salable-units/sync-floors', authenticate, checkProjectAc
 
   try {
     await client.query('BEGIN');
-    const { rows: [fin] } = await client.query('SELECT id FROM project_financial_viabilities WHERE project_id = $1 FOR UPDATE', [projectId]);
+    const { rows: [fin] } = await client.query(
+      'SELECT id, default_loading_mode, default_loading_pct, default_loading_sqft FROM project_financial_viabilities WHERE project_id = $1 FOR UPDATE',
+      [projectId]
+    );
     if (!fin) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Financial viability record not found' });
@@ -1930,11 +2035,21 @@ router.post('/financial/salable-units/sync-floors', authenticate, checkProjectAc
 
       if (existingRow) {
         const rate = parseNum(existingRow.rate_per_sqft, 0);
-        const lMode = existingRow.loading_mode === 'percentage' ? 'percentage' : 'fixed_sqft';
-        const lPct = Math.max(0, parseNum(existingRow.loading_pct, 0));
-        const lSqft = lMode === 'percentage'
-          ? (unitAreaSqft * (lPct / 100))
-          : Math.max(0, parseNum(existingRow.super_buildup_loading_sqft, 0));
+        let lMode;
+        let lPct;
+        let lSqft;
+        if (existingRow.loading_source === 'inherited') {
+          const resolved = resolveInheritedLoading(fin, unitAreaSqft);
+          lMode = resolved.loadingMode;
+          lPct = resolved.loadingPct;
+          lSqft = resolved.loadingSqft;
+        } else {
+          lMode = existingRow.loading_mode === 'percentage' ? 'percentage' : 'fixed_sqft';
+          lPct = Math.max(0, parseNum(existingRow.loading_pct, 0));
+          lSqft = lMode === 'percentage'
+            ? (unitAreaSqft * (lPct / 100))
+            : Math.max(0, parseNum(existingRow.super_buildup_loading_sqft, 0));
+        }
         const superSqft = unitAreaSqft + lSqft;
         const unitPrice = Math.round(superSqft * rate * 100) / 100;
         const totalAmt = Math.round(unitPrice * unitsCnt * 100) / 100;
@@ -1945,21 +2060,25 @@ router.post('/financial/salable-units/sync-floors', authenticate, checkProjectAc
             carpet_area_sqft = $2,
             super_buildup_area_sqft = $3,
             super_buildup_loading_sqft = $4,
+            loading_mode = $11,
+            loading_pct = $12,
             unit_count = $5,
             landowner_unit_count = $6,
             building_use = $7,
             unit_price = $8,
             total_amount = $9
            WHERE id = $10`,
-          [unitAreaSqm, unitAreaSqft, superSqft, lSqft, unitsCnt, ownUnits, fl.usage_type || 'Residential', unitPrice, totalAmt, existingRow.id]
+          [unitAreaSqm, unitAreaSqft, superSqft, lSqft, unitsCnt, ownUnits, fl.usage_type || 'Residential', unitPrice, totalAmt, existingRow.id, lMode, lPct]
         );
       } else {
         maxOrd += 1;
+        const resolved = resolveInheritedLoading(fin, unitAreaSqft);
+        const superSqft = unitAreaSqft + resolved.loadingSqft;
         await client.query(
           `INSERT INTO project_salable_units
-            (financial_viability_id, source_floor_id, unit_name, carpet_area_sqm, carpet_area_sqft, super_buildup_area_sqft, super_buildup_loading_sqft, loading_mode, loading_pct, unit_count, landowner_unit_count, building_use, rate_per_sqft, unit_price, total_amount, order_index)
-           VALUES ($1, $2, $3, $4, $5, $6, 0, 'fixed_sqft', 0, $7, 0, $8, 0, 0, 0, $9)`,
-          [fin.id, fl.id, `${fl.floor_name} Units`, unitAreaSqm, unitAreaSqft, unitAreaSqft, unitsCnt, fl.usage_type || 'Residential', maxOrd]
+            (financial_viability_id, source_floor_id, unit_name, carpet_area_sqm, carpet_area_sqft, super_buildup_area_sqft, super_buildup_loading_sqft, loading_mode, loading_pct, loading_source, unit_count, landowner_unit_count, building_use, rate_per_sqft, unit_price, total_amount, order_index)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'inherited', $10, 0, $11, 0, 0, 0, $12)`,
+          [fin.id, fl.id, `${fl.floor_name} Units`, unitAreaSqm, unitAreaSqft, superSqft, resolved.loadingSqft, resolved.loadingMode, resolved.loadingPct, unitsCnt, fl.usage_type || 'Residential', maxOrd]
         );
       }
     }

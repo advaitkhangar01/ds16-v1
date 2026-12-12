@@ -1,0 +1,309 @@
+{
+  "id": "GM-03",
+  "description": "Small plot (100 m2) where Security Deposit, Stacking, and Tree Plantation are below caps",
+  "source_workbook": "Sample Financial Viability Asolkar Sir.xlsx",
+  "excel_engine": "Microsoft Excel 16.0 COM",
+  "ds16_inputs": {
+    "statement": {
+      "plot_area_sqm": 100,
+      "city_survey_area_sqm": 100,
+      "site_area_sqm": 100,
+      "dp_deductions_sqm": 0,
+      "basic_fsi_factor": 1.1,
+      "paid_fsi_factor": 0.5,
+      "tdr_factor": 0.65,
+      "proposed_paid_fsi_factor": 0.5,
+      "proposed_tdr_factor": 0.545,
+      "building_use": "Residential",
+      "ancillary_residential_pct": 0.6,
+      "ancillary_commercial_pct": 0.8,
+      "plot_classification": "nmc",
+      "road_width_category": "12_15"
+    },
+    "financial": {
+      "rr_rate_per_sqm": 24340,
+      "estimated_cost_a_rate": 15000,
+      "estimated_cost_b_rate": 26620,
+      "parking_area_sqm": 225,
+      "cost_of_construction_rate": 20000,
+      "cost_of_plot_rate_per_sqm": 50000,
+      "is_cost_of_plot_included": true,
+      "rent_tenements": 3,
+      "rent_per_tenement_per_month": 15000,
+      "rent_months": 24,
+      "stacked_parking_slots": 10,
+      "stacked_parking_cost_per_slot": 200000,
+      "bpms_staff_charges": 100000,
+      "airport_noc": 25000,
+      "fire_noc": 500000,
+      "entertainment_charges": 300000,
+      "extra_stamp_duty": 0,
+      "consultants_fee_pct": 0
+    }
+  },
+  "excel_outputs": {
+    "area_sqm": {
+      "plotable_area_sqm": {
+        "cell": "Area (SQ M)!E10",
+        "value": 100.0,
+        "unit": "m2"
+      },
+      "permissible_basic_sqm": {
+        "cell": "Area (SQ M)!E11",
+        "value": 110.00000000000001,
+        "unit": "m2"
+      },
+      "permissible_paid_sqm": {
+        "cell": "Area (SQ M)!E12",
+        "value": 50.0,
+        "unit": "m2"
+      },
+      "permissible_tdr_sqm": {
+        "cell": "Area (SQ M)!E13",
+        "value": 65.0,
+        "unit": "m2"
+      },
+      "permissible_builtup_sqm": {
+        "cell": "Area (SQ M)!E14",
+        "value": 225.0,
+        "unit": "m2"
+      },
+      "permissible_total_fsi": {
+        "cell": "Area (SQ M)!E15",
+        "value": 2.25,
+        "unit": "ratio"
+      },
+      "permissible_res_ancillary_sqm": {
+        "cell": "Area (SQ M)!E17",
+        "value": 135.0,
+        "unit": "m2"
+      },
+      "permissible_pline_sqm": {
+        "cell": "Area (SQ M)!E18",
+        "value": 360.0,
+        "unit": "m2"
+      },
+      "proposed_basic_sqm": {
+        "cell": "Area (SQ M)!F11",
+        "value": 110.00000000000001,
+        "unit": "m2"
+      },
+      "proposed_paid_sqm": {
+        "cell": "Area (SQ M)!F12",
+        "value": 50.0,
+        "unit": "m2"
+      },
+      "proposed_tdr_sqm": {
+        "cell": "Area (SQ M)!F13",
+        "value": 54.50000000000001,
+        "unit": "m2"
+      },
+      "proposed_builtup_sqm": {
+        "cell": "Area (SQ M)!F14",
+        "value": 214.5,
+        "unit": "m2"
+      },
+      "proposed_total_fsi": {
+        "cell": "Area (SQ M)!F15",
+        "value": 2.145,
+        "unit": "ratio"
+      },
+      "proposed_res_ancillary_sqm": {
+        "cell": "Area (SQ M)!F17",
+        "value": 128.7,
+        "unit": "m2"
+      },
+      "proposed_pline_sqm": {
+        "cell": "Area (SQ M)!F18",
+        "value": 343.2,
+        "unit": "m2"
+      },
+      "floor_t1_total_pline_sqm": {
+        "cell": "Area (SQ M)!F32",
+        "value": 970.6830000000002,
+        "unit": "m2"
+      },
+      "floor_t1_total_lobby_sqm": {
+        "cell": "Area (SQ M)!G32",
+        "value": 157.122,
+        "unit": "m2"
+      },
+      "floor_t1_total_owner_sqm": {
+        "cell": "Area (SQ M)!H32",
+        "value": 813.5609999999999,
+        "unit": "m2"
+      },
+      "floor_t1_total_sale_sqm": {
+        "cell": "Area (SQ M)!I32",
+        "value": 670.7226,
+        "unit": "m2"
+      },
+      "recon_proposed_after_existing_sqm": {
+        "cell": "Area (SQ M)!F34",
+        "value": 970.6830000000002,
+        "unit": "m2"
+      },
+      "recon_dividing_result_sqm": {
+        "cell": "Area (SQ M)!F35",
+        "value": 606.6768750000001,
+        "unit": "m2"
+      },
+      "recon_ancillary_sqm": {
+        "cell": "Area (SQ M)!F36",
+        "value": 364.0061250000001,
+        "unit": "m2"
+      },
+      "recon_paid_fsi_required_sqm": {
+        "cell": "Area (SQ M)!F39",
+        "value": 466.6768750000001,
+        "unit": "m2"
+      },
+      "margin_m": {
+        "cell": "Area (SQ M)!E41",
+        "value": 3.9900000000000007,
+        "unit": "m"
+      }
+    },
+    "area_sqft": {
+      "plotable_area_sqft": {
+        "cell": "PLOT NO. 01 Area (SQ ft)!E10",
+        "value": 1076.3999999999999,
+        "unit": "ft2"
+      },
+      "permissible_pline_sqft": {
+        "cell": "PLOT NO. 01 Area (SQ ft)!E18",
+        "value": 3875.04,
+        "unit": "ft2"
+      },
+      "proposed_pline_sqft": {
+        "cell": "PLOT NO. 01 Area (SQ ft)!F18",
+        "value": 3694.2047999999995,
+        "unit": "ft2"
+      }
+    },
+    "financial": {
+      "pline_basis_sqm": {
+        "cell": "FINANCIAL VIABILITY!J6",
+        "value": 343.2,
+        "unit": "m2"
+      },
+      "cost_a": {
+        "cell": "FINANCIAL VIABILITY!G8",
+        "value": 5148000.0,
+        "unit": "INR"
+      },
+      "cost_b": {
+        "cell": "FINANCIAL VIABILITY!G9",
+        "value": 9135984.0,
+        "unit": "INR"
+      },
+      "charges": {
+        "PLAN_REGISTRATION": {
+          "cell": "FINANCIAL VIABILITY!J13",
+          "value": 2024.88,
+          "unit": "INR"
+        },
+        "SECURITY_DEPOSIT": {
+          "cell": "FINANCIAL VIABILITY!H14 (capped 75k)",
+          "value": 51480.0,
+          "unit": "INR"
+        },
+        "STACKING_CHARGES": {
+          "cell": "FINANCIAL VIABILITY!H15 (capped 50k)",
+          "value": 25740.0,
+          "unit": "INR"
+        },
+        "ANCILLARY_CHARGES": {
+          "cell": "FINANCIAL VIABILITY!J16",
+          "value": 313255.8,
+          "unit": "INR"
+        },
+        "SEWER_CONNECTION": {
+          "cell": "FINANCIAL VIABILITY!J17",
+          "value": 858.0,
+          "unit": "INR"
+        },
+        "DEVELOPMENT_CHARGES": {
+          "cell": "FINANCIAL VIABILITY!J18",
+          "value": 167069.76,
+          "unit": "INR"
+        },
+        "PREMIUM_FSI": {
+          "cell": "FINANCIAL VIABILITY!J19",
+          "value": 486800.0,
+          "unit": "INR"
+        },
+        "TREE_PLANTATION": {
+          "cell": "FINANCIAL VIABILITY!J20 (capped 25k)",
+          "value": 2308.9343379978473,
+          "unit": "INR"
+        },
+        "HERITAGE_FUND": {
+          "cell": "FINANCIAL VIABILITY!J21",
+          "value": 3341.3952000000004,
+          "unit": "INR"
+        },
+        "LABOUR_WELFARE_CESS": {
+          "cell": "FINANCIAL VIABILITY!J22",
+          "value": 91359.84,
+          "unit": "INR"
+        },
+        "TDR_LOADING_CHARGES": {
+          "cell": "FINANCIAL VIABILITY!J23",
+          "value": 39795.9,
+          "unit": "INR"
+        },
+        "AMALGAMATION": {
+          "cell": "FINANCIAL VIABILITY!J24",
+          "value": 20000.0,
+          "unit": "INR"
+        },
+        "LABOUR_WELFARE_PARKING": {
+          "cell": "FINANCIAL VIABILITY!J25",
+          "value": 59895.0,
+          "unit": "INR"
+        }
+      },
+      "category_b_cost_of_tdr": {
+        "cell": "FINANCIAL VIABILITY!J27",
+        "value": 729591.5000000002,
+        "unit": "INR"
+      },
+      "category_c_expenses": {
+        "cell": "FINANCIAL VIABILITY!J35",
+        "value": 925000.0,
+        "unit": "INR"
+      },
+      "category_h_cost_of_plot": {
+        "cell": "FINANCIAL VIABILITY!J36",
+        "value": 5000000.0,
+        "unit": "INR"
+      },
+      "category_d_construction": {
+        "cell": "FINANCIAL VIABILITY!J37",
+        "value": 6864000.0,
+        "unit": "INR"
+      },
+      "category_f_rent": {
+        "cell": "FINANCIAL VIABILITY!G41",
+        "value": 1080000.0,
+        "unit": "INR"
+      },
+      "category_g_stacked_parking": {
+        "cell": "FINANCIAL VIABILITY!G42",
+        "value": 2000000.0,
+        "unit": "INR"
+      },
+      "category_a_nmc_demand": {
+        "cell": "FINANCIAL VIABILITY!J26",
+        "value": 1263929.51,
+        "unit": "INR"
+      },
+      "total_project_cost": {
+        "cell": "FINANCIAL VIABILITY!J43",
+        "value": 17862521.01,
+        "unit": "INR"
+      }
+    }
+  }
+}

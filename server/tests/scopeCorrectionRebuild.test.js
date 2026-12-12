@@ -29,7 +29,7 @@ describe('Phase 9: Scope-Corrected DS16 Feasibility Rebuild Suite', () => {
 
     const { rows: [proj] } = await pool.query(
       `INSERT INTO projects (name, client_id, type, status, created_by, client_name, area_sq_ft)
-       VALUES ('Scope Rebuild Verification Project', $1, 'Commercial', 'Planning', $2, 'Scope Rebuild Test Client', 10763.91)
+       VALUES ('Scope Rebuild Verification Project', $1, 'Commercial', 'Planning', $2, 'Scope Rebuild Test Client', 10764)
        RETURNING *`,
       [testClientId, adminUser.id]
     );
@@ -64,8 +64,8 @@ describe('Phase 9: Scope-Corrected DS16 Feasibility Rebuild Suite', () => {
   });
 
   describe('1. Engine Unit Rules (FR-01, FR-02, FR-05/09, FR-08, FR-11, FR-15)', () => {
-    test('FR-01: Uses exact metric-to-sqft factor 10.7639104167', () => {
-      expect(SQM_TO_SQFT).toBe(10.7639104167);
+    test('FR-01: Uses exact Excel metric-to-sqft factor 10.764', () => {
+      expect(SQM_TO_SQFT).toBe(10.764);
     });
 
     test('FR-02: Net Plotable Area = max(0, Plot Area - D.P. Deductions) while keeping City Survey & Site independent', () => {

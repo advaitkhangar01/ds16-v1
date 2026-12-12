@@ -241,8 +241,8 @@ export default function AreaStatementForm({
   const tblInputCls =
     'w-24 px-1.5 py-1 text-right text-xs bg-white border border-slate-300 rounded focus:ring-1 focus:ring-slate-900 font-mono disabled:bg-slate-100';
 
-  const commAncPct = Number(areaMetrics.commAncillaryPct ?? 0.8);
-  const resAncPct = Number(areaMetrics.resAncillaryPct ?? 0.6);
+  const commAncPct = Number(areaMetrics.commAncillaryPct ?? 0);
+  const resAncPct = Number(areaMetrics.resAncillaryPct ?? 0);
 
   return (
     <div className="space-y-4">

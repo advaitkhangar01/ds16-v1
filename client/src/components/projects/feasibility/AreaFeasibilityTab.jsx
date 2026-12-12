@@ -719,7 +719,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
     setSavingPlotArea(true);
     try {
       const res = await api.patch(`/projects/${projectId}`, { plot_area_sqm: canonicalSqm });
-      const updatedProject = res.data?.project || { ...project, area_sq_ft: String(Math.round(canonicalSqm * 10.7639104167 * 10000) / 10000) };
+      const updatedProject = res.data?.project || { ...project };
       setProject(updatedProject);
       if (typeof onProjectUpdated === 'function') {
         onProjectUpdated(updatedProject);
@@ -1103,7 +1103,7 @@ export default function AreaFeasibilityTab({ projectId, user, isAdmin, isAccount
 
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-1">
               <div className="text-slate-500">Project: <span className="font-semibold text-slate-800">{project?.name}</span></div>
-              <div className="text-slate-500">Current Plot Area: <span className="font-medium text-slate-800">{project?.area_sq_ft ? `${project.area_sq_ft} Sq. Ft. (${(parseFloat(project.area_sq_ft) / 10.7639104167).toFixed(2)} m²)` : 'Not set'}</span></div>
+              <div className="text-slate-500">Current Plot Area: <span className="font-medium text-slate-800">{project?.area_sq_ft ? `${project.area_sq_ft} Sq. Ft.${statement?.plot_area_sqm ? ` (${Number(statement.plot_area_sqm).toFixed(2)} m²)` : ''}` : 'Not set'}</span></div>
             </div>
 
             <BidirectionalPlotAreaInput

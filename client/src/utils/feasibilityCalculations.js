@@ -3,7 +3,7 @@
 // NOTE: Authoritative engineering and financial math executes strictly in server/services/feasibilityEngine.js
 // via /api/projects/:projectId/feasibility and POST /preview. No shadow calculation engine is duplicated here.
 
-export const SQM_TO_SQFT = 10.7639104167;
+export const SQM_TO_SQFT = 10.764;
 export const AREA_BALANCE_ROUNDING_TOLERANCE_SQM = 0.05;
 import PLOT_CLASSIFICATION_MASTER from '../../../shared/plotClassificationMaster.json';
 

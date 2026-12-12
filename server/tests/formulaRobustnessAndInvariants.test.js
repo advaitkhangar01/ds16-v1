@@ -344,7 +344,7 @@ describe('DS16 Formula Robustness, Property-Based Invariants & Edge-Case Validat
         const expectedSuper = Math.round((carpet + carpet * (loadingPct / 100) + Number.EPSILON) * 100) / 100;
         expect(u.super_buildup_area_sqft).toBeCloseTo(expectedSuper, 2);
         expect(u.developer_unit_count).toBe(totalUnits - ownerUnits);
-        expect(u.unit_price).toBeCloseTo(u.super_buildup_area_sqft * rate, 1);
+        expect(u.unit_price).toBeCloseTo(u.super_buildup_area_sqft_exact * rate, 1);
         expect(fm.totalReceipts).toBeCloseTo(u.unit_price * (totalUnits - ownerUnits), 1);
       });
     });
@@ -374,7 +374,7 @@ describe('DS16 Formula Robustness, Property-Based Invariants & Edge-Case Validat
       });
       expect(report.viabilitySection.roiPct).toBeNull();
       expect(report.viabilitySection.roiApproved).toBe(false);
-      expect(SQM_TO_SQFT).toBe(10.7639104167);
+      expect(SQM_TO_SQFT).toBe(10.764);
     });
   });
 });

@@ -1511,6 +1511,22 @@ router.post('/tasks/:taskId/dependencies', authenticate, checkProjectAccess(), r
       return res.status(400).json({ error: `Predecessor task ${predId} does not belong to project ${projectId}` });
     }
 
+    // Reject dependency cycles
+    const { rows: existingEdges } = await pool.query(
+      `SELECT d.task_id, d.predecessor_task_id
+       FROM timeline_task_dependencies d
+       JOIN timeline_tasks t ON t.id = d.task_id
+       WHERE t.project_id = $1`,
+      [projectId]
+    );
+    const { detectDependencyCycle } = require('../services/timelineGenerator');
+    if (detectDependencyCycle(existingEdges, taskId, predId)) {
+      return res.status(400).json({
+        error: 'Dependency cycle detected: adding this predecessor creates a circular dependency.',
+        code: 'DEPENDENCY_CYCLE'
+      });
+    }
+
     const { rows: [dep] } = await pool.query(
       `INSERT INTO timeline_task_dependencies (task_id, predecessor_task_id, dependency_type, lag_days)
        VALUES ($1, $2, $3, $4)

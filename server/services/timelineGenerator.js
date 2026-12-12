@@ -1392,11 +1392,86 @@ function generateDraftActivities(config = {}) {
   return tasks;
 }
 
+/**
+ * Detect whether adding edge (predecessor -> task) creates a cycle in the dependency graph.
+ * @param {Array<{task_id: number|string, predecessor_task_id: number|string}>} existingEdges
+ * @param {number|string} taskId
+ * @param {number|string} predecessorId
+ * @returns {boolean} true if adding the edge creates a cycle
+ */
+function detectDependencyCycle(existingEdges = [], taskId, predecessorId) {
+  const tStr = String(taskId);
+  const pStr = String(predecessorId);
+  if (tStr === pStr) return true;
+
+  // Build adjacency list: predecessor -> [dependent tasks]
+  const adj = new Map();
+  for (const edge of existingEdges) {
+    const u = String(edge.predecessor_task_id);
+    const v = String(edge.task_id);
+    if (!adj.has(u)) adj.set(u, []);
+    adj.get(u).push(v);
+  }
+
+  // If taskId can already reach predecessorId, adding predecessorId -> taskId creates a cycle
+  const visited = new Set();
+  const stack = [tStr];
+  while (stack.length > 0) {
+    const curr = stack.pop();
+    if (curr === pStr) return true;
+    if (visited.has(curr)) continue;
+    visited.add(curr);
+    const nexts = adj.get(curr) || [];
+    for (const nxt of nexts) {
+      if (!visited.has(nxt)) stack.push(nxt);
+    }
+  }
+  return false;
+}
+
+/**
+ * Validate that no masonry task starts before its prerequisite RCC slab finishes.
+ * @param {Array} tasks
+ * @returns {{ valid: boolean, errors: Array }}
+ */
+function validateMasonryPrerequisite(tasks = []) {
+  const errors = [];
+  const taskByKey = new Map();
+  const taskById = new Map();
+  for (const t of tasks) {
+    if (t.activity_key) taskByKey.set(t.activity_key, t);
+    if (t.temp_id) taskById.set(String(t.temp_id), t);
+    if (t.id) taskById.set(String(t.id), t);
+  }
+
+  for (const t of tasks) {
+    if (t.section_name !== 'Masonry Work' || !t.planned_start_date) continue;
+    const preds = Array.isArray(t.predecessors) ? t.predecessors : [];
+    for (const pred of preds) {
+      const predTask = (pred.predecessor_key && taskByKey.get(pred.predecessor_key))
+        || (pred.predecessor_id && taskById.get(String(pred.predecessor_id)));
+      if (!predTask || !predTask.planned_finish_date) continue;
+      if (predTask.section_name === 'RCC Work' && t.planned_start_date <= predTask.planned_finish_date) {
+        errors.push({
+          code: 'MASONRY_BEFORE_PREREQUISITE_SLAB',
+          taskKey: t.activity_key || t.task_name,
+          predecessorKey: predTask.activity_key || predTask.task_name,
+          message: `Masonry task '${t.task_name}' (${t.planned_start_date}) starts on or before prerequisite slab '${predTask.task_name}' finishes (${predTask.planned_finish_date}).`
+        });
+      }
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
 module.exports = {
   generateDraftActivities,
   calculateStructuralSlabs,
   getOrdinalFloorName,
   formatDateStr,
   parseDateStr,
-  addCalendarDays
+  addCalendarDays,
+  detectDependencyCycle,
+  validateMasonryPrerequisite
 };
