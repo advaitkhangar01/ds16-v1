@@ -1,0 +1,670 @@
+{
+  "workbook": "Sample Financial Viability Asolkar Sir.xlsx",
+  "excel_engine": "Microsoft Excel 16.0 COM",
+  "area_sqm": {
+    "E6": {
+      "formula": null,
+      "excel_value": 270.0,
+      "raw_value": 270,
+      "unit": "m2"
+    },
+    "E7": {
+      "formula": "=E6",
+      "excel_value": 270.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E8": {
+      "formula": "=E7",
+      "excel_value": 270.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E9": {
+      "formula": null,
+      "excel_value": 0.0,
+      "raw_value": 0,
+      "unit": "m2"
+    },
+    "E10": {
+      "formula": "=E7",
+      "excel_value": 270.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F10": {
+      "formula": "=E10",
+      "excel_value": 270.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E11": {
+      "formula": "=E10*1.1",
+      "excel_value": 297.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F11": {
+      "formula": "=F10*1.1",
+      "excel_value": 297.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E12": {
+      "formula": "=E10*0.5",
+      "excel_value": 135.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F12": {
+      "formula": "=F10*0.5",
+      "excel_value": 135.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E13": {
+      "formula": "=E10*0.65",
+      "excel_value": 175.5,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F13": {
+      "formula": "=F10*0.545",
+      "excel_value": 147.15,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E14": {
+      "formula": "=E11+E12+E13",
+      "excel_value": 607.5,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F14": {
+      "formula": "=F11+F12+F13",
+      "excel_value": 579.15,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E15": {
+      "formula": "=1.1+0.5+0.65",
+      "excel_value": 2.25,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F15": {
+      "formula": "=F14/F10",
+      "excel_value": 2.145,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E17": {
+      "formula": "=E14*0.6",
+      "excel_value": 364.5,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F17": {
+      "formula": "=F14*0.6",
+      "excel_value": 347.48999999999995,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E18": {
+      "formula": "=E14+E16+E17",
+      "excel_value": 972.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F18": {
+      "formula": "=F14+F17",
+      "excel_value": 926.6399999999999,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F32": {
+      "formula": "=SUM(F23:F31)",
+      "excel_value": 970.6830000000002,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "G32": {
+      "formula": "=SUM(G23:G31)",
+      "excel_value": 157.122,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "H32": {
+      "formula": "=SUM(H23:H31)",
+      "excel_value": 813.5609999999999,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "I32": {
+      "formula": "=SUM(I23:I31)",
+      "excel_value": 670.7226,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F34": {
+      "formula": "=F32-F33",
+      "excel_value": 970.6830000000002,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F35": {
+      "formula": "=F34/1.6",
+      "excel_value": 606.6768750000001,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F36": {
+      "formula": "=F32-F35",
+      "excel_value": 364.0061250000001,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F37": {
+      "formula": "=F10*1.1",
+      "excel_value": 297.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F38": {
+      "formula": "=F10*0.3",
+      "excel_value": 81.0,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F39": {
+      "formula": "=F35-F37-F38",
+      "excel_value": 228.6768750000001,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E41": {
+      "formula": "=E31/5",
+      "excel_value": 3.9900000000000007,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F58": {
+      "formula": "=SUM(F49:F57)",
+      "excel_value": 910.642,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "G58": {
+      "formula": "=SUM(G49:G57)",
+      "excel_value": 137.542,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "H58": {
+      "formula": "=SUM(H49:H57)",
+      "excel_value": 773.1,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "I58": {
+      "formula": "=SUM(I49:I57)",
+      "excel_value": 670.7226,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E60": {
+      "formula": "=E18-F58",
+      "excel_value": 61.35799999999995,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E61": {
+      "formula": "=E57/5",
+      "excel_value": 3.96,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "F76": {
+      "formula": "=SUM(F67:F75)",
+      "excel_value": 859.5225000000002,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "G76": {
+      "formula": "=SUM(G67:G75)",
+      "excel_value": 117.9,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "H76": {
+      "formula": "=SUM(H67:H75)",
+      "excel_value": 741.6225000000001,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "I76": {
+      "formula": "=SUM(I67:I75)",
+      "excel_value": 670.7226,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E78": {
+      "formula": "=E18-F76",
+      "excel_value": 112.47749999999985,
+      "raw_value": null,
+      "unit": "m2"
+    },
+    "E79": {
+      "formula": "=E75/5",
+      "excel_value": 3.96,
+      "raw_value": null,
+      "unit": "m2"
+    }
+  },
+  "area_sqft": {
+    "E6": {
+      "formula": "='Area (SQ M)'!E6*10.764",
+      "excel_value": 2906.2799999999997,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "E10": {
+      "formula": "='Area (SQ M)'!E10*10.764",
+      "excel_value": 2906.2799999999997,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "F10": {
+      "formula": "='Area (SQ M)'!F10*10.764",
+      "excel_value": 2906.2799999999997,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "E11": {
+      "formula": "='Area (SQ M)'!E11*10.764",
+      "excel_value": 3196.908,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "F11": {
+      "formula": "='Area (SQ M)'!F11*10.764",
+      "excel_value": 3196.908,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "E12": {
+      "formula": "='Area (SQ M)'!E12*10.764",
+      "excel_value": 1453.1399999999999,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "F12": {
+      "formula": "='Area (SQ M)'!F12*10.764",
+      "excel_value": 1453.1399999999999,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "E13": {
+      "formula": "='Area (SQ M)'!E13*10.764",
+      "excel_value": 1889.0819999999999,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "F13": {
+      "formula": "='Area (SQ M)'!F13*10.764",
+      "excel_value": 1583.9225999999999,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "E14": {
+      "formula": "='Area (SQ M)'!E14*10.764",
+      "excel_value": 6539.129999999999,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "F14": {
+      "formula": "='Area (SQ M)'!F14*10.764",
+      "excel_value": 6233.9706,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "E17": {
+      "formula": "='Area (SQ M)'!E17*10.764",
+      "excel_value": 3923.4779999999996,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "F17": {
+      "formula": "='Area (SQ M)'!F17*10.764",
+      "excel_value": 3740.382359999999,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "E18": {
+      "formula": "='Area (SQ M)'!E18*10.764",
+      "excel_value": 10462.608,
+      "raw_value": null,
+      "unit": "ft2"
+    },
+    "F18": {
+      "formula": "='Area (SQ M)'!F18*10.764",
+      "excel_value": 9974.352959999998,
+      "raw_value": null,
+      "unit": "ft2"
+    }
+  },
+  "financial": {
+    "G4": {
+      "formula": "=D4+E4+F4",
+      "excel_value": 2.25,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "D5": {
+      "formula": "=C4*D4",
+      "excel_value": 297.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "E5": {
+      "formula": "=C4*E4",
+      "excel_value": 135.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "F5": {
+      "formula": "=C4*F4",
+      "excel_value": 175.5,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "G5": {
+      "formula": "=E5+D5+F5",
+      "excel_value": 607.5,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "I5": {
+      "formula": "=G5*0.6",
+      "excel_value": 364.5,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J5": {
+      "formula": "=SUM(G5:I5)",
+      "excel_value": 972.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "D6": {
+      "formula": "=C4*D4",
+      "excel_value": 297.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "E6": {
+      "formula": "=C4*E4",
+      "excel_value": 135.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "F6": {
+      "formula": "=C4*0.545",
+      "excel_value": 147.15,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "G6": {
+      "formula": "='Area (SQ M)'!F14",
+      "excel_value": 579.15,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "H6": {
+      "formula": "='Area (SQ M)'!F16",
+      "excel_value": 0.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "I6": {
+      "formula": "='Area (SQ M)'!F17",
+      "excel_value": 347.48999999999995,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J6": {
+      "formula": "=SUM(G6:I6)",
+      "excel_value": 926.6399999999999,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "G8": {
+      "formula": "=E8*D8",
+      "excel_value": 13899599.999999998,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "G9": {
+      "formula": "=E9*D9",
+      "excel_value": 24667156.799999997,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J13": {
+      "formula": "=H13",
+      "excel_value": 5467.1759999999995,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "H14": {
+      "formula": "=G14",
+      "excel_value": 138995.99999999997,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J14": {
+      "formula": null,
+      "excel_value": 75000.0,
+      "raw_value": 75000,
+      "unit": "INR"
+    },
+    "H15": {
+      "formula": "=G15",
+      "excel_value": 69497.99999999999,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J15": {
+      "formula": null,
+      "excel_value": 50000.0,
+      "raw_value": 50000,
+      "unit": "INR"
+    },
+    "J16": {
+      "formula": "=H16",
+      "excel_value": 845790.6599999999,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J17": {
+      "formula": "=H17",
+      "excel_value": 2316.5999999999995,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J18": {
+      "formula": "=H18",
+      "excel_value": 451088.35199999996,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J19": {
+      "formula": "=H19",
+      "excel_value": 1314360.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J20": {
+      "formula": "=H20",
+      "excel_value": 6234.122712594188,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J21": {
+      "formula": "=H21",
+      "excel_value": 9021.767039999999,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J22": {
+      "formula": "=H22",
+      "excel_value": 246671.56799999997,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J23": {
+      "formula": "=H23",
+      "excel_value": 107448.93,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J24": {
+      "formula": "=G24*E24",
+      "excel_value": 54000.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J25": {
+      "formula": "=H25",
+      "excel_value": 59895.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J26": {
+      "formula": "=SUM(J13:J25)",
+      "excel_value": 3227294.1757525937,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J27": {
+      "formula": "=E27*D27",
+      "excel_value": 1969897.0500000003,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J35": {
+      "formula": "=SUM(J30:J34)",
+      "excel_value": 925000.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J36": {
+      "formula": "=G36*50000",
+      "excel_value": 13500000.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J37": {
+      "formula": "=G37",
+      "excel_value": 18532799.999999996,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "G41": {
+      "formula": "=15000*3*24",
+      "excel_value": 1080000.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "G42": {
+      "formula": "=10*200000",
+      "excel_value": 2000000.0,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "J43": {
+      "formula": "=J37+J35+J27+J26+J40+J41+J42+J36",
+      "excel_value": 38154991.22575259,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "D50": {
+      "formula": "=('Area (SQ M)'!F68+'Area (SQ M)'!F69)*10.764",
+      "excel_value": 3083.9667300000006,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "E50": {
+      "formula": "=D50+300",
+      "excel_value": 3383.9667300000006,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "H50": {
+      "formula": "=E50*G50",
+      "excel_value": 20303800.380000003,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "I50": {
+      "formula": "=H50*F50",
+      "excel_value": 60911401.14000001,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "D51": {
+      "formula": "=('Area (SQ M)'!F69+'Area (SQ M)'!F70)*10.764",
+      "excel_value": 3083.9667300000006,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "E51": {
+      "formula": "=D51+300",
+      "excel_value": 3383.9667300000006,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "H51": {
+      "formula": "=E51*G51",
+      "excel_value": 20303800.380000003,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "I51": {
+      "formula": "=H51*F51",
+      "excel_value": 60911401.14000001,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "D52": {
+      "formula": "=('Area (SQ M)'!F70+'Area (SQ M)'!F71)*10.764",
+      "excel_value": 3083.9667300000006,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "I53": {
+      "formula": "=SUM(I50:J50)",
+      "excel_value": 60911401.14000001,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "D62": {
+      "formula": "=J43",
+      "excel_value": 38154991.22575259,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "D63": {
+      "formula": "=I53",
+      "excel_value": 60911401.14000001,
+      "raw_value": null,
+      "unit": "INR"
+    },
+    "D64": {
+      "formula": "=D63-D62",
+      "excel_value": 22756409.914247416,
+      "raw_value": null,
+      "unit": "INR"
+    }
+  }
+}

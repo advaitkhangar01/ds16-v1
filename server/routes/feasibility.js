@@ -1661,12 +1661,16 @@ function parseSalableUnitInput(body) {
     carpetSqft = carpetSqm * SQM_TO_SQFT;
   }
 
-  const loadingMode = body.loading_mode === 'percentage' ? 'percentage' : 'fixed_sqft';
-  const loadingPct = Math.max(0, parseNum(body.loading_pct, 0));
+  const loadingMode = body.loading_mode === 'percentage'
+    ? 'percentage'
+    : (body.loading_mode === 'not_configured' ? 'not_configured' : 'fixed_sqft');
+  const loadingPct = loadingMode === 'percentage' ? Math.max(0, parseNum(body.loading_pct, 0)) : 0;
   const rawLoading = body.super_buildup_loading_sqft !== undefined ? body.super_buildup_loading_sqft : body.loading_sqft;
-  const loadingSqft = loadingMode === 'percentage'
-    ? (carpetSqft * (loadingPct / 100))
-    : Math.max(0, parseNum(rawLoading, 0));
+  const loadingSqft = loadingMode === 'not_configured'
+    ? 0
+    : (loadingMode === 'percentage'
+      ? (carpetSqft * (loadingPct / 100))
+      : Math.max(0, parseNum(rawLoading, 0)));
 
   const superSqft = carpetSqft + loadingSqft;
   const hasUnitCount = body.unit_count !== undefined && body.unit_count !== null && body.unit_count !== '';
@@ -1713,7 +1717,7 @@ function resolveInheritedLoading(fin, carpetSqft) {
     const sqft = Math.max(0, parseNum(fin.default_loading_sqft, 0));
     return { loadingMode: 'fixed_sqft', loadingPct: 0, loadingSqft: sqft };
   }
-  return { loadingMode: 'fixed_sqft', loadingPct: 0, loadingSqft: 0 };
+  return { loadingMode: 'not_configured', loadingPct: 0, loadingSqft: 0 };
 }
 
 // 7. POST /api/projects/:projectId/feasibility/financial/salable-units
@@ -2044,11 +2048,15 @@ router.post('/financial/salable-units/sync-floors', authenticate, checkProjectAc
           lPct = resolved.loadingPct;
           lSqft = resolved.loadingSqft;
         } else {
-          lMode = existingRow.loading_mode === 'percentage' ? 'percentage' : 'fixed_sqft';
-          lPct = Math.max(0, parseNum(existingRow.loading_pct, 0));
-          lSqft = lMode === 'percentage'
-            ? (unitAreaSqft * (lPct / 100))
-            : Math.max(0, parseNum(existingRow.super_buildup_loading_sqft, 0));
+          lMode = existingRow.loading_mode === 'percentage'
+            ? 'percentage'
+            : (existingRow.loading_mode === 'not_configured' ? 'not_configured' : 'fixed_sqft');
+          lPct = lMode === 'percentage' ? Math.max(0, parseNum(existingRow.loading_pct, 0)) : 0;
+          lSqft = lMode === 'not_configured'
+            ? 0
+            : (lMode === 'percentage'
+              ? (unitAreaSqft * (lPct / 100))
+              : Math.max(0, parseNum(existingRow.super_buildup_loading_sqft, 0)));
         }
         const superSqft = unitAreaSqft + lSqft;
         const unitPrice = Math.round(superSqft * rate * 100) / 100;

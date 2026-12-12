@@ -2045,27 +2045,48 @@ function calculateFinancialMetrics(financial = {}, statutoryItems = [], salableU
         loadingSqft = projLoadingSqft;
         loadingInheritedFrom = 'Financial Viability Default';
       } else {
-        loadingMode = 'fixed_sqft';
+        loadingMode = 'not_configured';
         loadingPct = 0;
         loadingSqft = 0;
       }
     } else {
       loadingSource = 'unit';
-      loadingMode = unit.loading_mode === 'percentage' ? 'percentage' : 'fixed_sqft';
-      loadingPct = Math.max(0, parseNum(unit.loading_pct, 0));
       const rawLoadingSqft = unit.super_buildup_loading_sqft !== undefined
         ? unit.super_buildup_loading_sqft
         : unit.loading_sqft;
-      loadingSqft = loadingMode === 'percentage'
-        ? (carpetSqft * (loadingPct / 100))
-        : Math.max(0, parseNum(rawLoadingSqft, 0));
+      const explicitFixedVal = parseOptNum(rawLoadingSqft);
+      const explicitPctVal = parseOptNum(unit.loading_pct);
+
+      if (unit.loading_mode === 'not_configured') {
+        loadingMode = 'not_configured';
+        loadingPct = 0;
+        loadingSqft = 0;
+      } else if (unit.loading_mode === 'percentage') {
+        loadingMode = 'percentage';
+        loadingPct = Math.max(0, explicitPctVal ?? 0);
+        loadingSqft = carpetSqft * (loadingPct / 100);
+      } else if (unit.loading_mode === 'fixed_sqft' || (explicitFixedVal !== null && explicitFixedVal > 0)) {
+        loadingMode = 'fixed_sqft';
+        loadingPct = 0;
+        loadingSqft = Math.max(0, explicitFixedVal ?? 0);
+      } else {
+        loadingMode = 'not_configured';
+        loadingPct = 0;
+        loadingSqft = 0;
+      }
     }
 
     const explicitSuperSqft = Math.max(0, parseNum(unit.super_buildup_area_sqft, 0));
-    const useExplicitSuper = !hasFloorLink && loadingMode === 'fixed_sqft' && loadingSqft === 0 && explicitSuperSqft > 0;
+    const hasExplicitLoadingInput = unit.super_buildup_loading_sqft !== undefined || unit.loading_sqft !== undefined;
+    const useExplicitSuper = !hasFloorLink
+      && !isInheritedLoading
+      && loadingMode === 'fixed_sqft'
+      && loadingSqft === 0
+      && explicitSuperSqft > 0
+      && (unit.is_super_buildup_area_overridden === true || !hasExplicitLoadingInput);
     const superSqft = useExplicitSuper
       ? explicitSuperSqft
-      : (carpetSqft > 0 ? (carpetSqft + loadingSqft) : explicitSuperSqft);
+      : (carpetSqft > 0 ? (carpetSqft + loadingSqft) : (loadingMode === 'fixed_sqft' ? loadingSqft : explicitSuperSqft));
     const effectiveLoadingSqft = useExplicitSuper && carpetSqft > 0
       ? Math.max(0, superSqft - carpetSqft)
       : loadingSqft;

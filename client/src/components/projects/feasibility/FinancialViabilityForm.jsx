@@ -198,7 +198,9 @@ export default function FinancialViabilityForm({
       unit_name: u.unit_name || '',
       building_use: u.building_use || 'Residential',
       carpet_area_sqft: String(Number(u.carpet_area_sqft ?? 0)),
-      loading_mode: isInherited ? 'inherited' : (u.loading_mode === 'percentage' ? 'percentage' : 'fixed_sqft'),
+      loading_mode: isInherited
+        ? 'inherited'
+        : (u.loading_mode === 'percentage' ? 'percentage' : (u.loading_mode === 'not_configured' ? 'not_configured' : 'fixed_sqft')),
       loading_source: isInherited ? 'inherited' : 'unit',
       super_buildup_loading_sqft: String(Number(u.super_buildup_loading_sqft ?? 0)),
       loading_pct: String(Number(u.loading_pct ?? 0)),
@@ -1138,8 +1140,8 @@ export default function FinancialViabilityForm({
                 const mode = e.target.value || null;
                 onUpdateFinancial({
                   default_loading_mode: mode,
-                  default_loading_pct: mode === 'percentage' ? (financial.default_loading_pct ?? 0) : null,
-                  default_loading_sqft: mode === 'fixed_sqft' ? (financial.default_loading_sqft ?? 0) : null
+                  default_loading_pct: mode === 'percentage' ? (financial.default_loading_pct ?? null) : null,
+                  default_loading_sqft: mode === 'fixed_sqft' ? (financial.default_loading_sqft ?? null) : null
                 });
               }}
               className="px-2 py-1 bg-white border border-slate-300 rounded text-xs disabled:bg-slate-100"
@@ -1159,7 +1161,7 @@ export default function FinancialViabilityForm({
                   placeholder="% Loading"
                   onChange={(e) => onUpdateFinancial({
                     default_loading_mode: 'percentage',
-                    default_loading_pct: e.target.value === '' ? 0 : parseFloat(e.target.value)
+                    default_loading_pct: e.target.value === '' ? null : parseFloat(e.target.value)
                   })}
                   className="w-24 px-2 py-1 text-right bg-white border border-slate-300 rounded text-xs font-mono disabled:bg-slate-100"
                 />
@@ -1177,13 +1179,24 @@ export default function FinancialViabilityForm({
                   placeholder="Sq Ft"
                   onChange={(e) => onUpdateFinancial({
                     default_loading_mode: 'fixed_sqft',
-                    default_loading_sqft: e.target.value === '' ? 0 : parseFloat(e.target.value)
+                    default_loading_sqft: e.target.value === '' ? null : parseFloat(e.target.value)
                   })}
                   className="w-24 px-2 py-1 text-right bg-white border border-slate-300 rounded text-xs font-mono disabled:bg-slate-100"
                 />
                 <span className="text-slate-500">ft²</span>
               </div>
             )}
+            <span className="px-2 py-0.5 rounded bg-slate-200/70 text-slate-700 font-mono text-[10px]">
+              {financial.default_loading_mode === 'percentage'
+                ? (financial.default_loading_pct !== null && financial.default_loading_pct !== undefined && financial.default_loading_pct !== ''
+                    ? `Effective: +${formatNum(financial.default_loading_pct, 2)}% (Inherited)`
+                    : 'Effective: 0% (Enter %)')
+                : financial.default_loading_mode === 'fixed_sqft'
+                  ? (financial.default_loading_sqft !== null && financial.default_loading_sqft !== undefined && financial.default_loading_sqft !== ''
+                      ? `Effective: +${formatNum(financial.default_loading_sqft, 2)} ft² (Inherited)`
+                      : 'Effective: 0.00 ft² (Enter ft²)')
+                  : 'Effective: 0.00 ft² (Not Configured)'}
+            </span>
           </div>
           <span className="text-[10px] text-slate-500">
             Applies to synced floors using Inherited mode; manual floor overrides are preserved.
@@ -1273,6 +1286,7 @@ export default function FinancialViabilityForm({
                     <option value="inherited">Inherited (Default)</option>
                     <option value="fixed_sqft">Fixed Area (+ ft²)</option>
                     <option value="percentage">Percentage (+ %)</option>
+                    <option value="not_configured">Not Configured (0.00 ft²)</option>
                   </select>
                   {unitForm.loading_mode === 'inherited' ? (
                     <div className="flex-1 px-2.5 py-1.5 bg-slate-100 border border-slate-300 rounded text-[11px] font-mono text-slate-700 flex items-center">
@@ -1281,6 +1295,10 @@ export default function FinancialViabilityForm({
                         : financial.default_loading_mode === 'fixed_sqft'
                           ? `Fixed ${formatNum(financial.default_loading_sqft, 2)} ft² (Project Default)`
                           : 'Not configured (0.00 ft²)'}
+                    </div>
+                  ) : unitForm.loading_mode === 'not_configured' ? (
+                    <div className="flex-1 px-2.5 py-1.5 bg-slate-100 border border-slate-300 rounded text-[11px] font-mono text-slate-600 flex items-center">
+                      0.00 ft² (Not Configured)
                     </div>
                   ) : unitForm.loading_mode === 'percentage' ? (
                     <input
@@ -1315,6 +1333,8 @@ export default function FinancialViabilityForm({
                       } else if (financial.default_loading_mode === 'fixed_sqft') {
                         l = parseFloat(financial.default_loading_sqft) || 0;
                       }
+                    } else if (unitForm.loading_mode === 'not_configured') {
+                      l = 0;
                     } else if (unitForm.loading_mode === 'percentage') {
                       l = c * ((parseFloat(unitForm.loading_pct) || 0) / 100);
                     } else {
@@ -1415,11 +1435,13 @@ export default function FinancialViabilityForm({
                   const isZeroLoading = loadingSqftVal <= 0;
                   const methodLabel = u.loading_source === 'inherited'
                     ? (u.loading_inherited_from
-                        ? `Inherited (${u.loading_mode === 'percentage' ? `${formatNum(u.loading_pct, 2)}%` : 'Fixed'})`
-                        : 'Inherited (Not configured)')
-                    : (u.loading_mode === 'percentage'
-                        ? `Percentage (${formatNum(u.loading_pct, 2)}%)`
-                        : (isZeroLoading && !u.is_super_buildup_area_overridden ? 'Not Configured (0%)' : 'Fixed Area'));
+                        ? `Inherited (${u.loading_mode === 'percentage' ? `${formatNum(u.loading_pct, 2)}%` : `Fixed ${formatNum(loadingSqftVal, 2)} ft²`})`
+                        : 'Inherited (Not Configured)')
+                    : (u.loading_mode === 'not_configured'
+                        ? 'Not Configured (0.00 ft²)'
+                        : u.loading_mode === 'percentage'
+                          ? `Percentage (${formatNum(u.loading_pct, 2)}%)`
+                          : (isZeroLoading && !u.is_super_buildup_area_overridden ? 'Fixed Area (0.00 ft²)' : `Fixed Area (${formatNum(loadingSqftVal, 2)} ft²)`));
                   return (
                     <tr key={u.id} className="bg-white">
                       <td className="py-1.5 px-3 font-sans border-r border-slate-200">
@@ -1440,8 +1462,8 @@ export default function FinancialViabilityForm({
                         </div>
                         <div className="text-[9px] text-slate-500">
                           {u.loading_source === 'inherited'
-                            ? (u.loading_inherited_from || 'Set Default Loading above')
-                            : 'Unit-level setting'}
+                            ? (u.loading_inherited_from ? 'Project Default (Inherited)' : 'Set Default Loading above')
+                            : 'Unit-level override'}
                         </div>
                       </td>
                       <td className="py-1.5 px-2 text-right border-r border-slate-200">
